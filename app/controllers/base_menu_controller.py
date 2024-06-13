@@ -1,13 +1,13 @@
 import json
 
-from fastapi import Response
-
 from app.enums import TelcoEnum
 from app.models import UserModel
 from app.services import RedisService
 
+from .menu_serializer_controller import MenuSerializerController
 
-class BaseMenu:
+
+class BaseMenuController(MenuSerializerController):
     def __init__(
         self,
         redis_service: RedisService,
@@ -15,6 +15,7 @@ class BaseMenu:
     ):
         self.redis_service = redis_service
         self.telco = telco
+        super().__init__(redis_service)
 
     # noinspection PyMethodMayBeStatic
     def get_user_data(self, session_id: str) -> UserModel:
@@ -23,7 +24,7 @@ class BaseMenu:
         return UserModel.query_by_phone(phone=session.get("phone"))
 
     # noinspection PyMethodMayBeStatic
-    def unregistered_user_menu(self):
+    def unregistered_user_menu(self) -> dict:
         """serves the home menu unregistered users"""
         return {
             "header": ["Welcome to NewGas", "Simply follow the prompt to get started"],
@@ -31,7 +32,7 @@ class BaseMenu:
         }
 
     # noinspection PyMethodMayBeStatic
-    def registered_user_menu(self, session_id: str):
+    def registered_user_menu(self, session_id: str) -> dict:
         """serves the home menu for registered users"""
         if self.get_user_data(session_id=session_id).is_deposit:
             return {
@@ -51,13 +52,13 @@ class BaseMenu:
         }
 
     # noinspection PyMethodMayBeStatic
-    def unverified_user_menu(self):
+    def unverified_user_menu(self) -> dict:
         """serves the home menu for registered but unverified users"""
         return {
             "header": "Your onboarding is currently under process and our onboarding Agent will contact you shortly. Kindly contact customer service (020040090) if you don't receive a response within next 24 hours."  # noqa
         }
 
-    def init_flow(self, session: dict, handler):
+    def init_flow(self, session: dict, handler) -> None:
         """initialize the flow for all ussd process"""
         if not session.get("handler"):
             return self.update_session(
@@ -71,20 +72,21 @@ class BaseMenu:
         return None
 
     # noinspection PyMethodMayBeStatic
-    def ussd_proceed(self, menu_text):
+    def ussd_proceed(self, telco: TelcoEnum, menu: dict):
         """proceeds to the next prompt"""
-        menu_text = f"CON {menu_text}"
-        response = Response(menu_text, 200)
-        response.headers["Content-Type"] = "text/plain"
-        return response
+        if telco == TelcoEnum.africa_talking:
+            return self.africa_talking_ussd_proceed(
+                menu_text=self.africa_talking_menu_text(menu)
+            )
+        raise Exception("invalid telco")
 
-    def ussd_end(self, menu_text, session_id):
+    def ussd_end(self, telco: TelcoEnum, menu: dict, session_id: str):
         """ends the ussd flow"""
-        self.redis_service.delete(session_id)
-        menu_text = f"END {menu_text}"
-        response = Response(menu_text, 200)
-        response.headers["Content-Type"] = "text/plain"
-        return response
+        if telco == TelcoEnum.africa_talking:
+            return self.africa_talking_ussd_end(
+                menu_text=self.africa_talking_menu_text(menu), session_id=session_id
+            )
+        raise Exception("invalid telco")
 
     def ussd_back(self, session_id: str, **kwargs):
         """returns the previous prompt"""
@@ -138,25 +140,3 @@ class BaseMenu:
         prompt = service_prompts.pop(-1)
         self.redis_service.set(session_id, json.dumps(session))
         return prompt
-
-    # noinspection PyMethodMayBeStatic
-    def africa_talking_menu_text(self, menu: dict):
-        menu_text = ""
-        for key, value in menu.items():
-            if key == "header":
-                if isinstance(value, list):
-                    for index, data in enumerate(value):
-                        if index == len(value) - 1:
-                            menu_text += f"{data}\n\n"
-                        else:
-                            menu_text += f"{data}\n"
-                else:
-                    menu_text += f"{value}\n\n"
-            else:
-                menu_text += f"{key}. {value}\n"
-        return menu_text
-
-    def generate_menu_text(self, telco: TelcoEnum, menu: dict):
-        if telco == TelcoEnum.africa_talking:
-            return self.africa_talking_menu_text(menu)
-        return "invalid telco"

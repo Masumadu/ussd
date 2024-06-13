@@ -2,10 +2,10 @@ from app.enums import TelcoEnum
 from app.repositories import UserRepository
 from app.services import RedisService
 
-from .base_menu_controller import BaseMenu
+from .base_menu_controller import BaseMenuController
 
 
-class AccountController(BaseMenu):
+class AccountController(BaseMenuController):
     """Serves account callbacks"""
 
     def __init__(
@@ -34,18 +34,14 @@ class AccountController(BaseMenu):
             ],
             "0": "Back",
         }
-        return self.ussd_proceed(
-            menu_text=self.generate_menu_text(telco=self.telco, menu=menu_text)
-        )
+        return self.ussd_proceed(telco=self.telco, menu=menu_text)
 
     def base_menu(self, session: dict, **kwargs):
         session["base_option"] = None
         self.update_session(session_id=session.get("session_id"), obj_in=session)
         return self.ussd_proceed(
-            menu_text=self.generate_menu_text(
-                telco=self.telco,
-                menu=self.registered_user_menu(session_id=session.get("session_id")),
-            )
+            telco=self.telco,
+            menu=self.registered_user_menu(session_id=session.get("session_id")),
         )
 
     def _home_option(self, session: dict, **kwargs):
@@ -55,8 +51,5 @@ class AccountController(BaseMenu):
             self.set_handler(session_id=session_id, method="_home")
             return self.ussd_back(session_id, session=session)
         return self.ussd_end(
-            session_id=session_id,
-            menu_text=self.generate_menu_text(
-                telco=self.telco, menu={"header": "invalid input"}
-            ),
+            session_id=session_id, telco=self.telco, menu={"header": "invalid input"}
         )

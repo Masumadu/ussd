@@ -27,10 +27,8 @@ class UpgradeController(PaymentController):
         session["base_option"] = None
         self.update_session(session_id=session.get("session_id"), obj_in=session)
         return self.ussd_proceed(
-            menu_text=self.generate_menu_text(
-                telco=self.telco,
-                menu=self.registered_user_menu(session_id=session.get("session_id")),
-            )
+            telco=self.telco,
+            menu=self.registered_user_menu(session_id=session.get("session_id")),
         )
 
     def _home(self, session: dict, **kwargs):
@@ -45,9 +43,7 @@ class UpgradeController(PaymentController):
             "2": "12kg Steel",
             "0": "Back",
         }
-        return self.ussd_proceed(
-            menu_text=self.generate_menu_text(telco=self.telco, menu=menu_text)
-        )
+        return self.ussd_proceed(telco=self.telco, menu=menu_text)
 
     def _home_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
@@ -58,10 +54,7 @@ class UpgradeController(PaymentController):
             self.set_handler(session_id=session_id, method="_home")
             return self.ussd_back(session_id, session=session)
         return self.ussd_end(
-            session_id=session_id,
-            menu_text=self.generate_menu_text(
-                telco=self.telco, menu={"header": "invalid input"}
-            ),
+            session_id=session_id, telco=self.telco, menu={"header": "invalid input"}
         )
 
     def _cylinder_upgrade(self, session: dict):
@@ -78,9 +71,7 @@ class UpgradeController(PaymentController):
             "1": "Confirm Order",
             "0": "Back",
         }
-        return self.ussd_proceed(
-            menu_text=self.generate_menu_text(telco=self.telco, menu=menu_text)
-        )
+        return self.ussd_proceed(telco=self.telco, menu=menu_text)
 
     def _cylinder_upgrade_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
@@ -93,7 +84,6 @@ class UpgradeController(PaymentController):
         else:
             return self.ussd_end(
                 session_id=session_id,
-                menu_text=self.generate_menu_text(
-                    telco=self.telco, menu={"header": "invalid input"}
-                ),
+                telco=self.telco,
+                menu={"header": "invalid input"},
             )

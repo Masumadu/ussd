@@ -2,10 +2,10 @@ from app.enums import TelcoEnum
 from app.repositories import UserRepository
 from app.services import RedisService
 
-from .base_menu_controller import BaseMenu
+from .base_menu_controller import BaseMenuController
 
 
-class CustomerCareController(BaseMenu):
+class CustomerCareController(BaseMenuController):
     """Serves account callbacks"""
 
     def __init__(
@@ -32,6 +32,5 @@ class CustomerCareController(BaseMenu):
             ]
         }
         return self.ussd_end(
-            session_id=session.get("session_id"),
-            menu_text=self.generate_menu_text(telco=self.telco, menu=menu_text),
+            session_id=session.get("session_id"), telco=self.telco, menu=menu_text
         )

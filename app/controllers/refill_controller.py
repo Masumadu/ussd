@@ -27,10 +27,8 @@ class RefillController(PaymentController):
         session["base_option"] = None
         self.update_session(session_id=session.get("session_id"), obj_in=session)
         return self.ussd_proceed(
-            menu_text=self.generate_menu_text(
-                telco=self.telco,
-                menu=self.registered_user_menu(session_id=session.get("session_id")),
-            )
+            telco=self.telco,
+            menu=self.registered_user_menu(session_id=session.get("session_id")),
         )
 
     def _home(self, session: dict, **kwargs):
@@ -50,9 +48,7 @@ class RefillController(PaymentController):
             "1": "Confirm Order",
             "0": "Back",
         }
-        return self.ussd_proceed(
-            menu_text=self.generate_menu_text(telco=self.telco, menu=menu_text)
-        )
+        return self.ussd_proceed(telco=self.telco, menu=menu_text)
 
     def _home_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
@@ -63,18 +59,13 @@ class RefillController(PaymentController):
         elif selected_option == "0":
             return self.ussd_back(session_id, session=session)
         return self.ussd_end(
-            session_id=session_id,
-            menu_text=self.generate_menu_text(
-                telco=self.telco, menu={"header": "invalid input"}
-            ),
+            session_id=session_id, telco=self.telco, menu={"header": "invalid input"}
         )
 
     def _pending_refill(self, session_id):
         self.set_handler(session_id=session_id, method="_pending_refill_option")
         return self.ussd_proceed(
-            menu_text=self.generate_menu_text(
-                telco=self.telco, menu={"header": "Pending refill ongoing", "0": "Back"}
-            )
+            telco=self.telco, menu={"header": "Pending refill ongoing", "0": "Back"}
         )
 
     def _pending_refill_option(self, session: dict, **kwargs):
@@ -85,11 +76,7 @@ class RefillController(PaymentController):
                 session_id,
                 session=self.set_handler(session_id=session_id, method="_home_option"),
             )
-        return self.ussd_proceed(
-            menu_text=self.generate_menu_text(
-                telco=self.telco, menu={"header": "invalid input"}
-            )
-        )
+        return self.ussd_proceed(telco=self.telco, menu={"header": "invalid input"})
 
     def _upgrade_exist(self, session: dict, **kwargs):
         self.set_handler(
@@ -101,9 +88,7 @@ class RefillController(PaymentController):
             "2": "12kg Steel",
             "0": "Back",
         }
-        return self.ussd_proceed(
-            menu_text=self.generate_menu_text(telco=self.telco, menu=menu_text)
-        )
+        return self.ussd_proceed(telco=self.telco, menu=menu_text)
 
     def _upgrade_exist_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
@@ -116,10 +101,7 @@ class RefillController(PaymentController):
                 session=self.set_handler(session_id=session_id, method="_home_option"),
             )
         return self.ussd_end(
-            session_id=session_id,
-            menu_text=self.generate_menu_text(
-                telco=self.telco, menu={"header": "invalid input"}
-            ),
+            session_id=session_id, telco=self.telco, menu={"header": "invalid input"}
         )
 
     def _upgrade_refill(self, session: dict, **kwargs):
@@ -137,9 +119,7 @@ class RefillController(PaymentController):
             "1": "Confirm Order",
             "0": "Back",
         }
-        return self.ussd_proceed(
-            menu_text=self.generate_menu_text(telco=self.telco, menu=menu_text)
-        )
+        return self.ussd_proceed(telco=self.telco, menu=menu_text)
 
     def _upgrade_refill_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
@@ -150,8 +130,5 @@ class RefillController(PaymentController):
         elif selected_option == "0":
             return self.ussd_back(session_id, session=session)
         return self.ussd_end(
-            session_id=session_id,
-            menu_text=self.generate_menu_text(
-                telco=self.telco, menu={"header": "invalid input"}
-            ),
+            session_id=session_id, telco=self.telco, menu={"header": "invalid input"}
         )

@@ -2,12 +2,12 @@ from app.enums import TelcoEnum
 from app.models import UserModel
 from app.services import RedisService
 
-from .base_menu_controller import BaseMenu
+from .base_menu_controller import BaseMenuController
 from .registered_user_controller import RegisteredUserController
 from .unregistered_user_controller import UnregisteredUserController
 
 
-class AfricaTalkingController(BaseMenu):
+class AfricaTalkingController(BaseMenuController):
     def __init__(
         self,
         redis_service: RedisService,

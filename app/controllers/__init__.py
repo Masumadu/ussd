@@ -2,6 +2,7 @@ from .account_controller import AccountController
 from .africa_talking_controller import AfricaTalkingController
 from .customer_care_controller import CustomerCareController
 from .deposit_controller import DepositController
+from .menu_serializer_controller import MenuSerializerController
 from .order_controller import OrderController
 from .payment_controller import PaymentController
 from .refill_controller import RefillController

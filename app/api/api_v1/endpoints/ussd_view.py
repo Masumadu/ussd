@@ -38,7 +38,7 @@ ussd_controller: UssdController = obj_graph.provide(UssdController)
 ussd_router = APIRouter()
 
 
-@ussd_router.post("/at")
+@ussd_router.post("/africa-talking")
 async def africa_talking_callback(request: Request):
     """Handles post call back from AT"""
     return ussd_controller.africa_talking(
@@ -62,7 +62,7 @@ async def telecel_callback(request: Request):
     )
 
 
-@ussd_router.post("/airteltigo")
+@ussd_router.post("/at")
 async def airtel_tigo_callback(request: Request):
     """Handles post call back from AT"""
     return ussd_controller.africa_talking(
