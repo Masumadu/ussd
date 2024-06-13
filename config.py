@@ -32,6 +32,11 @@ class BaseConfig(BaseSettings):
     default_mail_sender: str = ""
     default_mail_sender_address: str = ""
     default_mail_sender_password: str = ""
+    # MTN CONFIGURATION
+    mtn_ussd_base_url: str = ""
+    mtn_ussd_app_key: str = ""
+    mtn_ussd_app_secret: str = ""
+    mtn_ussd_token_url: str = ""
 
     @property
     def SQLALCHEMY_DATABASE_URI(self):  # noqa
@@ -83,9 +88,7 @@ def get_settings():
         constants.PRODUCTION_ENVIRONMENT: ProductionConfig,
         constants.TESTING_ENVIRONMENT: TestingConfig,
     }
-    config_name = os.getenv("APP_CONFIG")
-    config_cls = config_cls_dict[config_name]
-    return config_cls()
+    return config_cls_dict[os.getenv("APP_CONFIG")]()
 
 
 settings = get_settings()

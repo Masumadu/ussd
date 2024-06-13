@@ -1,58 +1,41 @@
 import re
 
-from app.enums import TelcoEnum
 from app.repositories import UserRepository
 from app.services import RedisService
 
-from .base_menu_controller import BaseMenu
+from .base_menu_controller import BaseMenuController
 
 
-class UnregisteredUserController(BaseMenu):
+class UnregisteredUserController(BaseMenuController):
     """Serves registration callbacks"""
 
-    def __init__(
-        self,
-        user_repository: UserRepository,
-        redis_service: RedisService,
-    ):
+    def __init__(self, user_repository: UserRepository, redis_service: RedisService):
         self.user_repository = user_repository
         self.redis_service = redis_service
         super().__init__(redis_service)
 
-    def start(self, session_id: str, telco: TelcoEnum):
+    def start(self, session_id: str, telco_ussd_service):
+        self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
-        self.telco = telco
         self.init_flow(session=session, handler=session.get("handler") or "_home")
         return self.execute(session_id=session_id)
 
     def _home(self, session: dict, **kwargs):
         self.set_handler(method="_home_option", session_id=session.get("session_id"))
-        menu_text = self.generate_menu_text(
-            telco=self.telco, menu=self.unregistered_user_menu()
-        )
-        return self.ussd_proceed(menu_text=menu_text)
+        return self.ussd_proceed(menu=self.unregistered_user_menu())
 
     def _home_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
         session_id = session.get("session_id")
         if selected_option == "1":
             return self._get_name(session=session)
-        return self.ussd_end(
-            session_id=session_id,
-            menu_text=self.generate_menu_text(
-                telco=self.telco, menu={"header": "invalid input"}
-            ),
-        )
+        return self.ussd_end(session_id=session_id, menu={"header": "invalid input"})
 
     def _get_name(self, session: dict, **kwargs):
         self.set_handler(
             session_id=session.get("session_id"), method="_get_name_option"
         )
-        return self.ussd_proceed(
-            menu_text=self.generate_menu_text(
-                telco=self.telco, menu={"header": ["Enter Name:"]}
-            )
-        )
+        return self.ussd_proceed(menu={"header": ["Enter Name:"]})
 
     def _get_name_option(self, session: dict, **kwargs):
         user_input: str = session.get("current_input")
@@ -60,9 +43,7 @@ class UnregisteredUserController(BaseMenu):
         if not re.match(r"^[A-Za-z\s]+$", user_input.strip()):
             return self.ussd_end(
                 session_id=session_id,
-                menu_text=self.generate_menu_text(
-                    telco=self.telco, menu={"header": ["only alphabets are allowed"]}
-                ),
+                menu={"header": ["only alphabets are allowed"]},
             )
         return self._get_address(session=session)
 
@@ -71,10 +52,7 @@ class UnregisteredUserController(BaseMenu):
             session_id=session.get("session_id"), method="_get_address_option"
         )
         return self.ussd_proceed(
-            menu_text=self.generate_menu_text(
-                telco=self.telco,
-                menu={"header": "Enter your digital address/location:"},
-            )
+            menu={"header": "Enter your digital address/location:"}
         )
 
     def _get_address_option(self, session: dict, **kwargs):
@@ -83,10 +61,7 @@ class UnregisteredUserController(BaseMenu):
         if not re.match(r"^[A-Za-z][A-Za-z0-9-]*$", user_input.strip()):
             return self.ussd_end(
                 session_id=session_id,
-                menu_text=self.generate_menu_text(
-                    telco=self.telco,
-                    menu={"header": "only alphanumeric and hyphens are allowed"},
-                ),
+                menu={"header": "only alphanumeric and hyphens are allowed"},
             )
         return self._register_user(session=session)
 
@@ -108,10 +83,7 @@ class UnregisteredUserController(BaseMenu):
                 "Our customer care will reach out to you to finalize the process.Thank You!!",
             ]
         }
-        return self.ussd_end(
-            session_id=session.get("session_id"),
-            menu_text=self.generate_menu_text(telco=self.telco, menu=menu_text),
-        )
+        return self.ussd_end(session_id=session.get("session_id"), menu=menu_text)
 
     def _review(self, session: dict, **kwargs):
         menu_text = {
@@ -122,7 +94,4 @@ class UnregisteredUserController(BaseMenu):
                 "you don't receive a response within next 24 hours.",
             ]
         }
-        return self.ussd_end(
-            session_id=session.get("session_id"),
-            menu_text=self.generate_menu_text(telco=self.telco, menu=menu_text),
-        )
+        return self.ussd_end(session_id=session.get("session_id"), menu=menu_text)

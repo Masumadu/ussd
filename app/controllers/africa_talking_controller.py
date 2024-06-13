@@ -1,23 +1,26 @@
-from app.enums import TelcoEnum
 from app.models import UserModel
-from app.services import RedisService
+from app.services import AfricaTalkingService, RedisService
 
-from .base_menu_controller import BaseMenu
+from .base_menu_controller import BaseMenuController
 from .registered_user_controller import RegisteredUserController
 from .unregistered_user_controller import UnregisteredUserController
 
 
-class AfricaTalkingController(BaseMenu):
+class AfricaTalkingController(BaseMenuController):
     def __init__(
         self,
         redis_service: RedisService,
+        africa_talking_service: AfricaTalkingService,
         unregistered_user_controller: UnregisteredUserController,
         registered_user_controller: RegisteredUserController,
     ):
         self.redis_service = redis_service
         self.unregistered_user_controller = unregistered_user_controller
+        self.africa_talking_service = africa_talking_service
         self.registered_user_controller = registered_user_controller
-        super().__init__(redis_service, telco=TelcoEnum.africa_talking)
+        super().__init__(
+            redis_service=redis_service, telco_ussd_service=africa_talking_service
+        )
 
     def start(self, session_id, phone):
         user = UserModel.query_by_phone(phone=phone)
@@ -31,18 +34,22 @@ class AfricaTalkingController(BaseMenu):
     def unregistered_user(self, session: dict):
         """serves the home menu"""
         return self.unregistered_user_controller.start(
-            session_id=session.get("session_id"), telco=self.telco
+            session_id=session.get("session_id"),
+            telco_ussd_service=self.telco_ussd_service,
         )
 
     def registered_pending(self, session: dict):
         """serves the home menu"""
         self.set_handler(session_id=session.get("session_id"), method="_review")
         return self.unregistered_user_controller.start(
-            session_id=session.get("session_id"), telco=self.telco
+            session_id=session.get("session_id"),
+            telco_ussd_service=self.telco_ussd_service,
         )
 
     def registered_user(self, session: dict, user: UserModel):
         """serves the home menu"""
         return self.registered_user_controller.start(
-            session_id=session.get("session_id"), telco=self.telco, user=user
+            session_id=session.get("session_id"),
+            telco_ussd_service=self.telco_ussd_service,
+            user=user,
         )

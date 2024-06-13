@@ -1,9 +1,8 @@
-from app.enums import TelcoEnum
 from app.models import UserModel
 from app.services import RedisService
 
 from .account_controller import AccountController
-from .base_menu_controller import BaseMenu
+from .base_menu_controller import BaseMenuController
 from .customer_care_controller import CustomerCareController
 from .deposit_controller import DepositController
 from .order_controller import OrderController
@@ -11,7 +10,7 @@ from .refill_controller import RefillController
 from .upgrade_controller import UpgradeController
 
 
-class RegisteredUserController(BaseMenu):
+class RegisteredUserController(BaseMenuController):
     def __init__(
         self,
         redis_service: RedisService,
@@ -31,8 +30,8 @@ class RegisteredUserController(BaseMenu):
         self.upgrade_controller = upgrade_controller
         super().__init__(redis_service)
 
-    def start(self, session_id: str, telco: TelcoEnum, user: UserModel):
-        self.telco = telco
+    def start(self, session_id: str, telco_ussd_service, user: UserModel):
+        self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
         self.init_flow(session=session, handler=session.get("handler") or "_home")
         return self.execute(session_id=session_id)
@@ -40,10 +39,7 @@ class RegisteredUserController(BaseMenu):
     def _home(self, session: dict, **kwargs):
         self.set_handler(method="_home_option", session_id=session.get("session_id"))
         return self.ussd_proceed(
-            menu_text=self.generate_menu_text(
-                telco=self.telco,
-                menu=self.registered_user_menu(session_id=session.get("session_id")),
-            )
+            menu=self.registered_user_menu(session_id=session.get("session_id")),
         )
 
     def _home_option(self, session: dict, **kwargs):
@@ -77,11 +73,11 @@ class RegisteredUserController(BaseMenu):
         if not selected_menu:
             return self.ussd_end(
                 session_id=session_id,
-                menu_text=self.generate_menu_text(
-                    telco=self.telco, menu={"header": "invalid input"}
-                ),
+                menu={"header": "invalid input"},
             )
-        return selected_menu(session_id=session_id, telco=self.telco)  # noqa
+        return selected_menu(
+            session_id=session_id, telco_ussd_service=self.telco_ussd_service
+        )  # noqa
 
     def execute(self, session_id: str):
         session = self.get_session(session_id=session_id)

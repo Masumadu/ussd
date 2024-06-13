@@ -1,25 +1,20 @@
-from app.enums import TelcoEnum
 from app.repositories import UserRepository
 from app.services import RedisService
 
-from .base_menu_controller import BaseMenu
+from .base_menu_controller import BaseMenuController
 
 
-class OrderController(BaseMenu):
+class OrderController(BaseMenuController):
     """Serves order callbacks"""
 
-    def __init__(
-        self,
-        user_repository: UserRepository,
-        redis_service: RedisService,
-    ):
+    def __init__(self, user_repository: UserRepository, redis_service: RedisService):
         self.user_repository = user_repository
         self.redis_service = redis_service
         super().__init__(redis_service)
 
-    def start(self, session_id: str, telco: TelcoEnum):
+    def start(self, session_id: str, telco_ussd_service):
+        self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
-        self.telco = telco
         self.init_flow(session=session, handler=session.get("handler") or "_home")
         return self.execute(session_id=session_id)
 
@@ -27,10 +22,7 @@ class OrderController(BaseMenu):
         session["base_option"] = None
         self.update_session(session_id=session.get("session_id"), obj_in=session)
         return self.ussd_proceed(
-            menu_text=self.generate_menu_text(
-                telco=self.telco,
-                menu=self.registered_user_menu(session_id=session.get("session_id")),
-            )
+            menu=self.registered_user_menu(session_id=session.get("session_id"))
         )
 
     def _home(self, session: dict, **kwargs):
@@ -42,9 +34,7 @@ class OrderController(BaseMenu):
             "2": "Cancel",
             "0": "Back",
         }
-        return self.ussd_proceed(
-            menu_text=self.generate_menu_text(telco=self.telco, menu=menu_text)
-        )
+        return self.ussd_proceed(menu=menu_text)
 
     def _home_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
@@ -56,12 +46,7 @@ class OrderController(BaseMenu):
         elif selected_option == "0":
             self.set_handler(session_id=session_id, method="_home")
             return self.ussd_back(session_id, session=session)
-        return self.ussd_end(
-            session_id=session_id,
-            menu_text=self.generate_menu_text(
-                telco=self.telco, menu={"header": "invalid input"}
-            ),
-        )
+        return self.ussd_end(session_id=session_id, menu={"header": "invalid input"})
 
     def _track_status(self, session: dict):
         session_id = session.get("session_id")
@@ -79,14 +64,9 @@ class OrderController(BaseMenu):
                     "Estimated delivery: Wed, 05 12 PM",
                 ]
             }
-            return self.ussd_end(
-                session_id=session_id,
-                menu_text=self.generate_menu_text(telco=self.telco, menu=menu_text),
-            )
+            return self.ussd_end(session_id=session_id, menu=menu_text)
         menu_text = {"header": "You don't have any pending order", "0": "Back"}
-        return self.ussd_proceed(
-            menu_text=self.generate_menu_text(telco=self.telco, menu=menu_text)
-        )
+        return self.ussd_proceed(menu=menu_text)
 
     def _track_status_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
@@ -95,10 +75,7 @@ class OrderController(BaseMenu):
             return self.ussd_back(session_id=session_id, session=session)
         else:
             return self.ussd_end(
-                session_id=session_id,
-                menu_text=self.generate_menu_text(
-                    telco=self.telco, menu={"header": "invalid input"}
-                ),
+                session_id=session_id, menu={"header": "invalid input"}
             )
 
     def _cancel(self, session: dict, **kwargs):
@@ -110,9 +87,7 @@ class OrderController(BaseMenu):
             "1": "Yes, cancel",
             "0": "Back",
         }
-        return self.ussd_proceed(
-            menu_text=self.generate_menu_text(telco=self.telco, menu=menu_text)
-        )
+        return self.ussd_proceed(menu=menu_text)
 
     def _cancel_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
@@ -123,10 +98,7 @@ class OrderController(BaseMenu):
             return self.ussd_back(session_id=session_id, session=session)
         else:
             return self.ussd_end(
-                session_id=session_id,
-                menu_text=self.generate_menu_text(
-                    telco=self.telco, menu={"header": "invalid input"}
-                ),
+                session_id=session_id, menu={"header": "invalid input"}
             )
 
     def _cancel_confirmation(self, session, **kwargs):
@@ -139,7 +111,4 @@ class OrderController(BaseMenu):
                 "account for future use.",
             ]
         }
-        return self.ussd_end(
-            session_id=session_id,
-            menu_text=self.generate_menu_text(telco=self.telco, menu=menu_text),
-        )
+        return self.ussd_end(session_id=session_id, menu=menu_text)
