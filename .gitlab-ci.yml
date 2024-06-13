@@ -1,0 +1,95 @@
+stages:
+  - sonarqube-check
+  - sonarqube-vulnerability-report
+  - build
+  - deploy
+
+
+sonarqube-check:
+  stage: sonarqube-check
+  image: 
+    name: sonarsource/sonar-scanner-cli:5.0
+    entrypoint: [""]
+  variables:
+    SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"  # Defines the location of the analysis task cache
+    GIT_DEPTH: "0"  # Tells git to fetch all the branches of the project, required by the analysis task
+  cache:
+    key: "${CI_JOB_NAME}"
+    paths:
+      - .sonar/cache
+  script: 
+    - sonar-scanner
+  allow_failure: true
+  only:
+    - merge_requests
+    - develop
+    - master
+    - release
+
+sonarqube-vulnerability-report:
+  stage: sonarqube-vulnerability-report
+  script:
+    - apt-get update
+    - apt-get install -y curl
+    - 'curl -u "${SONAR_TOKEN}:" "${SONAR_HOST_URL}/api/issues/gitlab_sast_export?projectKey=root_newgas-be-ussd_2f93692b-4503-4067-944c-462718474a13&branch=${CI_COMMIT_BRANCH}&pullRequest=${CI_MERGE_REQUEST_IID}" -o gl-sast-sonar-report.json'
+  allow_failure: true
+  only:
+    - merge_requests
+    - develop
+    - master
+    - release
+  artifacts:
+    expire_in: 1 day
+    reports:
+      sast: gl-sast-sonar-report.json
+  dependencies:
+    - sonarqube-check
+
+
+build:
+  variables:
+    KANIKO_IMAGE: gcr.io/kaniko-project/executor:debug
+    CI_REGISTRY: privatedr.quantumgroupgh.com
+    CI_REGISTRY_USER: dk
+
+
+  stage: build
+  image: $KANIKO_IMAGE
+  script:
+    - export SEMVER_VERSION=$(printf "0.1.%s" $CI_PIPELINE_ID)
+    - export BRANCH_NAME=$(echo $CI_COMMIT_REF_NAME | tr / -)
+    - export COMMIT_HASH=$(echo $CI_COMMIT_SHA | cut -c1-8)
+    - export DOCKER_TAG=${BRANCH_NAME}-${COMMIT_HASH}
+    - export CI_TAG=${BRANCH_NAME}-${SEMVER_VERSION}
+
+    - mkdir -p /kaniko/.docker
+    - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
+    
+
+    - /kaniko/executor --context $CI_PROJECT_DIR --dockerfile $CI_PROJECT_DIR/Dockerfile --destination $CI_REGISTRY/newgas-ussd:$CI_TAG --destination $CI_REGISTRY/newgas-ussd:$CI_COMMIT_BRANCH --cache=true --cache-dir=/cache --compressed-caching=true --cache-repo="$CI_REGISTRY/newgas-ussd"
+
+  # Define rules to control when the job should run
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "develop" || $CI_COMMIT_REF_NAME == "master" || $CI_COMMIT_REF_NAME == "release"'
+      when: always
+    - when: never
+
+
+deploy:
+  stage: deploy
+  image: bitnami/kubectl:latest
+  script:
+    - echo "$PROD_ENT_KUBE_CONFIG" | base64 -d > kubeconfig.yml  # Decode and create kubeconfig file
+    - export KUBECONFIG=$(pwd)/kubeconfig.yml  # Set KUBECONFIG environment variable
+    - kubectl config use-context prod-enterprise-cluster  # Set the desired context in your kubeconfig
+    - if [[ "$CI_COMMIT_REF_NAME" == "develop" || "$CI_COMMIT_REF_NAME" == "master" ]]; then
+        kubectl delete pod -n newgas-ussd -l app=newgas-ussd  --force;
+      else
+        echo "Deploy skipped because this is not the '$CI_COMMIT_BRANCH' branch.";
+      fi
+
+
+  only:
+    - develop
+    - master
+
