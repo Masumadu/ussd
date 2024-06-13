@@ -1,4 +1,3 @@
-from app.enums import TelcoEnum
 from app.repositories import UserRepository
 from app.services import RedisService
 
@@ -8,18 +7,14 @@ from .payment_controller import PaymentController
 class UpgradeController(PaymentController):
     """Serves deposit callbacks"""
 
-    def __init__(
-        self,
-        user_repository: UserRepository,
-        redis_service: RedisService,
-    ):
+    def __init__(self, user_repository: UserRepository, redis_service: RedisService):
         self.user_repository = user_repository
         self.redis_service = redis_service
         super().__init__(redis_service)
 
-    def start(self, session_id: str, telco: TelcoEnum):
+    def start(self, session_id: str, telco_ussd_service):
+        self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
-        self.telco = telco
         self.init_flow(session=session, handler=session.get("handler") or "_home")
         return self.execute(session_id=session_id)
 
@@ -27,7 +22,6 @@ class UpgradeController(PaymentController):
         session["base_option"] = None
         self.update_session(session_id=session.get("session_id"), obj_in=session)
         return self.ussd_proceed(
-            telco=self.telco,
             menu=self.registered_user_menu(session_id=session.get("session_id")),
         )
 
@@ -43,7 +37,7 @@ class UpgradeController(PaymentController):
             "2": "12kg Steel",
             "0": "Back",
         }
-        return self.ussd_proceed(telco=self.telco, menu=menu_text)
+        return self.ussd_proceed(menu=menu_text)
 
     def _home_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
@@ -53,9 +47,7 @@ class UpgradeController(PaymentController):
         elif selected_option == "0":
             self.set_handler(session_id=session_id, method="_home")
             return self.ussd_back(session_id, session=session)
-        return self.ussd_end(
-            session_id=session_id, telco=self.telco, menu={"header": "invalid input"}
-        )
+        return self.ussd_end(session_id=session_id, menu={"header": "invalid input"})
 
     def _cylinder_upgrade(self, session: dict):
         session_id = session.get("session_id")
@@ -71,7 +63,7 @@ class UpgradeController(PaymentController):
             "1": "Confirm Order",
             "0": "Back",
         }
-        return self.ussd_proceed(telco=self.telco, menu=menu_text)
+        return self.ussd_proceed(menu=menu_text)
 
     def _cylinder_upgrade_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
@@ -83,7 +75,5 @@ class UpgradeController(PaymentController):
             return self.ussd_back(session_id=session_id, session=session)
         else:
             return self.ussd_end(
-                session_id=session_id,
-                telco=self.telco,
-                menu={"header": "invalid input"},
+                session_id=session_id, menu={"header": "invalid input"}
             )

@@ -1,4 +1,3 @@
-from app.enums import TelcoEnum
 from app.repositories import UserRepository
 from app.services import RedisService
 
@@ -8,18 +7,14 @@ from .payment_controller import PaymentController
 class DepositController(PaymentController):
     """Serves deposit callbacks"""
 
-    def __init__(
-        self,
-        user_repository: UserRepository,
-        redis_service: RedisService,
-    ):
+    def __init__(self, user_repository: UserRepository, redis_service: RedisService):
         self.user_repository = user_repository
         self.redis_service = redis_service
         super().__init__(redis_service)
 
-    def start(self, session_id: str, telco: TelcoEnum):
+    def start(self, session_id: str, telco_ussd_service):
+        self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
-        self.telco = telco
         self.init_flow(session=session, handler=session.get("handler") or "_home")
         return self.execute(session_id=session_id)
 
@@ -27,7 +22,6 @@ class DepositController(PaymentController):
         session["base_option"] = None
         self.update_session(session_id=session.get("session_id"), obj_in=session)
         return self.ussd_proceed(
-            telco=self.telco,
             menu=self.registered_user_menu(session_id=session.get("session_id")),
         )
 
@@ -40,7 +34,7 @@ class DepositController(PaymentController):
             "2": "Cylinder Deposit",
             "0": "Back",
         }
-        return self.ussd_proceed(telco=self.telco, menu=menu_text)
+        return self.ussd_proceed(menu=menu_text)
 
     def _home_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
@@ -52,9 +46,7 @@ class DepositController(PaymentController):
         elif selected_option == "0":
             self.set_handler(session_id=session_id, method="_home")
             return self.ussd_back(session_id, session=session)
-        return self.ussd_end(
-            session_id=session_id, telco=self.telco, menu={"header": "invalid input"}
-        )
+        return self.ussd_end(session_id=session_id, menu={"header": "invalid input"})
 
     def _cylinder_deposit(self, session: dict):
         session_id = session.get("session_id")
@@ -65,7 +57,7 @@ class DepositController(PaymentController):
                 "Our customer care will reach out to finalize the exchange process. Thank You",
             ]
         }
-        return self.ussd_end(telco=self.telco, menu=menu_text, session_id=session_id)
+        return self.ussd_end(menu=menu_text, session_id=session_id)
 
     def _cash_deposit(self, session: dict):
         session_id = session.get("session_id")
@@ -81,7 +73,7 @@ class DepositController(PaymentController):
             "6": "12kg composite",
             "0": "Back",
         }
-        return self.ussd_proceed(telco=self.telco, menu=menu_text)
+        return self.ussd_proceed(menu=menu_text)
 
     def _cash_deposit_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
@@ -93,9 +85,7 @@ class DepositController(PaymentController):
             return self.ussd_back(session_id=session_id, session=session)
         else:
             return self.ussd_end(
-                session_id=session_id,
-                telco=self.telco,
-                menu={"header": "invalid input"},
+                session_id=session_id, menu={"header": "invalid input"}
             )
 
     def _preferred_delivery(self, session: dict):
@@ -108,7 +98,7 @@ class DepositController(PaymentController):
             "2": "Express Delivery",
             "0": "Back",
         }
-        return self.ussd_proceed(telco=self.telco, menu=menu_text)
+        return self.ussd_proceed(menu=menu_text)
 
     def _preferred_delivery_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
@@ -121,9 +111,7 @@ class DepositController(PaymentController):
             return self.ussd_back(session_id=session_id, session=session)
         else:
             return self.ussd_end(
-                session_id=session_id,
-                telco=self.telco,
-                menu={"header": "invalid input"},
+                session_id=session_id, menu={"header": "invalid input"}
             )
 
     def _regular_delivery(self, session: dict):
@@ -137,7 +125,7 @@ class DepositController(PaymentController):
             "3": "4:00 PM - 7:00 PM",
             "0": "Back",
         }
-        return self.ussd_proceed(telco=self.telco, menu=menu_text)
+        return self.ussd_proceed(menu=menu_text)
 
     def _regular_delivery_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
@@ -148,9 +136,7 @@ class DepositController(PaymentController):
             return self.ussd_back(session_id=session_id, session=session)
         else:
             return self.ussd_end(
-                session_id=session_id,
-                telco=self.telco,
-                menu={"header": "invalid input"},
+                session_id=session_id, menu={"header": "invalid input"}
             )
 
     def _express_delivery(self, session: dict):
@@ -164,7 +150,7 @@ class DepositController(PaymentController):
             "1": "Confirm",
             "0": "Back",
         }
-        return self.ussd_proceed(telco=self.telco, menu=menu_text)
+        return self.ussd_proceed(menu=menu_text)
 
     def _express_delivery_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
@@ -175,9 +161,7 @@ class DepositController(PaymentController):
             return self.ussd_back(session_id=session_id, session=session)
         else:
             return self.ussd_end(
-                session_id=session_id,
-                telco=self.telco,
-                menu={"header": "invalid input"},
+                session_id=session_id, menu={"header": "invalid input"}
             )
 
     def _deposit_confirmation(self, session, prompt: str):
@@ -194,7 +178,7 @@ class DepositController(PaymentController):
             "1": "Confirm Order",
             "0": "Back",
         }
-        return self.ussd_proceed(telco=self.telco, menu=menu_text)
+        return self.ussd_proceed(menu=menu_text)
 
     def _deposit_confirmation_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
@@ -208,7 +192,5 @@ class DepositController(PaymentController):
             return self.ussd_back(session_id=session_id, session=session)
         else:
             return self.ussd_end(
-                session_id=session_id,
-                telco=self.telco,
-                menu={"header": "invalid input"},
+                session_id=session_id, menu={"header": "invalid input"}
             )

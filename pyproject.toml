@@ -18,6 +18,7 @@ pinject = "^0.14.1"
 psycopg2-binary = "^2.9.9"
 alembic = "^1.13.1"
 pre-commit = "^3.7.1"
+requests = "^2.32.3"
 
 
 [build-system]

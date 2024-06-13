@@ -1,4 +1,3 @@
-from app.enums import TelcoEnum
 from app.repositories import UserRepository
 from app.services import RedisService
 
@@ -8,17 +7,13 @@ from .base_menu_controller import BaseMenuController
 class CustomerCareController(BaseMenuController):
     """Serves account callbacks"""
 
-    def __init__(
-        self,
-        user_repository: UserRepository,
-        redis_service: RedisService,
-    ):
+    def __init__(self, user_repository: UserRepository, redis_service: RedisService):
         self.user_repository = user_repository
         self.redis_service = redis_service
         super().__init__(redis_service)
 
-    def start(self, session_id: str, telco: TelcoEnum):
-        self.telco = telco
+    def start(self, session_id: str, telco_ussd_service):
+        self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
         self.init_flow(session=session, handler=session.get("handler") or "_home")
         return self.execute(session_id=session_id)
@@ -31,6 +26,4 @@ class CustomerCareController(BaseMenuController):
                 "0200000000/0500000000",
             ]
         }
-        return self.ussd_end(
-            session_id=session.get("session_id"), telco=self.telco, menu=menu_text
-        )
+        return self.ussd_end(session_id=session.get("session_id"), menu=menu_text)

@@ -1,27 +1,39 @@
 import json
 
-from app.enums import TelcoEnum
+from app.core.service_interfaces import UssdServiceInterface
 from app.models import UserModel
 from app.services import RedisService
 
-from .menu_serializer_controller import MenuSerializerController
 
-
-class BaseMenuController(MenuSerializerController):
+class BaseMenuController:
     def __init__(
         self,
         redis_service: RedisService,
-        telco: TelcoEnum = None,
+        telco_ussd_service: UssdServiceInterface = None,
     ):
         self.redis_service = redis_service
-        self.telco = telco
-        super().__init__(redis_service)
+        self.telco_ussd_service = telco_ussd_service
 
-    # noinspection PyMethodMayBeStatic
-    def get_user_data(self, session_id: str) -> UserModel:
-        """return user data"""
-        session = self.get_session(session_id)
-        return UserModel.query_by_phone(phone=session.get("phone"))
+    def start(self, **kwargs):
+        """start the ussd flow"""
+        raise NotImplementedError
+
+    def base_menu(self, **kwargs):
+        """returns the base menu"""
+        raise NotImplementedError
+
+    def init_flow(self, session: dict, handler) -> None:
+        """initialize the flow for all ussd process"""
+        if not session.get("handler"):
+            return self.update_session(
+                session_id=session.get("session_id"),
+                obj_in={
+                    "current_input": None,
+                    "handler": handler,
+                    "service_prompts": [],
+                },
+            )
+        return None
 
     # noinspection PyMethodMayBeStatic
     def unregistered_user_menu(self) -> dict:
@@ -58,35 +70,19 @@ class BaseMenuController(MenuSerializerController):
             "header": "Your onboarding is currently under process and our onboarding Agent will contact you shortly. Kindly contact customer service (020040090) if you don't receive a response within next 24 hours."  # noqa
         }
 
-    def init_flow(self, session: dict, handler) -> None:
-        """initialize the flow for all ussd process"""
-        if not session.get("handler"):
-            return self.update_session(
-                session_id=session.get("session_id"),
-                obj_in={
-                    "current_input": None,
-                    "handler": handler,
-                    "service_prompts": [],
-                },
-            )
-        return None
-
     # noinspection PyMethodMayBeStatic
-    def ussd_proceed(self, telco: TelcoEnum, menu: dict):
+    def ussd_proceed(self, menu: dict):
         """proceeds to the next prompt"""
-        if telco == TelcoEnum.africa_talking:
-            return self.africa_talking_ussd_proceed(
-                menu_text=self.africa_talking_menu_text(menu)
-            )
-        raise Exception("invalid telco")
+        return self.telco_ussd_service.proceed(
+            menu=self.telco_ussd_service.format_menu(menu)
+        )
 
-    def ussd_end(self, telco: TelcoEnum, menu: dict, session_id: str):
+    def ussd_end(self, menu: dict, session_id: str):
         """ends the ussd flow"""
-        if telco == TelcoEnum.africa_talking:
-            return self.africa_talking_ussd_end(
-                menu_text=self.africa_talking_menu_text(menu), session_id=session_id
-            )
-        raise Exception("invalid telco")
+        self.redis_service.delete(session_id)
+        return self.telco_ussd_service.end(
+            menu=self.telco_ussd_service.format_menu(menu)
+        )
 
     def ussd_back(self, session_id: str, **kwargs):
         """returns the previous prompt"""
@@ -95,18 +91,16 @@ class BaseMenuController(MenuSerializerController):
             return getattr(self, prompt)(**kwargs)
         return getattr(self, prompt)()
 
-    def start(self, **kwargs):
-        """start the ussd flow"""
-        raise NotImplementedError
-
-    def base_menu(self, **kwargs):
-        """returns the base menu"""
-        raise NotImplementedError
-
     def execute(self, **kwargs):
         """returns the next prompt"""
         session = self.get_session(session_id=kwargs.get("session_id"))
         return getattr(self, session.get("handler"))(session=session, **kwargs)
+
+    # noinspection PyMethodMayBeStatic
+    def get_user_data(self, session_id: str) -> UserModel:
+        """return user data"""
+        session = self.get_session(session_id)
+        return UserModel.query_by_phone(phone=session.get("phone"))
 
     def get_session(self, session_id: str):
         """returns the user session"""

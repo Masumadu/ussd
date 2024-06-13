@@ -1,4 +1,3 @@
-from app.enums import TelcoEnum
 from app.repositories import UserRepository
 from app.services import RedisService
 
@@ -8,18 +7,14 @@ from .payment_controller import PaymentController
 class RefillController(PaymentController):
     """Serves deposit callbacks"""
 
-    def __init__(
-        self,
-        user_repository: UserRepository,
-        redis_service: RedisService,
-    ):
+    def __init__(self, user_repository: UserRepository, redis_service: RedisService):
         self.user_repository = user_repository
         self.redis_service = redis_service
         super().__init__(redis_service)
 
-    def start(self, session_id: str, telco: TelcoEnum):
+    def start(self, session_id: str, telco_ussd_service):
+        self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
-        self.telco = telco
         self.init_flow(session=session, handler=session.get("handler") or "_home")
         return self.execute(session_id=session_id)
 
@@ -27,8 +22,7 @@ class RefillController(PaymentController):
         session["base_option"] = None
         self.update_session(session_id=session.get("session_id"), obj_in=session)
         return self.ussd_proceed(
-            telco=self.telco,
-            menu=self.registered_user_menu(session_id=session.get("session_id")),
+            menu=self.registered_user_menu(session_id=session.get("session_id"))
         )
 
     def _home(self, session: dict, **kwargs):
@@ -48,7 +42,7 @@ class RefillController(PaymentController):
             "1": "Confirm Order",
             "0": "Back",
         }
-        return self.ussd_proceed(telco=self.telco, menu=menu_text)
+        return self.ussd_proceed(menu=menu_text)
 
     def _home_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
@@ -58,15 +52,11 @@ class RefillController(PaymentController):
             return self.payment_gateway(session=session)
         elif selected_option == "0":
             return self.ussd_back(session_id, session=session)
-        return self.ussd_end(
-            session_id=session_id, telco=self.telco, menu={"header": "invalid input"}
-        )
+        return self.ussd_end(session_id=session_id, menu={"header": "invalid input"})
 
     def _pending_refill(self, session_id):
         self.set_handler(session_id=session_id, method="_pending_refill_option")
-        return self.ussd_proceed(
-            telco=self.telco, menu={"header": "Pending refill ongoing", "0": "Back"}
-        )
+        return self.ussd_proceed(menu={"header": "Pending refill ongoing", "0": "Back"})
 
     def _pending_refill_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
@@ -76,7 +66,7 @@ class RefillController(PaymentController):
                 session_id,
                 session=self.set_handler(session_id=session_id, method="_home_option"),
             )
-        return self.ussd_proceed(telco=self.telco, menu={"header": "invalid input"})
+        return self.ussd_proceed(menu={"header": "invalid input"})
 
     def _upgrade_exist(self, session: dict, **kwargs):
         self.set_handler(
@@ -88,7 +78,7 @@ class RefillController(PaymentController):
             "2": "12kg Steel",
             "0": "Back",
         }
-        return self.ussd_proceed(telco=self.telco, menu=menu_text)
+        return self.ussd_proceed(menu=menu_text)
 
     def _upgrade_exist_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
@@ -100,9 +90,7 @@ class RefillController(PaymentController):
                 session_id=session_id,
                 session=self.set_handler(session_id=session_id, method="_home_option"),
             )
-        return self.ussd_end(
-            session_id=session_id, telco=self.telco, menu={"header": "invalid input"}
-        )
+        return self.ussd_end(session_id=session_id, menu={"header": "invalid input"})
 
     def _upgrade_refill(self, session: dict, **kwargs):
         self.set_handler(
@@ -119,7 +107,7 @@ class RefillController(PaymentController):
             "1": "Confirm Order",
             "0": "Back",
         }
-        return self.ussd_proceed(telco=self.telco, menu=menu_text)
+        return self.ussd_proceed(menu=menu_text)
 
     def _upgrade_refill_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
@@ -129,6 +117,4 @@ class RefillController(PaymentController):
             return self.payment_gateway(session)
         elif selected_option == "0":
             return self.ussd_back(session_id, session=session)
-        return self.ussd_end(
-            session_id=session_id, telco=self.telco, menu={"header": "invalid input"}
-        )
+        return self.ussd_end(session_id=session_id, menu={"header": "invalid input"})

@@ -1,29 +1,40 @@
 import pinject
 from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse, Response
 
 from app.controllers import (
     AccountController,
     AfricaTalkingController,
+    AirtelTigoUssdController,
     CustomerCareController,
     DepositController,
+    MtnUssdController,
     OrderController,
     RefillController,
     RegisteredUserController,
+    TelecelUssdController,
     UnregisteredUserController,
     UpgradeController,
     UssdController,
 )
 from app.repositories import UserRepository
-from app.services import RedisService
+from app.services import (
+    AfricaTalkingService,
+    AirtelTigoUssdService,
+    MtnUssdService,
+    RedisService,
+    TelecelUssdService,
+)
 
 obj_graph = pinject.new_object_graph(
     modules=None,
     classes=[
         UssdController,
-        UnregisteredUserController,
         UserRepository,
         RedisService,
+        AfricaTalkingService,
         AfricaTalkingController,
+        UnregisteredUserController,
         RegisteredUserController,
         DepositController,
         OrderController,
@@ -31,6 +42,12 @@ obj_graph = pinject.new_object_graph(
         CustomerCareController,
         RefillController,
         UpgradeController,
+        MtnUssdController,
+        MtnUssdService,
+        TelecelUssdController,
+        TelecelUssdService,
+        AirtelTigoUssdController,
+        AirtelTigoUssdService,
     ],
 )
 ussd_controller: UssdController = obj_graph.provide(UssdController)
@@ -41,30 +58,34 @@ ussd_router = APIRouter()
 @ussd_router.post("/africa-talking")
 async def africa_talking_callback(request: Request):
     """Handles post call back from AT"""
-    return ussd_controller.africa_talking(
+    prompt = ussd_controller.africa_talking(
         session_id=request.state.session_id, phone=request.state.phone
     )
+    return Response(content=prompt, media_type="text/plain", status_code=200)
 
 
 @ussd_router.post("/mtn")
 async def mtn_callback(request: Request):
     """Handles post call back from AT"""
-    return ussd_controller.africa_talking(
+    response = ussd_controller.africa_talking(
         session_id=request.state.session_id, phone=request.state.phone
     )
+    return JSONResponse(content=response, status_code=200)
 
 
 @ussd_router.post("/telecel")
 async def telecel_callback(request: Request):
     """Handles post call back from AT"""
-    return ussd_controller.africa_talking(
+    response = ussd_controller.africa_talking(
         session_id=request.state.session_id, phone=request.state.phone
     )
+    return JSONResponse(content=response, status_code=200)
 
 
 @ussd_router.post("/at")
 async def airtel_tigo_callback(request: Request):
     """Handles post call back from AT"""
-    return ussd_controller.africa_talking(
+    response = ussd_controller.africa_talking(
         session_id=request.state.session_id, phone=request.state.phone
     )
+    return JSONResponse(content=response, status_code=200)
