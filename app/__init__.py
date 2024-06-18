@@ -14,7 +14,6 @@ from app.core.exceptions import (
     app_exception_handler,
 )
 from app.core.log import log_config
-from app.utils import UssdSessionMiddleware
 from config import settings
 
 dictConfig(log_config())
@@ -53,8 +52,6 @@ def register_middlewares(app: FastAPI):
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    app.add_middleware(UssdSessionMiddleware)
-
     return None
 
 

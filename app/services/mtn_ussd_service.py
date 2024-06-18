@@ -17,6 +17,14 @@ TOKEN_URL = (
 )
 SUBSCRIPTION_KEY = f"{settings.mtn_ussd_app_key}_subscription"
 TOKEN_KEY = f"{settings.mtn_ussd_app_key}_token"
+MESSAGE_TYPE = {
+    0: "begin",
+    1: "continue",
+    2: "end",
+    3: "notification",
+    4: "cancel",
+    5: "timeout",
+}
 
 
 class MtnUssdService(UssdServiceInterface):

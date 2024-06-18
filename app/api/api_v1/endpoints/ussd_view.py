@@ -1,5 +1,5 @@
 import pinject
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, Response
 
 from app.controllers import (
@@ -25,6 +25,7 @@ from app.services import (
     RedisService,
     TelecelUssdService,
 )
+from app.utils import AfricaTalkingSessionHandler
 
 obj_graph = pinject.new_object_graph(
     modules=None,
@@ -56,18 +57,20 @@ ussd_router = APIRouter()
 
 
 @ussd_router.post("/africa-talking")
-async def africa_talking_callback(request: Request):
+async def africa_talking_callback(
+    request=Depends(AfricaTalkingSessionHandler()),  # noqa
+):
     """Handles post call back from AT"""
-    prompt = ussd_controller.africa_talking(
+    response = ussd_controller.africa_talking(
         session_id=request.state.session_id, phone=request.state.phone
     )
-    return Response(content=prompt, media_type="text/plain", status_code=200)
+    return Response(content=response, media_type="text/plain", status_code=200)
 
 
 @ussd_router.post("/mtn")
 async def mtn_callback(request: Request):
     """Handles post call back from AT"""
-    response = ussd_controller.africa_talking(
+    response = ussd_controller.mtn(
         session_id=request.state.session_id, phone=request.state.phone
     )
     return JSONResponse(content=response, status_code=200)
@@ -76,7 +79,7 @@ async def mtn_callback(request: Request):
 @ussd_router.post("/telecel")
 async def telecel_callback(request: Request):
     """Handles post call back from AT"""
-    response = ussd_controller.africa_talking(
+    response = ussd_controller.telecel(
         session_id=request.state.session_id, phone=request.state.phone
     )
     return JSONResponse(content=response, status_code=200)
@@ -85,7 +88,7 @@ async def telecel_callback(request: Request):
 @ussd_router.post("/at")
 async def airtel_tigo_callback(request: Request):
     """Handles post call back from AT"""
-    response = ussd_controller.africa_talking(
+    response = ussd_controller.airtel_tigo(
         session_id=request.state.session_id, phone=request.state.phone
     )
     return JSONResponse(content=response, status_code=200)

@@ -1,2 +1,2 @@
 from .guid import GUID
-from .util import UssdSessionMiddleware
+from .util import AfricaTalkingSessionHandler
