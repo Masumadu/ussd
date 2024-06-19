@@ -70,25 +70,25 @@ async def africa_talking_callback(
 @ussd_router.post("/mtn")
 async def mtn_callback(request: Request):
     """Handles post call back from AT"""
-    response = ussd_controller.mtn(
-        session_id=request.state.session_id, phone=request.state.phone
-    )
-    return JSONResponse(content=response, status_code=200)
+    # response = ussd_controller.mtn(
+    #     session_id=request.state.session_id, phone=request.state.phone
+    # )
+    return JSONResponse(content={"status": "success"}, status_code=200)
 
 
 @ussd_router.post("/telecel")
 async def telecel_callback(request: Request):
     """Handles post call back from AT"""
-    response = ussd_controller.telecel(
-        session_id=request.state.session_id, phone=request.state.phone
-    )
-    return JSONResponse(content=response, status_code=200)
+    # response = ussd_controller.telecel(
+    #     session_id=request.state.session_id, phone=request.state.phone
+    # )
+    return JSONResponse(content={"status": "success"}, status_code=200)
 
 
 @ussd_router.post("/at")
 async def airtel_tigo_callback(request: Request):
     """Handles post call back from AT"""
-    response = ussd_controller.airtel_tigo(
-        session_id=request.state.session_id, phone=request.state.phone
-    )
-    return JSONResponse(content=response, status_code=200)
+    # response = ussd_controller.airtel_tigo(
+    #     session_id=request.state.session_id, phone=request.state.phone
+    # )
+    return JSONResponse(content={"status": "success"}, status_code=200)

@@ -30,6 +30,8 @@ MESSAGE_TYPE = {
 class MtnUssdService(UssdServiceInterface):
     def __init__(self, redis_service: RedisService):
         self.redis_service = redis_service
+        if not self.redis_service.get(SUBSCRIPTION_KEY):
+            self.subscribe()
 
     def get_token(self):
         data = {
@@ -40,7 +42,9 @@ class MtnUssdService(UssdServiceInterface):
             url=TOKEN_URL,
             method="post",
             data=data,
-            headers=self.get_headers(content_type="application/x-www-form-urlencoded"),
+            headers=self.request_headers(
+                values={"x-api-key": settings.mtn_ussd_app_key}
+            ),
         )
         json_data = response.json()
         access_token = json_data.get("access_token")
@@ -53,19 +57,20 @@ class MtnUssdService(UssdServiceInterface):
     def subscribe(self):
         """subscribes to receive ussd messages"""
         payload = {
-            "serviceCode": "*1234*356#",
-            "callbackUrl": "http://10.138.40.69:11400/xportal/services/NetworkNotify",
-            "targetSystem": "AYO",
+            "serviceCode": "815",
+            "callbackUrl": "https://6787-41-66-249-18.ngrok-free.app/mtn",
+            "targetSystem": "NewGas Ussd",
         }
         response: Response = self.send_request_to_mtn(
             url=SUBSCRIBE_URL,
             method="post",
-            json=payload,
-            headers=self.get_headers(auth=True),
+            json_=payload,
+            headers=self.request_headers(
+                values={"x-api-key": settings.mtn_ussd_app_key}
+            ),
         )
         json_data = response.json()
         self.redis_service.set(name=SUBSCRIPTION_KEY, value=json.dumps(json_data))
-        print("response after subscription ", json_data)
         return json_data
 
     def unsubscribe(self):
@@ -75,7 +80,9 @@ class MtnUssdService(UssdServiceInterface):
         response: Response = self.send_request_to_mtn(
             url=f"{SUBSCRIBE_URL}/{subscription_id}",
             method="delete",
-            headers=self.get_headers(),
+            headers=self.request_headers(
+                values={"x-api-key": settings.mtn_ussd_app_key}
+            ),
         )
         json_data = response.json()
         self.redis_service.delete(SUBSCRIPTION_KEY)
@@ -94,7 +101,10 @@ class MtnUssdService(UssdServiceInterface):
             "ussdString": ussd_string,
         }
         message_request: Response = self.send_request_to_mtn(
-            url=OUT_BOUND_URL, method="post", headers=self.get_headers(), json=payload
+            url=OUT_BOUND_URL,
+            method="post",
+            headers={"x-api-key": settings.mtn_ussd_app_key},
+            json_=payload,
         )
         message_request.json()
         ussd_gateway_response = {
@@ -136,21 +146,17 @@ class MtnUssdService(UssdServiceInterface):
                 menu_text += f"{key}. {value}\n"
         return menu_text
 
-    def get_headers(self, content_type="application/json", auth: bool = False) -> dict:
-        headers = {"Content-Type": content_type}
-        if auth:
-            bearer_token: str = (
-                self.redis_service.get(settings.mtn_app_key) or self.get_token()
-            )
-            headers["Authorization"] = f"Bearer {bearer_token}"
-        return headers
+    def request_headers(
+        self, values: dict, content_type: str = "application/json"
+    ) -> dict:
+        return {"Content-Type": content_type, **values}
 
     def send_request_to_mtn(
         self,
         url: str,
         method: str,
         headers: Optional[dict] = None,
-        json: Optional[dict] = None,
+        json_: Optional[dict] = None,
         data: Optional[dict] = None,
     ) -> Response:
         """
@@ -162,8 +168,8 @@ class MtnUssdService(UssdServiceInterface):
         :type url: str
         :param headers: Headers for the request.
         :type headers: dict
-        :param json: JSON data for the request body.
-        :type json: dict
+        :param json_: JSON data for the request body.
+        :type json_: dict
         :param data: Data for the request body.
         :type data: dict
 
@@ -176,7 +182,7 @@ class MtnUssdService(UssdServiceInterface):
 
         try:
             response = requests.request(
-                method=method, url=url, headers=headers, json=json, data=data
+                method=method, url=url, headers=headers, json=json_, data=data
             )
             if response.status_code >= 300:
                 raise AppException.InternalServerException(
