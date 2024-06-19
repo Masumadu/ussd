@@ -37,15 +37,19 @@ class PaymentController(BaseMenuController):
     def payment_gateway_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
         session_id = session.get("session_id")
+        user = self.get_user_data(session_id)
         if selected_option == "1":
             return self._mtn(session_id)
         elif selected_option == "2":
             return self._telecel(session_id)
         elif selected_option == "3":
             return self._airtel_tigo(session_id)
+        elif user.has_balance:
+            if selected_option == "4":
+                return self._pay_from_account_balance(session_id)
+            elif selected_option == "5":
+                return self._pay_on_delivery(session_id)
         elif selected_option == "4":
-            return self._pay_from_account_balance(session_id)
-        elif selected_option == "5":
             return self._pay_on_delivery(session_id)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
