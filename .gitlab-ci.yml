@@ -82,8 +82,10 @@ deploy:
     - echo "$PROD_ENT_KUBE_CONFIG" | base64 -d > kubeconfig.yml  # Decode and create kubeconfig file
     - export KUBECONFIG=$(pwd)/kubeconfig.yml  # Set KUBECONFIG environment variable
     - kubectl config use-context prod-enterprise-cluster  # Set the desired context in your kubeconfig
-    - if [[ "$CI_COMMIT_REF_NAME" == "develop" || "$CI_COMMIT_REF_NAME" == "master" ]]; then
+ #   - if [[ "$CI_COMMIT_REF_NAME" == "develop" || "$CI_COMMIT_REF_NAME" == "master" ]]; then
+    - if [[ "$CI_COMMIT_REF_NAME" == "develop" ]]; then
         kubectl delete pod -n newgas-ussd -l app=newgas-ussd  --force;
+    - if [[ "$CI_COMMIT_REF_NAME" == "master" ]]; then
         kubectl delete pod -n newgas-ussd-uat -l app=newgas-ussd  --force;
       else
         echo "Deploy skipped because this is not the '$CI_COMMIT_BRANCH' branch.";
