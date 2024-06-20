@@ -84,6 +84,7 @@ deploy:
     - kubectl config use-context prod-enterprise-cluster  # Set the desired context in your kubeconfig
     - if [[ "$CI_COMMIT_REF_NAME" == "develop" || "$CI_COMMIT_REF_NAME" == "master" ]]; then
         kubectl delete pod -n newgas-ussd -l app=newgas-ussd  --force;
+        kubectl delete pod -n newgas-ussd-uat -l app=newgas-ussd  --force;
       else
         echo "Deploy skipped because this is not the '$CI_COMMIT_BRANCH' branch.";
       fi
