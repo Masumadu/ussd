@@ -36,7 +36,7 @@ class BaseConfig(BaseSettings):
     mtn_ussd_base_url: str = ""
     mtn_ussd_app_key: str = ""
     mtn_ussd_app_secret: str = ""
-    mtn_ussd_token_url: str = ""
+    mtn_ussd_callback_url: str = ""
 
     @property
     def SQLALCHEMY_DATABASE_URI(self):  # noqa
