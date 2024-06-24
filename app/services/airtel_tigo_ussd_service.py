@@ -12,11 +12,7 @@ from .redis_service import RedisService
 
 SUBSCRIBE_URL = f"{settings.mtn_ussd_base_url}/messages/ussd/subscription"
 OUT_BOUND_URL = f"{settings.mtn_ussd_base_url}/messages/ussd/outbound"
-TOKEN_URL = (
-    f"{settings.mtn_ussd_token_url}/oauth/access_token?grant_type='client_credential'"
-)
 SUBSCRIPTION_KEY = f"{settings.mtn_ussd_app_key}_subscription"
-TOKEN_KEY = f"{settings.mtn_ussd_app_key}_token"
 
 
 class AirtelTigoUssdService(UssdServiceInterface):
@@ -29,7 +25,7 @@ class AirtelTigoUssdService(UssdServiceInterface):
             "client_secret": settings.mtn_ussd_app_key,
         }
         response: Response = self.send_request_to_mtn(
-            url=TOKEN_URL,
+            url="TOKEN_URL",
             method="post",
             data=data,
             headers=self.get_headers(content_type="application/x-www-form-urlencoded"),
@@ -37,7 +33,7 @@ class AirtelTigoUssdService(UssdServiceInterface):
         json_data = response.json()
         access_token = json_data.get("access_token")
         self.redis_service.set(
-            name=TOKEN_KEY, value=access_token, ex=json_data.get("expires_in")
+            name="TOKEN_KEY", value=access_token, ex=json_data.get("expires_in")
         )
         print(json_data)
         return access_token
