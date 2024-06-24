@@ -63,17 +63,43 @@ class UnregisteredUserController(BaseMenuController):
                 session_id=session_id,
                 menu={"header": "only alphanumeric and hyphens are allowed"},
             )
+        return self._get_pin(session=session)
+
+    def _get_pin(self, session: dict):
+        self.set_handler(session_id=session.get("session_id"), method="_get_pin_option")
+        return self.ussd_proceed(menu={"header": "Enter a 4 digit pin\n\nCreate pin"})
+
+    def _get_pin_option(self, session: dict, **kwargs):
+        user_input: str = session.get("current_input")
+        session_id = session.get("session_id")
+        if not re.match(r"([0-9]{4}$)", user_input.strip()):
+            return self.ussd_end(session_id=session_id, menu={"header": "invalid pin"})
+        return self._confirm_pin(session=session)
+
+    def _confirm_pin(self, session: dict):
+        self.set_handler(
+            session_id=session.get("session_id"), method="_confirm_pin_option"
+        )
+        return self.ussd_proceed(menu={"header": "Confirm pin"})
+
+    def _confirm_pin_option(self, session: dict, **kwargs):
+        user_input: str = session.get("current_input")
+        previous_inputs = session.get("previous_inputs")
+        session_id = session.get("session_id")
+        if user_input != previous_inputs[-2]:
+            return self.ussd_end(
+                session_id=session_id, menu={"header": "pin does not match"}
+            )
         return self._register_user(session=session)
 
     def _register_user(self, session: dict):
         previous_inputs = session.get("previous_inputs")
-        address = session.get("current_input")
-        name = previous_inputs[-2]
         self.user_repository.create(
             obj_in={
-                "name": name[0],
+                "name": previous_inputs[-4],
                 "phone": session.get("phone"),
-                "address": address,
+                "gp_address_code": previous_inputs[-3],
+                "pin": previous_inputs[-1],
             }
         )
         menu_text = {
