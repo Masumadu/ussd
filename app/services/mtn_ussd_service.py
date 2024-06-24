@@ -85,7 +85,8 @@ class MtnUssdService(UssdServiceInterface):
 
     def update_subscription(self):
         """update subscription details"""
-        subscription_id = self.subscription.get("data").get("id")
+        # subscription_id = self.subscription.get("data").get("id")
+        subscription_id = "6672a468e2e7ed5e03bac451"
         response: Response = self.send_request_to_mtn(
             url=f"{SUBSCRIBE_URL}/{subscription_id}",
             method="patch",
