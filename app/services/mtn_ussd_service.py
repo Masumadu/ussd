@@ -26,9 +26,9 @@ MESSAGE_TYPE = {
 class MtnUssdService(UssdServiceInterface):
     def __init__(self, redis_service: RedisService):
         self.redis_service = redis_service
-        self.subscription = json.loads(self.redis_service.get(SUBSCRIPTION_KEY))
+        self.subscription = json.loads(self.redis_service.get(SUBSCRIPTION_KEY) or "{}")
         if not self.subscription:
-            self.subscribe()
+            self.update_subscription()
 
     def get_token(self):
         data = {
@@ -71,7 +71,7 @@ class MtnUssdService(UssdServiceInterface):
 
     def unsubscribe(self):
         """unsubscribe from receiving ussd messages"""
-        subscription_id = self.subscription.get("data").get("subscriptionId")
+        subscription_id = self.subscription.get("data").get("id")
         response: Response = self.send_request_to_mtn(
             url=f"{SUBSCRIBE_URL}/{subscription_id}",
             method="delete",
@@ -83,13 +83,17 @@ class MtnUssdService(UssdServiceInterface):
         self.redis_service.delete(SUBSCRIPTION_KEY)
         return json_data
 
-    def update_subscription(self, obj_data: dict):
+    def update_subscription(self):
         """update subscription details"""
-        subscription_id = self.subscription.get("data").get("subscriptionId")
+        subscription_id = self.subscription.get("data").get("id")
         response: Response = self.send_request_to_mtn(
             url=f"{SUBSCRIBE_URL}/{subscription_id}",
             method="patch",
-            json_=obj_data,
+            json_={
+                "serviceCode": "815",
+                "callbackUrl": settings.mtn_ussd_callback_url,
+                "targetSystem": "NewGas Ussd",
+            },
             headers=self.request_headers(
                 values={"x-api-key": settings.mtn_ussd_app_key}
             ),
@@ -100,8 +104,6 @@ class MtnUssdService(UssdServiceInterface):
 
     def send_message(self, msg_type: int, ussd_string: str):
         """send ussd message to user"""
-        if not self.redis_service.get(SUBSCRIPTION_KEY):
-            self.subscribe()
         payload = {
             "sessionId": "01235",
             "messageType": msg_type,
@@ -195,10 +197,10 @@ class MtnUssdService(UssdServiceInterface):
             )
             if response.status_code >= 300:
                 raise AppException.InternalServerException(
-                    internal_code=400, error_message=f"MtnUssdError({response.json()})"
+                    error_message=f"MtnUssdError({response.json()})"
                 )
             return response
         except exceptions.RequestException as exc:
             raise AppException.InternalServerException(
-                internal_code=400, error_message=f"MtnUssdError({exc})"
+                error_message=f"MtnUssdError({exc})"
             )

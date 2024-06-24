@@ -1,6 +1,7 @@
 import pinject
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, Response
+from loguru import logger
 
 from app.controllers import (
     AccountController,
@@ -73,6 +74,8 @@ async def mtn_callback(request: Request):
     # response = ussd_controller.mtn(
     #     session_id=request.state.session_id, phone=request.state.phone
     # )
+    logger.info("request from mtn")
+    logger.info(f"{await request.body()}")
     return JSONResponse(content={"status": "success"}, status_code=200)
 
 
