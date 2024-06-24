@@ -28,7 +28,7 @@ class MtnUssdService(UssdServiceInterface):
         self.redis_service = redis_service
         self.subscription = json.loads(self.redis_service.get(SUBSCRIPTION_KEY) or "{}")
         if not self.subscription:
-            self.update_subscription()
+            self.subscribe()
 
     def get_token(self):
         data = {
@@ -85,8 +85,7 @@ class MtnUssdService(UssdServiceInterface):
 
     def update_subscription(self):
         """update subscription details"""
-        # subscription_id = self.subscription.get("data").get("id")
-        subscription_id = "6672a468e2e7ed5e03bac451"
+        subscription_id = self.subscription.get("data").get("id")
         response: Response = self.send_request_to_mtn(
             url=f"{SUBSCRIBE_URL}/{subscription_id}",
             method="patch",
