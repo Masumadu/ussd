@@ -21,8 +21,8 @@ dictConfig(log_config())
 
 def create_app():
     app = FastAPI(
-        title="Nova Authentication Server",
-        description="provides backend for ussd application",  # noqa
+        title="NewGas Ussd Service",
+        description="provides backend service for newgas ussd application",
         version="1.0.0",
         docs_url="/ussd/docs",
         swagger_ui_oauth2_redirect_url="/ussd/docs/oauth2-redirect",
