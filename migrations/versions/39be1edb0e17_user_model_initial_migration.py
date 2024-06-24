@@ -1,8 +1,8 @@
 """user_model_initial_migration
 
-Revision ID: abe89433f295
+Revision ID: 39be1edb0e17
 Revises:
-Create Date: 2024-05-14 07:47:40.069466
+Create Date: 2024-06-24 11:42:21.519982
 
 """
 import sqlalchemy as sa
@@ -11,7 +11,7 @@ from alembic import op
 import app
 
 # revision identifiers, used by Alembic.
-revision = "abe89433f295"
+revision = "39be1edb0e17"
 down_revision = None
 branch_labels = None
 depends_on = None
@@ -22,26 +22,32 @@ def upgrade() -> None:
     op.create_table(
         "users",
         sa.Column("id", app.utils.guid.GUID(), nullable=False),
-        sa.Column("first_name", sa.String(), nullable=True),
-        sa.Column("last_name", sa.String(), nullable=True),
-        sa.Column("phone", sa.String(), nullable=False),
+        sa.Column("name", sa.String(), nullable=True),
+        sa.Column("phone", sa.String(), nullable=True),
         sa.Column("pin", sa.String(), nullable=True),
-        sa.Column("gender", sa.String(), nullable=True),
-        sa.Column("is_verified", sa.Boolean(), nullable=True),
+        sa.Column("gp_address_code", sa.String(), nullable=True),
+        sa.Column("is_kyc_completed", sa.Boolean(), nullable=True),
+        sa.Column("is_verified_by_newgas", sa.Boolean(), nullable=True),
+        sa.Column("newgas_user_id", sa.String(), nullable=True),
+        sa.Column("is_active", sa.Boolean(), nullable=True),
+        sa.Column("last_active", sa.DateTime(timezone=True), nullable=True),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
             server_default=sa.text("now()"),
             nullable=False,
         ),
+        sa.Column("created_by", sa.String(), nullable=True),
         sa.Column(
             "updated_at",
             sa.DateTime(timezone=True),
             server_default=sa.text("now()"),
             nullable=False,
         ),
+        sa.Column("updated_by", sa.String(), nullable=True),
         sa.Column("is_deleted", sa.Boolean(), nullable=True),
         sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("deleted_by", sa.String(), nullable=True),
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index(op.f("ix_users_phone"), "users", ["phone"], unique=True)
