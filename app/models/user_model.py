@@ -9,6 +9,7 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 from app.core.database import Base, get_db_session
 from app.utils import GUID
+from config import settings
 
 from .base_model import BaseModel
 
@@ -36,7 +37,10 @@ class UserModel(Base, BaseModel):
     @pin.setter
     def pin(self, value):
         # reminder: generate a key for encrypting pin
-        key = UserModel.generate_key_from_string(salt=self.phone, passphrase=self.phone)
+        key = UserModel.generate_key_from_string(
+            salt={settings.secret_key},
+            passphrase=f"{settings.secret_key}{self.phone[::-1]}",
+        )
         # reminder: encrypt pin
         self.pin_ = UserModel.encrypt_text(key=key, text=value)
 
@@ -68,7 +72,9 @@ class UserModel(Base, BaseModel):
     @staticmethod
     def decrypt_text(passphrase: str, encrypted_text: str):
         # reminder: generate key for decrypting text
-        key = UserModel.generate_key_from_string(salt=passphrase, passphrase=passphrase)
+        key = UserModel.generate_key_from_string(
+            salt=settings.secret_key, passphrase=f"{settings.secret_key}{passphrase}"
+        )
         cipher_suite = Fernet(key)
         convert_to_byte = base64.urlsafe_b64decode(encrypted_text.encode("utf-8"))
         return cipher_suite.decrypt(convert_to_byte).decode("utf-8")

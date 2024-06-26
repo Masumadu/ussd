@@ -102,8 +102,16 @@ class MtnUssdService(UssdServiceInterface):
         self.redis_service.set(name=SUBSCRIPTION_KEY, value=json.dumps(json_data))
         return json_data
 
-    def send_message(self, msg_type: int, ussd_string: str):
+    def send_message(self, msg_type: int, ussd_string: str, input_required: bool):
         """send ussd message to user"""
+        message = {  # noqa
+            "statusCode": "0000",
+            "statusMessage": "SUCCESSFUL",
+            "data": {
+                "inboundResponse": ussd_string,
+                "userInputRequired": input_required,
+            },
+        }
         payload = {
             "sessionId": "01235",
             "messageType": msg_type,
@@ -134,11 +142,11 @@ class MtnUssdService(UssdServiceInterface):
     # noinspection PyMethodMayBeStatic
     def proceed(self, menu: str):
         """proceeds to the next prompt"""
-        return self.send_message(msg_type=2, ussd_string=menu)
+        return self.send_message(msg_type=2, ussd_string=menu, input_required=True)
 
     def end(self, menu: str):
         """ends the ussd flow"""
-        return self.send_message(msg_type=0, ussd_string=menu)
+        return self.send_message(msg_type=0, ussd_string=menu, input_required=False)
 
     # noinspection PyMethodMayBeStatic
     def format_menu(self, menu: dict):

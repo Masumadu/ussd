@@ -19,6 +19,7 @@ from app.controllers import (
     UssdController,
 )
 from app.repositories import UserRepository
+from app.schema import MtnUssdInboundSchema
 from app.services import (
     AfricaTalkingService,
     AirtelTigoUssdService,
@@ -26,7 +27,7 @@ from app.services import (
     RedisService,
     TelecelUssdService,
 )
-from app.utils import AfricaTalkingSessionHandler
+from app.utils import AfricaTalkingSessionHandler, MtnSessionHandler
 
 obj_graph = pinject.new_object_graph(
     modules=None,
@@ -61,7 +62,7 @@ ussd_router = APIRouter()
 async def africa_talking_callback(
     request=Depends(AfricaTalkingSessionHandler()),  # noqa
 ):
-    """Handles post call back from AT"""
+    """Handles post call from AfricaTalking"""
     response = ussd_controller.africa_talking(
         session_id=request.state.session_id, phone=request.state.phone
     )
@@ -69,19 +70,20 @@ async def africa_talking_callback(
 
 
 @ussd_router.post("/mtn")
-async def mtn_callback(request: Request):
-    """Handles post call back from AT"""
+async def mtn_callback(
+    payload: MtnUssdInboundSchema, request=Depends(MtnSessionHandler())  # noqa
+):
+    """Handles post call from Mtn"""
     # response = ussd_controller.mtn(
     #     session_id=request.state.session_id, phone=request.state.phone
     # )
-    logger.info("request from mtn")
-    logger.info(f"{await request.body()}")
+    logger.info(f"request from mtn {await request.body()}")
     return JSONResponse(content={"status": "success"}, status_code=200)
 
 
 @ussd_router.post("/telecel")
 async def telecel_callback(request: Request):
-    """Handles post call back from AT"""
+    """Handles post call from telecel"""
     # response = ussd_controller.telecel(
     #     session_id=request.state.session_id, phone=request.state.phone
     # )
@@ -90,7 +92,7 @@ async def telecel_callback(request: Request):
 
 @ussd_router.post("/at")
 async def airtel_tigo_callback(request: Request):
-    """Handles post call back from AT"""
+    """Handles post call from AirtelTigo"""
     # response = ussd_controller.airtel_tigo(
     #     session_id=request.state.session_id, phone=request.state.phone
     # )
