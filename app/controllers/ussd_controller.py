@@ -1,3 +1,4 @@
+from app.core.exceptions import AppExceptionCase
 from app.services import RedisService
 
 from .africa_talking_controller import AfricaTalkingController
@@ -22,15 +23,31 @@ class UssdController:
         self.africa_talking_controller = africa_talking_controller
 
     def africa_talking(self, session_id, phone):
-        return self.africa_talking_controller.start(session_id=session_id, phone=phone)
+        try:
+            return self.africa_talking_controller.start(
+                session_id=session_id, phone=phone
+            )
+        except AppExceptionCase:
+            return self.africa_talking_controller.ussd_error(session_id)
 
     def mtn(self, session_id: str, phone: str):
-        return self.mtn_ussd_controller.start(session_id=session_id, phone=phone)
+        try:
+            return self.mtn_ussd_controller.start(session_id=session_id, phone=phone)
+        except AppExceptionCase:
+            return self.mtn_ussd_controller.ussd_error(session_id)
 
     def telecel(self, session_id: str, phone: str):
-        return self.telecel_ussd_controller.start(session_id=session_id, phone=phone)
+        try:
+            return self.telecel_ussd_controller.start(
+                session_id=session_id, phone=phone
+            )
+        except AppExceptionCase:
+            return self.telecel_ussd_controller.ussd_error(session_id)
 
     def airtel_tigo(self, session_id: str, phone: str):
-        return self.airtel_tigo_ussd_controller.start(
-            session_id=session_id, phone=phone
-        )
+        try:
+            return self.airtel_tigo_ussd_controller.start(
+                session_id=session_id, phone=phone
+            )
+        except AppExceptionCase:
+            return self.airtel_tigo_ussd_controller.ussd_error(session_id)

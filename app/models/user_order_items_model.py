@@ -20,4 +20,4 @@ class UserOrderItemModel(Base, BaseModel):
     quantity = sa.Column(sa.Integer)
     deposit_cost = sa.Column(sa.Numeric)
     gas_cost = sa.Column(sa.Numeric)
-    newgas_order_item_id = sa.Column(sa.String)
+    newgas_order_item = sa.Column(sa.String)

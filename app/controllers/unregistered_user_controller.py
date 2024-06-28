@@ -1,7 +1,7 @@
 import re
 
-from app.repositories import UserRepository
-from app.services import RedisService
+from app.repositories import UserAddressRepository, UserRepository
+from app.services import NewgasService, RedisService
 
 from .base_menu_controller import BaseMenuController
 
@@ -9,9 +9,17 @@ from .base_menu_controller import BaseMenuController
 class UnregisteredUserController(BaseMenuController):
     """Serves registration callbacks"""
 
-    def __init__(self, user_repository: UserRepository, redis_service: RedisService):
+    def __init__(
+        self,
+        user_repository: UserRepository,
+        user_address_repository: UserAddressRepository,
+        redis_service: RedisService,
+        newgas_service: NewgasService,
+    ):
         self.user_repository = user_repository
+        self.user_address_repository = user_address_repository
         self.redis_service = redis_service
+        self.newgas_service = newgas_service
         super().__init__(redis_service)
 
     def start(self, session_id: str, telco_ussd_service):
@@ -45,6 +53,8 @@ class UnregisteredUserController(BaseMenuController):
                 session_id=session_id,
                 menu={"header": ["only alphabets are allowed"]},
             )
+        session["name"] = user_input
+        self.update_session(session_id, session)
         return self._get_address(session=session)
 
     def _get_address(self, session: dict):
@@ -63,6 +73,8 @@ class UnregisteredUserController(BaseMenuController):
                 session_id=session_id,
                 menu={"header": "only alphanumeric and hyphens are allowed"},
             )
+        session["address"] = user_input
+        self.update_session(session_id, session)
         return self._get_pin(session=session)
 
     def _get_pin(self, session: dict):
@@ -74,6 +86,8 @@ class UnregisteredUserController(BaseMenuController):
         session_id = session.get("session_id")
         if not re.match(r"([0-9]{4}$)", user_input.strip()):
             return self.ussd_end(session_id=session_id, menu={"header": "invalid pin"})
+        session["pin"] = user_input
+        self.update_session(session_id, session)
         return self._confirm_pin(session=session)
 
     def _confirm_pin(self, session: dict):
@@ -84,23 +98,28 @@ class UnregisteredUserController(BaseMenuController):
 
     def _confirm_pin_option(self, session: dict, **kwargs):
         user_input: str = session.get("current_input")
-        previous_inputs = session.get("previous_inputs")
+        pin = session.get("pin")
         session_id = session.get("session_id")
-        if user_input != previous_inputs[-2]:
+        if user_input != pin:
             return self.ussd_end(
                 session_id=session_id, menu={"header": "pin does not match"}
             )
         return self._register_user(session=session)
 
     def _register_user(self, session: dict):
-        previous_inputs = session.get("previous_inputs")
-        self.user_repository.create(
+        user, address = self._save_data_locally(session)
+        ng_user, ng_gp_addr, ng_user_addr = self._save_data_in_newgas(
+            user_id=str(user.id), session=session
+        )
+        self.user_address_repository.update_by_id(
+            obj_id=address.id,
             obj_in={
-                "name": previous_inputs[-4],
-                "phone": session.get("phone"),
-                "gp_address_code": previous_inputs[-3],
-                "pin": previous_inputs[-1],
-            }
+                "newgas_gp_address": ng_gp_addr.get("id"),
+                "newgas_customer_address": ng_user_addr.get("id"),
+            },
+        )
+        self.user_repository.update_by_id(
+            obj_id=user.id, obj_in={"newgas_user": ng_user.get("id")}
         )
         menu_text = {
             "header": [
@@ -110,6 +129,41 @@ class UnregisteredUserController(BaseMenuController):
             ]
         }
         return self.ussd_end(session_id=session.get("session_id"), menu=menu_text)
+
+    def _save_data_locally(self, session: dict):
+        user = self.user_repository.create(
+            obj_in={
+                "name": session.get("name"),
+                "phone": session.get("phone"),
+                "pin": session.get("pin"),
+            }
+        )
+        address = self.user_address_repository.create(
+            obj_in={"user_id": user.id, "address_code": session.get("address")}
+        )
+        return user, address
+
+    def _save_data_in_newgas(self, user_id: str, session: dict):
+        newgas_gp_address = self.newgas_service.verify_location(
+            obj_data={
+                "user_id": user_id,
+                "phone": session.get("phone"),
+                "pin": session.get("pin"),
+            }
+        )
+        newgas_user = self.newgas_service.create_user(
+            obj_data={"phone": session.get("phone"), "pin": session.get("pin")}
+        )
+        newgas_user_location = self.newgas_service.create_user_location(
+            obj_data={
+                "user_id": user_id,
+                "gp_address_id": newgas_gp_address.get("id"),
+                "customer_id": newgas_user.get("id"),
+                "name": session.get("name"),
+                "phone": session.get("phone"),
+            },
+        )
+        return newgas_user, newgas_gp_address, newgas_user_location
 
     def _review(self, session: dict, **kwargs):
         menu_text = {

@@ -1,5 +1,6 @@
 import inspect
 import json
+import uuid
 from typing import Dict, Optional
 
 import requests
@@ -10,7 +11,6 @@ from requests import Response, exceptions
 from app import constants
 from app.core.exceptions import AppException
 from app.core.log import get_error_context, get_full_class_name
-from app.models import UserModel
 from config import settings
 
 from .redis_service import RedisService
@@ -47,9 +47,7 @@ class NewgasService:
         return result
 
     def refresh_token(self, refresh_token: str) -> Dict[str, str]:
-        """
-        Refresh the access token using a refresh token.
-        """
+        """Refresh the access token using a refresh token"""
 
         response: Response = self.send_request_to_newgas(
             url=REFRESH_TOKEN_URL, method="post", json={"refresh_token": refresh_token}
@@ -68,9 +66,7 @@ class NewgasService:
         token_data: str = self.redis_service.get(user_id)
         if not token_data:
             # request for new token data
-            token_data: dict = self.get_token(
-                phone=phone, pin=UserModel.decrypt_text(phone, pin)
-            )
+            token_data: dict = self.get_token(phone=phone, pin=pin)
         else:
             # deserialize the token data
             token_data: dict = json.loads(token_data)
@@ -83,9 +79,7 @@ class NewgasService:
                         token_data.get("refresh_token")
                     )
                 else:
-                    token_data: dict = self.get_token(
-                        phone=phone, pin=UserModel.decrypt_text(phone, pin)
-                    )
+                    token_data: dict = self.get_token(phone=phone, pin=pin)
         # cache token data on redis
         self.redis_service.set(str(user_id), json.dumps(token_data))
         return token_data.get("access_token")
@@ -113,22 +107,25 @@ class NewgasService:
         """
         Create a user account in NewGas
         """
-        response: Response = self.send_request_to_newgas(
-            url=CREATE_USER_URL,
-            method="post",
-            json={"phone": obj_data.get("phone"), "pin": obj_data.get("pin")},
-        )
-        return response.json()
+        # response: Response = self.send_request_to_newgas(
+        #     url=CREATE_USER_URL,
+        #     method="post",
+        #     json={"phone": obj_data.get("phone"), "pin": obj_data.get("pin")},
+        # )
+        # response_data = response.json()
+        response_data = {"id": str(uuid.uuid4())}
+        return response_data
 
     def verify_user(self, obj_data: dict) -> dict:
         """Verify users account in NewGas"""
 
-        response: Response = self.send_request_to_newgas(
-            url=USER_DETAIL_URL.replace("id", obj_data.get("newgas_user_id")),
-            method="post",
-            headers=self.get_headers(obj_data),
-        )
-        return response.json()
+        # response: Response = self.send_request_to_newgas(
+        #     url=USER_DETAIL_URL.replace("id", obj_data.get("newgas_user_id")),
+        #     method="post",
+        #     headers=self.get_headers(obj_data),
+        # )
+        response_data = {"id": str(uuid.uuid4())}
+        return response_data
 
     def reset_pin(self, obj_data: dict) -> dict:
         """Reset users account pin in NewGas"""
@@ -143,29 +140,32 @@ class NewgasService:
     def verify_location(self, obj_data: dict) -> dict:
         """Verify user address"""
 
-        response: Response = self.send_request_to_newgas(
-            url=GHANA_POST_URL,
-            method="post",
-            data={"gp_address_code": obj_data.get("address_code")},
-            headers=self.get_headers(obj_data),
-        )
-        return response.json()
+        # response: Response = self.send_request_to_newgas( # noqa
+        #     url=GHANA_POST_URL,
+        #     method="post",
+        #     data={"gp_address_code": obj_data.get("address_code")},
+        #     headers=self.get_headers(obj_data),
+        # )
+        # response_data = response.json()
+        response_data = {"id": str(uuid.uuid4())}
+        return response_data
 
     def create_user_location(self, obj_data: dict) -> dict:
         """Create user location in NewGas"""
 
-        response: Response = self.send_request_to_newgas(
-            url=GHANA_POST_URL,
-            method="post",
-            json={
-                "gp_address_id": obj_data.get("newgas_gp_address_id"),
-                "customer_id": obj_data.get("newgas_user_id"),
-                "name": obj_data.get("name"),
-                "phone": obj_data.get("phone"),
-            },
-            headers=self.get_headers(obj_data),
-        )
-        return response.json()
+        # response: Response = self.send_request_to_newgas(
+        #     url=GHANA_POST_URL,
+        #     method="post",
+        #     json={
+        #         "gp_address_id": obj_data.get("newgas_gp_address_id"),
+        #         "customer_id": obj_data.get("newgas_user_id"),
+        #         "name": obj_data.get("name"),
+        #         "phone": obj_data.get("phone"),
+        #     },
+        #     headers=self.get_headers(obj_data),
+        # )
+        response_data = {"id": str(uuid.uuid4())}
+        return response_data
 
     def create_cash_deposit_order(self, data: dict) -> Dict[str, str]:
         """
@@ -189,16 +189,7 @@ class NewgasService:
         }
 
     def create_refill_order(self, data: dict) -> Dict[str, str]:
-        """
-        Refresh the access token using a refresh token.
-
-        :param refresh_token: A string containing the refresh token.
-        :type refresh_token: str
-        :return: A dictionary containing the token and refresh token.
-        :rtype: dict[str, str]
-        :raises AssertionError: If the refresh token is missing.
-        """
-        assert data, constants.ASSERT_OBJECT_IS_NULL
+        """Refresh the access token using a refresh token"""
 
         response: Response = self.send_request_to_newgas(
             method="post", url="url", data=data
@@ -210,16 +201,7 @@ class NewgasService:
         }
 
     def upgrade_user_deposit(self, data: dict) -> Dict[str, str]:
-        """
-        Refresh the access token using a refresh token.
-
-        :param refresh_token: A string containing the refresh token.
-        :type refresh_token: str
-        :return: A dictionary containing the token and refresh token.
-        :rtype: dict[str, str]
-        :raises AssertionError: If the refresh token is missing.
-        """
-        assert data, constants.ASSERT_OBJECT_IS_NULL
+        """Refresh the access token using a refresh token"""
 
         response: Response = self.send_request_to_newgas(
             method="post", url="url", data=data

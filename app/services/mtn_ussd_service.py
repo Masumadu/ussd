@@ -115,8 +115,8 @@ class MtnUssdService(UssdServiceInterface):
         payload = {
             "sessionId": "01235",
             "messageType": msg_type,
-            "msisdn": "2252312345",
-            "serviceCode": "321123",
+            "msisdn": "233247049596",
+            "serviceCode": "815",
             "ussdString": ussd_string,
         }
         message_request: Response = self.send_request_to_mtn(
@@ -125,7 +125,7 @@ class MtnUssdService(UssdServiceInterface):
             headers={"x-api-key": settings.mtn_ussd_app_key},
             json_=payload,
         )
-        message_request.json()
+        print(message_request.json())
         ussd_gateway_response = {
             "statusCode": "0000",
             "statusMessage": "",

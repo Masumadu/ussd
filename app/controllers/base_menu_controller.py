@@ -46,7 +46,7 @@ class BaseMenuController:
     # noinspection PyMethodMayBeStatic
     def registered_user_menu(self, session_id: str) -> dict:
         """serves the home menu for registered users"""
-        if self.get_user_data(session_id=session_id).is_deposit:
+        if self.get_user_data(session_id=session_id).deposit:
             return {
                 "header": "Welcome to NewGas,",
                 "1": "Refill",
@@ -82,6 +82,15 @@ class BaseMenuController:
         self.redis_service.delete(session_id)
         return self.telco_ussd_service.end(
             menu=self.telco_ussd_service.format_menu(menu)
+        )
+
+    def ussd_error(self, session_id: str):
+        """ends the ussd flow"""
+        self.redis_service.delete(session_id)
+        return self.telco_ussd_service.end(
+            menu=self.telco_ussd_service.format_menu(
+                {"header": "service unavailable, please try again later"}
+            )
         )
 
     def ussd_back(self, session_id: str, **kwargs):

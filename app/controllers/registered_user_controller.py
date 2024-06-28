@@ -1,4 +1,5 @@
 from app.models import UserModel
+from app.repositories import UserDepositRepository
 from app.services import RedisService
 
 from .account_controller import AccountController
@@ -20,6 +21,7 @@ class RegisteredUserController(BaseMenuController):
         customer_care_controller: CustomerCareController,
         refill_controller: RefillController,
         upgrade_controller: UpgradeController,
+        user_deposit_repository: UserDepositRepository,
     ):
         self.redis_service = redis_service
         self.deposit_controller = deposit_controller
@@ -28,6 +30,7 @@ class RegisteredUserController(BaseMenuController):
         self.customer_care_controller = customer_care_controller
         self.refill_controller = refill_controller
         self.upgrade_controller = upgrade_controller
+        self.user_deposit_repository = user_deposit_repository
         super().__init__(redis_service)
 
     def start(self, session_id: str, telco_ussd_service, user: UserModel):
@@ -54,7 +57,7 @@ class RegisteredUserController(BaseMenuController):
         )
 
     def menu_option(self, session_id: str, option: str):
-        if self.get_user_data(session_id=session_id).is_deposit:
+        if self.get_user_data(session_id=session_id).deposit:
             menus = {
                 "1": self.refill_controller.start,
                 "2": self.order_controller.start,
@@ -77,7 +80,7 @@ class RegisteredUserController(BaseMenuController):
             )
         return selected_menu(
             session_id=session_id, telco_ussd_service=self.telco_ussd_service
-        )  # noqa
+        )
 
     def execute(self, session_id: str):
         session = self.get_session(session_id=session_id)

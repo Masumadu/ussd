@@ -18,12 +18,17 @@ from app.controllers import (
     UpgradeController,
     UssdController,
 )
-from app.repositories import UserRepository
+from app.repositories import (
+    UserAddressRepository,
+    UserDepositRepository,
+    UserRepository,
+)
 from app.schema import MtnUssdInboundSchema
 from app.services import (
     AfricaTalkingService,
     AirtelTigoUssdService,
     MtnUssdService,
+    NewgasService,
     RedisService,
     TelecelUssdService,
 )
@@ -51,6 +56,9 @@ obj_graph = pinject.new_object_graph(
         TelecelUssdService,
         AirtelTigoUssdController,
         AirtelTigoUssdService,
+        UserDepositRepository,
+        UserAddressRepository,
+        NewgasService,
     ],
 )
 ussd_controller: UssdController = obj_graph.provide(UssdController)

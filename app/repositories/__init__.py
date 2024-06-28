@@ -1,3 +1,4 @@
+from .user_address_repository import UserAddressRepository
 from .user_deposit_repository import UserDepositRepository
 from .user_order_delivery_repository import UserOrderDeliveryRepository
 from .user_order_item_repository import UserOrderItemRepository

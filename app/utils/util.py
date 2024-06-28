@@ -19,12 +19,12 @@ class AfricaTalkingSessionHandler(RedisService):
                 session = {
                     "phone": phone_number,
                     "session_id": session_id,
-                    "previous_inputs": text_array,
+                    # "previous_inputs": text_array,
                     "current_input": user_input,
                 }
             else:
                 session = json.loads(session)
-                session["previous_inputs"] = text_array
+                # session["previous_inputs"] = text_array
                 session["current_input"] = user_input
             self.set(session_id, json.dumps(session))
             request.state.session_id = session_id
