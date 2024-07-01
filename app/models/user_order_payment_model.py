@@ -18,4 +18,4 @@ class UserOrderPaymentModel(Base, BaseModel):
     medium = sa.Column(sa.String)
     payable_amount = sa.Column(sa.Numeric)
     payed_amount = sa.Column(sa.Numeric)
-    remcash_transaction_id = sa.Column(sa.String)
+    remcash_transaction = sa.Column(sa.String)

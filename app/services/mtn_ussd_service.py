@@ -11,16 +11,7 @@ from config import settings
 from .redis_service import RedisService
 
 SUBSCRIBE_URL = f"{settings.mtn_ussd_base_url}/messages/ussd/subscription"
-OUT_BOUND_URL = f"{settings.mtn_ussd_base_url}/messages/ussd/outbound"
 SUBSCRIPTION_KEY = f"{settings.mtn_ussd_app_key}_subscription"
-MESSAGE_TYPE = {
-    0: "begin",
-    1: "continue",
-    2: "end",
-    3: "notification",
-    4: "cancel",
-    5: "timeout",
-}
 
 
 class MtnUssdService(UssdServiceInterface):
@@ -102,43 +93,26 @@ class MtnUssdService(UssdServiceInterface):
         self.redis_service.set(name=SUBSCRIPTION_KEY, value=json.dumps(json_data))
         return json_data
 
-    def send_message(self, msg_type: int, ussd_string: str):
+    # noinspection PyMethodMayBeStatic
+    def send_message(self, ussd_string: str, input_required: bool):
         """send ussd message to user"""
-        payload = {
-            "sessionId": "01235",
-            "messageType": msg_type,
-            "msisdn": "2252312345",
-            "serviceCode": "321123",
-            "ussdString": ussd_string,
-        }
-        message_request: Response = self.send_request_to_mtn(
-            url=OUT_BOUND_URL,
-            method="post",
-            headers={"x-api-key": settings.mtn_ussd_app_key},
-            json_=payload,
-        )
-        message_request.json()
-        ussd_gateway_response = {
+        return {
             "statusCode": "0000",
-            "statusMessage": "",
-            "transactionId": "",
+            "statusMessage": "SUCCESSFUL",
             "data": {
-                "outboundResponse": "0000",
-                "sessionId": "01235",
-                "msisdn": "2341234567",
+                "inboundResponse": ussd_string,
+                "userInputRequired": input_required,
             },
-            "_link": {"self": {"href": "https://api.mtn.com/v1/messages/ussd/send"}},
         }
-        return ussd_gateway_response
 
     # noinspection PyMethodMayBeStatic
     def proceed(self, menu: str):
         """proceeds to the next prompt"""
-        return self.send_message(msg_type=2, ussd_string=menu)
+        return self.send_message(ussd_string=menu, input_required=True)
 
     def end(self, menu: str):
         """ends the ussd flow"""
-        return self.send_message(msg_type=0, ussd_string=menu)
+        return self.send_message(ussd_string=menu, input_required=False)
 
     # noinspection PyMethodMayBeStatic
     def format_menu(self, menu: dict):
@@ -157,11 +131,13 @@ class MtnUssdService(UssdServiceInterface):
                 menu_text += f"{key}. {value}\n"
         return menu_text
 
+    # noinspection PyMethodMayBeStatic
     def request_headers(
         self, values: dict, content_type: str = "application/json"
     ) -> dict:
         return {"Content-Type": content_type, **values}
 
+    # noinspection PyMethodMayBeStatic
     def send_request_to_mtn(
         self,
         url: str,

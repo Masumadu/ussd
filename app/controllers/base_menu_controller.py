@@ -26,7 +26,7 @@ class BaseMenuController:
         """initialize the flow for all ussd process"""
         if not session.get("handler"):
             return self.update_session(
-                session_id=session.get("session_id"),
+                phone=session.get("phone"),
                 obj_in={
                     "current_input": None,
                     "handler": handler,
@@ -44,9 +44,9 @@ class BaseMenuController:
         }
 
     # noinspection PyMethodMayBeStatic
-    def registered_user_menu(self, session_id: str) -> dict:
+    def registered_user_menu(self, phone: str) -> dict:
         """serves the home menu for registered users"""
-        if self.get_user_data(session_id=session_id).is_deposit:
+        if self.get_user_data(phone=phone).deposit:
             return {
                 "header": "Welcome to NewGas,",
                 "1": "Refill",
@@ -77,60 +77,69 @@ class BaseMenuController:
             menu=self.telco_ussd_service.format_menu(menu)
         )
 
-    def ussd_end(self, menu: dict, session_id: str):
+    def ussd_end(self, menu: dict, phone: str):
         """ends the ussd flow"""
-        self.redis_service.delete(session_id)
+        self.redis_service.delete(phone)
         return self.telco_ussd_service.end(
             menu=self.telco_ussd_service.format_menu(menu)
         )
 
-    def ussd_back(self, session_id: str, **kwargs):
+    def ussd_error(self, phone: str):
+        """ends the ussd flow"""
+        self.redis_service.delete(phone)
+        return self.telco_ussd_service.end(
+            menu=self.telco_ussd_service.format_menu(
+                {"header": "service unavailable, please try again later"}
+            )
+        )
+
+    def ussd_back(self, phone: str, **kwargs):
         """returns the previous prompt"""
-        prompt = self.pop_prompt(session_id=session_id)
+        prompt = self.pop_prompt(phone=phone)
         if kwargs:
             return getattr(self, prompt)(**kwargs)
         return getattr(self, prompt)()
 
     def execute(self, **kwargs):
         """returns the next prompt"""
-        session = self.get_session(session_id=kwargs.get("session_id"))
+        session = self.get_session(phone=kwargs.get("phone"))
         return getattr(self, session.get("handler"))(session=session, **kwargs)
 
     # noinspection PyMethodMayBeStatic
-    def get_user_data(self, session_id: str) -> UserModel:
+    def get_user_data(self, phone: str) -> UserModel:
         """return user data"""
-        session = self.get_session(session_id)
+        session = self.get_session(phone)
         return UserModel.query_by_phone(phone=session.get("phone"))
 
-    def get_session(self, session_id: str):
+    def get_session(self, phone: str):
         """returns the user session"""
-        return json.loads(self.redis_service.get(session_id))
+        return json.loads(self.redis_service.get(phone))
 
-    def set_handler(self, session_id: str, method: str):
+    def set_handler(self, phone: str, method: str):
         """set the handler to process the prompt"""
-        return self.update_session(session_id=session_id, obj_in={"handler": method})
+        return self.update_session(phone=phone, obj_in={"handler": method})
 
-    def update_session(self, session_id: str, obj_in: dict):
+    def update_session(self, phone: str, obj_in: dict):
         """update the user session parameters"""
-        session = self.get_session(session_id)
+        session = self.get_session(phone)
         for field in obj_in:
             session[field] = obj_in.get(field)
-        self.redis_service.set(session_id, json.dumps(session))
+        self.redis_service.set(phone, json.dumps(session))
         return session
 
-    def stack_prompt(self, session_id: str, prompt: str):
+    def stack_prompt(self, phone: str, prompt: str):
         """stack the prompts shown to the user"""
-        session = self.get_session(session_id)
+        session = self.get_session(phone)
         service_prompts = session.get("service_prompts")
         if prompt not in service_prompts:
             service_prompts.append(prompt)
-        self.redis_service.set(session_id, json.dumps(session))
+        self.redis_service.set(phone, json.dumps(session))
         return session
 
-    def pop_prompt(self, session_id: str):
+    def pop_prompt(self, phone: str):
         """show the immediate prompt"""
-        session = self.get_session(session_id)
+        session = self.get_session(phone)
         service_prompts = session.get("service_prompts")
         prompt = service_prompts.pop(-1)
-        self.redis_service.set(session_id, json.dumps(session))
+        self.redis_service.set(phone, json.dumps(session))
         return prompt

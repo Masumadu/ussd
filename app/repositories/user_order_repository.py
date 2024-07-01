@@ -4,3 +4,4 @@ from app.models import UserOrderModel
 
 class UserOrderRepository(SQLBaseRepository):
     model = UserOrderModel
+    object_name = "order"

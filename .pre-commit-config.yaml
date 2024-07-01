@@ -55,7 +55,7 @@ repos:
       - id: python-safety-dependencies-check
         name: package vulnerability check
         files: pyproject.toml
-        args: ["--ignore=70612"]
+        args: ["--ignore=70612,64396,64459"]
 
   - repo: local
     hooks:

@@ -37,6 +37,11 @@ class BaseConfig(BaseSettings):
     mtn_ussd_app_key: str = ""
     mtn_ussd_app_secret: str = ""
     mtn_ussd_callback_url: str = ""
+    # NEWGAS SERVICES
+    auth_service_base_url: str = ""
+    loc_service_base_url: str = ""
+    order_service_base_url: str = ""
+    product_service_base_url: str = ""
 
     @property
     def SQLALCHEMY_DATABASE_URI(self):  # noqa

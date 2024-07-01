@@ -15,4 +15,4 @@ class UserOrderDeliveryModel(Base, BaseModel):
     order_id = sa.Column(sa.ForeignKey("user_orders.id"), nullable=False, index=True)
     type = sa.Column(sa.String)
     time_slot = sa.Column(sa.String)
-    newgas_order_delivery_id = sa.Column(sa.String)
+    newgas_order_delivery = sa.Column(sa.String)

@@ -4,3 +4,4 @@ from app.models import UserModel
 
 class UserRepository(SQLBaseRepository):
     model = UserModel
+    object_name = "user"

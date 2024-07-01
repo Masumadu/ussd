@@ -6,9 +6,11 @@ from cryptography.fernet import Fernet
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+from sqlalchemy.orm import relationship
 
 from app.core.database import Base, get_db_session
 from app.utils import GUID
+from config import settings
 
 from .base_model import BaseModel
 
@@ -19,12 +21,19 @@ class UserModel(Base, BaseModel):
     name = sa.Column(sa.String)
     phone = sa.Column(sa.String, unique=True, index=True)
     pin_ = sa.Column("pin", sa.String)
-    gp_address_code = sa.Column(sa.String)
     is_kyc_completed = sa.Column(sa.Boolean, default=False)
     is_verified_by_newgas = sa.Column(sa.Boolean, default=False)
-    newgas_user_id = sa.Column(sa.String, index=True)
+    newgas_user = sa.Column(sa.String, index=True)
     is_active = sa.Column(sa.Boolean, default=False)
     last_active = sa.Column(sa.DateTime(timezone=True))
+    address = relationship(
+        "UserAddressModel", backref="user", lazy="joined", cascade="all, delete"
+    )
+    deposit = relationship("UserDepositModel", backref="user", lazy="joined")
+    upgrades = relationship(
+        "UserUpgradeModel", backref="user", lazy="joined", uselist=True
+    )
+    orders = relationship("UserOrderModel", backref="user", lazy="joined", uselist=True)
 
     def __repr__(self):
         return f"UserAccount({self.email})"
@@ -36,7 +45,10 @@ class UserModel(Base, BaseModel):
     @pin.setter
     def pin(self, value):
         # reminder: generate a key for encrypting pin
-        key = UserModel.generate_key_from_string(salt=self.phone, passphrase=self.phone)
+        key = UserModel.generate_key_from_string(
+            salt=settings.secret_key,
+            passphrase=f"{settings.secret_key}{self.phone[::-1]}",
+        )
         # reminder: encrypt pin
         self.pin_ = UserModel.encrypt_text(key=key, text=value)
 
@@ -68,7 +80,9 @@ class UserModel(Base, BaseModel):
     @staticmethod
     def decrypt_text(passphrase: str, encrypted_text: str):
         # reminder: generate key for decrypting text
-        key = UserModel.generate_key_from_string(salt=passphrase, passphrase=passphrase)
+        key = UserModel.generate_key_from_string(
+            salt=settings.secret_key, passphrase=f"{settings.secret_key}{passphrase}"
+        )
         cipher_suite = Fernet(key)
         convert_to_byte = base64.urlsafe_b64decode(encrypted_text.encode("utf-8"))
         return cipher_suite.decrypt(convert_to_byte).decode("utf-8")

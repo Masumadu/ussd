@@ -1,3 +1,4 @@
+from .user_address_model import UserAddressModel
 from .user_deposit_model import UserDepositModel
 from .user_model import UserModel
 from .user_order_delivery_model import UserOrderDeliveryModel

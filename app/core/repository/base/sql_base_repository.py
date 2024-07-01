@@ -16,6 +16,7 @@ from .crud_repository_interface import CRUDRepositoryInterface
 
 class SQLBaseRepository(CRUDRepositoryInterface):
     model: Base
+    object_name: str
 
     def __init__(self):
         """
@@ -125,7 +126,9 @@ class SQLBaseRepository(CRUDRepositoryInterface):
         with get_db_session() as db_session:
             db_obj = db_session.query(self.model).get(obj_id)
             if not db_obj:
-                raise AppException.NotFoundException(error_message=None)
+                raise AppException.NotFoundException(
+                    error_message=f"{self.object_name} not found"
+                )
         return db_obj
 
     def find(self, filter_param: dict) -> Base:
@@ -141,7 +144,9 @@ class SQLBaseRepository(CRUDRepositoryInterface):
         with get_db_session() as db_session:
             db_obj = db_session.query(self.model).filter_by(**filter_param).first()
             if not db_obj:
-                raise AppException.NotFoundException(error_message=None)
+                raise AppException.NotFoundException(
+                    error_message=f"{self.object_name} not found"
+                )
         return db_obj
 
     def find_all(
@@ -352,6 +357,8 @@ class SQLBaseRepository(CRUDRepositoryInterface):
         if not many:
             db_obj = query.first()
             if not db_obj:
-                raise AppException.NotFoundException(error_message=None)
+                raise AppException.NotFoundException(
+                    error_message=f"{self.object_name} not found"
+                )
             return db_obj
         return query.all()

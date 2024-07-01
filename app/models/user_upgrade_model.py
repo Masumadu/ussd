@@ -14,4 +14,4 @@ class UserUpgradeModel(Base, BaseModel):
     user_id = sa.Column(sa.ForeignKey("users.id"), nullable=False, index=True)
     order_id = sa.Column(sa.ForeignKey("user_orders.id"), nullable=False, index=True)
     is_current = sa.Column(sa.Boolean, default=True)
-    newgas_upgrade_id = sa.Column(sa.String)
+    newgas_upgrade = sa.Column(sa.String)

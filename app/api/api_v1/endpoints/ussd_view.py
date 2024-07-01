@@ -18,15 +18,21 @@ from app.controllers import (
     UpgradeController,
     UssdController,
 )
-from app.repositories import UserRepository
+from app.repositories import (
+    UserAddressRepository,
+    UserDepositRepository,
+    UserRepository,
+)
+from app.schema import MtnUssdInboundSchema
 from app.services import (
     AfricaTalkingService,
     AirtelTigoUssdService,
     MtnUssdService,
+    NewgasService,
     RedisService,
     TelecelUssdService,
 )
-from app.utils import AfricaTalkingSessionHandler
+from app.utils import AfricaTalkingSessionHandler, MtnSessionHandler
 
 obj_graph = pinject.new_object_graph(
     modules=None,
@@ -50,6 +56,9 @@ obj_graph = pinject.new_object_graph(
         TelecelUssdService,
         AirtelTigoUssdController,
         AirtelTigoUssdService,
+        UserDepositRepository,
+        UserAddressRepository,
+        NewgasService,
     ],
 )
 ussd_controller: UssdController = obj_graph.provide(UssdController)
@@ -61,27 +70,25 @@ ussd_router = APIRouter()
 async def africa_talking_callback(
     request=Depends(AfricaTalkingSessionHandler()),  # noqa
 ):
-    """Handles post call back from AT"""
-    response = ussd_controller.africa_talking(
-        session_id=request.state.session_id, phone=request.state.phone
-    )
+    """Handles post call from AfricaTalking"""
+    response = ussd_controller.africa_talking(phone=request.state.phone)
     return Response(content=response, media_type="text/plain", status_code=200)
 
 
 @ussd_router.post("/mtn")
-async def mtn_callback(request: Request):
-    """Handles post call back from AT"""
-    # response = ussd_controller.mtn(
-    #     session_id=request.state.session_id, phone=request.state.phone
-    # )
-    logger.info("request from mtn")
-    logger.info(f"{await request.body()}")
-    return JSONResponse(content={"status": "success"}, status_code=200)
+async def mtn_callback(
+    payload: MtnUssdInboundSchema, request=Depends(MtnSessionHandler())  # noqa
+):
+    """Handles post call from Mtn"""
+    logger.info(f"request from mtn {await request.body()}")
+    response = ussd_controller.mtn(phone=request.state.phone)
+    logger.info(f"request from mtn {await request.body()}")
+    return JSONResponse(content=response, status_code=200)
 
 
 @ussd_router.post("/telecel")
 async def telecel_callback(request: Request):
-    """Handles post call back from AT"""
+    """Handles post call from telecel"""
     # response = ussd_controller.telecel(
     #     session_id=request.state.session_id, phone=request.state.phone
     # )
@@ -90,7 +97,7 @@ async def telecel_callback(request: Request):
 
 @ussd_router.post("/at")
 async def airtel_tigo_callback(request: Request):
-    """Handles post call back from AT"""
+    """Handles post call from AirtelTigo"""
     # response = ussd_controller.airtel_tigo(
     #     session_id=request.state.session_id, phone=request.state.phone
     # )

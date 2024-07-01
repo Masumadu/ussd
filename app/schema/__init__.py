@@ -1,0 +1,1 @@
+from .mtn_ussd_schema import MtnUssdInboundSchema

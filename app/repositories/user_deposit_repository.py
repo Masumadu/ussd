@@ -4,3 +4,4 @@ from app.models import UserDepositModel
 
 class UserDepositRepository(SQLBaseRepository):
     model = UserDepositModel
+    object_name = "deposit"
