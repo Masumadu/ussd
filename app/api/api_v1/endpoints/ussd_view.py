@@ -71,9 +71,7 @@ async def africa_talking_callback(
     request=Depends(AfricaTalkingSessionHandler()),  # noqa
 ):
     """Handles post call from AfricaTalking"""
-    response = ussd_controller.africa_talking(
-        session_id=request.state.session_id, phone=request.state.phone
-    )
+    response = ussd_controller.africa_talking(phone=request.state.phone)
     return Response(content=response, media_type="text/plain", status_code=200)
 
 
@@ -82,11 +80,10 @@ async def mtn_callback(
     payload: MtnUssdInboundSchema, request=Depends(MtnSessionHandler())  # noqa
 ):
     """Handles post call from Mtn"""
-    # response = ussd_controller.mtn(
-    #     session_id=request.state.session_id, phone=request.state.phone
-    # )
     logger.info(f"request from mtn {await request.body()}")
-    return JSONResponse(content={"status": "success"}, status_code=200)
+    response = ussd_controller.mtn(phone=request.state.phone)
+    logger.info(f"request from mtn {await request.body()}")
+    return JSONResponse(content=response, status_code=200)
 
 
 @ussd_router.post("/telecel")

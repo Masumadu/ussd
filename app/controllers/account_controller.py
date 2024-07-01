@@ -12,15 +12,15 @@ class AccountController(BaseMenuController):
         self.redis_service = redis_service
         super().__init__(redis_service)
 
-    def start(self, session_id: str, telco_ussd_service):
+    def start(self, phone: str, telco_ussd_service):
         self.telco_ussd_service = telco_ussd_service
-        session = self.get_session(session_id=session_id)
+        session = self.get_session(phone=phone)
         self.init_flow(session=session, handler=session.get("handler") or "_home")
-        return self.execute(session_id=session_id)
+        return self.execute(phone=phone)
 
     def _home(self, session: dict, **kwargs):
-        self.stack_prompt(session_id=session.get("session_id"), prompt="base_menu")
-        self.set_handler(session_id=session.get("session_id"), method="_home_option")
+        self.stack_prompt(phone=session.get("phone"), prompt="base_menu")
+        self.set_handler(phone=session.get("phone"), method="_home_option")
         menu_text = {
             "header": [
                 "Account Balance:",
@@ -33,15 +33,15 @@ class AccountController(BaseMenuController):
 
     def base_menu(self, session: dict, **kwargs):
         session["base_option"] = None
-        self.update_session(session_id=session.get("session_id"), obj_in=session)
+        self.update_session(phone=session.get("phone"), obj_in=session)
         return self.ussd_proceed(
-            menu=self.registered_user_menu(session_id=session.get("session_id")),
+            menu=self.registered_user_menu(phone=session.get("phone")),
         )
 
     def _home_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
-        session_id = session.get("session_id")
+        phone = session.get("phone")
         if selected_option == "0":
-            self.set_handler(session_id=session_id, method="_home")
-            return self.ussd_back(session_id, session=session)
-        return self.ussd_end(session_id=session_id, menu={"header": "invalid input"})
+            self.set_handler(phone=phone, method="_home")
+            return self.ussd_back(phone, session=session)
+        return self.ussd_end(phone=phone, menu={"header": "invalid input"})

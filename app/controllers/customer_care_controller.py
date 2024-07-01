@@ -12,11 +12,11 @@ class CustomerCareController(BaseMenuController):
         self.redis_service = redis_service
         super().__init__(redis_service)
 
-    def start(self, session_id: str, telco_ussd_service):
+    def start(self, phone: str, telco_ussd_service):
         self.telco_ussd_service = telco_ussd_service
-        session = self.get_session(session_id=session_id)
+        session = self.get_session(phone=phone)
         self.init_flow(session=session, handler=session.get("handler") or "_home")
-        return self.execute(session_id=session_id)
+        return self.execute(phone=phone)
 
     def _home(self, session: dict, **k):
         menu_text = {
@@ -26,4 +26,4 @@ class CustomerCareController(BaseMenuController):
                 "0200000000/0500000000",
             ]
         }
-        return self.ussd_end(session_id=session.get("session_id"), menu=menu_text)
+        return self.ussd_end(phone=session.get("phone"), menu=menu_text)

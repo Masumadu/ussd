@@ -12,22 +12,22 @@ class DepositController(PaymentController):
         self.redis_service = redis_service
         super().__init__(redis_service)
 
-    def start(self, session_id: str, telco_ussd_service):
+    def start(self, phone: str, telco_ussd_service):
         self.telco_ussd_service = telco_ussd_service
-        session = self.get_session(session_id=session_id)
+        session = self.get_session(phone=phone)
         self.init_flow(session=session, handler=session.get("handler") or "_home")
-        return self.execute(session_id=session_id)
+        return self.execute(phone=phone)
 
     def base_menu(self, session: dict, **kwargs):
         session["base_option"] = None
-        self.update_session(session_id=session.get("session_id"), obj_in=session)
+        self.update_session(phone=session.get("phone"), obj_in=session)
         return self.ussd_proceed(
-            menu=self.registered_user_menu(session_id=session.get("session_id")),
+            menu=self.registered_user_menu(phone=session.get("phone")),
         )
 
     def _home(self, session: dict, **kwargs):
-        self.stack_prompt(session_id=session.get("session_id"), prompt="base_menu")
-        self.set_handler(session_id=session.get("session_id"), method="_home_option")
+        self.stack_prompt(phone=session.get("phone"), prompt="base_menu")
+        self.set_handler(phone=session.get("phone"), method="_home_option")
         menu_text = {
             "header": "Select your preferred deposit:",
             "1": "Cash Deposit",
@@ -38,18 +38,18 @@ class DepositController(PaymentController):
 
     def _home_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
-        session_id = session.get("session_id")
+        phone = session.get("phone")
         if selected_option == "1":
             return self._cash_deposit(session=session)
         elif selected_option == "2":
             return self._cylinder_deposit(session=session)
         elif selected_option == "0":
-            self.set_handler(session_id=session_id, method="_home")
-            return self.ussd_back(session_id, session=session)
-        return self.ussd_end(session_id=session_id, menu={"header": "invalid input"})
+            self.set_handler(phone=phone, method="_home")
+            return self.ussd_back(phone, session=session)
+        return self.ussd_end(phone=phone, menu={"header": "invalid input"})
 
     def _cylinder_deposit(self, session: dict):
-        session_id = session.get("session_id")
+        phone = session.get("phone")
         menu_text = {
             "header": [
                 "Make Deposit Initiated!\n",
@@ -57,12 +57,12 @@ class DepositController(PaymentController):
                 "Our customer care will reach out to finalize the exchange process. Thank You",
             ]
         }
-        return self.ussd_end(menu=menu_text, session_id=session_id)
+        return self.ussd_end(menu=menu_text, phone=phone)
 
     def _cash_deposit(self, session: dict):
-        session_id = session.get("session_id")
-        self.stack_prompt(session_id=session_id, prompt="_home")
-        self.set_handler(session_id=session_id, method="_cash_deposit_option")
+        phone = session.get("phone")
+        self.stack_prompt(phone=phone, prompt="_home")
+        self.set_handler(phone=phone, method="_cash_deposit_option")
         menu_text = {
             "header": "Cash deposit is the monetary value paid for the cylinder. Select your preferred cylinder size.",  # noqa
             "1": "3kg steel",
@@ -77,21 +77,19 @@ class DepositController(PaymentController):
 
     def _cash_deposit_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
-        session_id = session.get("session_id")
+        phone = session.get("phone")
         cylinders = ["1", "2", "3", "4", "5", "6"]
         if selected_option in cylinders:
             return self._preferred_delivery(session=session)
         elif selected_option == "0":
-            return self.ussd_back(session_id=session_id, session=session)
+            return self.ussd_back(phone=phone, session=session)
         else:
-            return self.ussd_end(
-                session_id=session_id, menu={"header": "invalid input"}
-            )
+            return self.ussd_end(phone=phone, menu={"header": "invalid input"})
 
     def _preferred_delivery(self, session: dict):
-        session_id = session.get("session_id")
-        self.stack_prompt(session_id=session_id, prompt="_cash_deposit")
-        self.set_handler(session_id=session_id, method="_preferred_delivery_option")
+        phone = session.get("phone")
+        self.stack_prompt(phone=phone, prompt="_cash_deposit")
+        self.set_handler(phone=phone, method="_preferred_delivery_option")
         menu_text = {
             "header": "Chose your preferred delivery option",
             "1": "Regular Delivery",
@@ -102,22 +100,20 @@ class DepositController(PaymentController):
 
     def _preferred_delivery_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
-        session_id = session.get("session_id")
+        phone = session.get("phone")
         if selected_option == "1":
             return self._regular_delivery(session=session)
         elif selected_option == "2":
             return self._express_delivery(session=session)
         elif selected_option == "0":
-            return self.ussd_back(session_id=session_id, session=session)
+            return self.ussd_back(phone=phone, session=session)
         else:
-            return self.ussd_end(
-                session_id=session_id, menu={"header": "invalid input"}
-            )
+            return self.ussd_end(phone=phone, menu={"header": "invalid input"})
 
     def _regular_delivery(self, session: dict):
-        session_id = session.get("session_id")
-        self.stack_prompt(session_id=session_id, prompt="_preferred_delivery")
-        self.set_handler(session_id=session_id, method="_regular_delivery_option")
+        phone = session.get("phone")
+        self.stack_prompt(phone=phone, prompt="_preferred_delivery")
+        self.set_handler(phone=phone, method="_regular_delivery_option")
         menu_text = {
             "header": "Please select a time slot",
             "1": "8:00 AM - 11:00 PM",
@@ -129,20 +125,18 @@ class DepositController(PaymentController):
 
     def _regular_delivery_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
-        session_id = session.get("session_id")
+        phone = session.get("phone")
         if selected_option in ["1", "2", "3"]:
             return self._deposit_confirmation(session, prompt="_regular_delivery")
         elif selected_option == "0":
-            return self.ussd_back(session_id=session_id, session=session)
+            return self.ussd_back(phone=phone, session=session)
         else:
-            return self.ussd_end(
-                session_id=session_id, menu={"header": "invalid input"}
-            )
+            return self.ussd_end(phone=phone, menu={"header": "invalid input"})
 
     def _express_delivery(self, session: dict):
-        session_id = session.get("session_id")
-        self.stack_prompt(session_id=session_id, prompt="_preferred_delivery")
-        self.set_handler(session_id=session_id, method="_express_delivery_option")
+        phone = session.get("phone")
+        self.stack_prompt(phone=phone, prompt="_preferred_delivery")
+        self.set_handler(phone=phone, method="_express_delivery_option")
         menu_text = {
             "header": [
                 "To be delivered within 2 hours of placing the order at an extra cost!"
@@ -154,20 +148,18 @@ class DepositController(PaymentController):
 
     def _express_delivery_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
-        session_id = session.get("session_id")
+        phone = session.get("phone")
         if selected_option == "1":
             return self._deposit_confirmation(session, prompt="_express_delivery")
         elif selected_option == "0":
-            return self.ussd_back(session_id=session_id, session=session)
+            return self.ussd_back(phone=phone, session=session)
         else:
-            return self.ussd_end(
-                session_id=session_id, menu={"header": "invalid input"}
-            )
+            return self.ussd_end(phone=phone, menu={"header": "invalid input"})
 
     def _deposit_confirmation(self, session, prompt: str):
-        session_id = session.get("session_id")
-        self.stack_prompt(session_id=session_id, prompt=prompt)
-        self.set_handler(session_id=session_id, method="_deposit_confirmation_option")
+        phone = session.get("phone")
+        self.stack_prompt(phone=phone, prompt=prompt)
+        self.set_handler(phone=phone, method="_deposit_confirmation_option")
         menu_text = {
             "header": [
                 "Deposit Cost: 6KG Steel | GHS 100",
@@ -182,15 +174,11 @@ class DepositController(PaymentController):
 
     def _deposit_confirmation_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
-        session_id = session.get("session_id")
+        phone = session.get("phone")
         if selected_option == "1":
-            self.stack_prompt(
-                session_id=session_id, prompt=session.get("service_prompts")[-1]
-            )
+            self.stack_prompt(phone=phone, prompt=session.get("service_prompts")[-1])
             return self.payment_gateway(session=session)
         elif selected_option == "0":
-            return self.ussd_back(session_id=session_id, session=session)
+            return self.ussd_back(phone=phone, session=session)
         else:
-            return self.ussd_end(
-                session_id=session_id, menu={"header": "invalid input"}
-            )
+            return self.ussd_end(phone=phone, menu={"header": "invalid input"})

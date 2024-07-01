@@ -8,7 +8,6 @@ from jose import jwt
 from jose.exceptions import ExpiredSignatureError, JWTError
 from requests import Response, exceptions
 
-from app import constants
 from app.core.exceptions import AppException
 from app.core.log import get_error_context, get_full_class_name
 from config import settings
@@ -124,7 +123,7 @@ class NewgasService:
         #     method="post",
         #     headers=self.get_headers(obj_data),
         # )
-        response_data = {"id": str(uuid.uuid4())}
+        response_data = {"id": str(uuid.uuid4()), "is_kyc_completed": True}
         return response_data
 
     def reset_pin(self, obj_data: dict) -> dict:
@@ -177,7 +176,6 @@ class NewgasService:
         :rtype: dict[str, str]
         :raises AssertionError: If the refresh token is missing.
         """
-        assert data, constants.ASSERT_OBJECT_IS_NULL
 
         response: Response = self.send_request_to_newgas(
             method="post", url="url", data=data

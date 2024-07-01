@@ -33,31 +33,29 @@ class RegisteredUserController(BaseMenuController):
         self.user_deposit_repository = user_deposit_repository
         super().__init__(redis_service)
 
-    def start(self, session_id: str, telco_ussd_service, user: UserModel):
+    def start(self, telco_ussd_service, user: UserModel):
         self.telco_ussd_service = telco_ussd_service
-        session = self.get_session(session_id=session_id)
+        session = self.get_session(phone=user.phone)
         self.init_flow(session=session, handler=session.get("handler") or "_home")
-        return self.execute(session_id=session_id)
+        return self.execute(phone=user.phone)
 
     def _home(self, session: dict, **kwargs):
-        self.set_handler(method="_home_option", session_id=session.get("session_id"))
+        self.set_handler(method="_home_option", phone=session.get("phone"))
         return self.ussd_proceed(
-            menu=self.registered_user_menu(session_id=session.get("session_id")),
+            menu=self.registered_user_menu(phone=session.get("phone")),
         )
 
     def _home_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
-        session_id = session.get("session_id")
+        phone = session.get("phone")
         session["handler"] = None
         if not session.get("base_option"):
             session["base_option"] = selected_option
-        self.update_session(session_id=session_id, obj_in=session)
-        return self.menu_option(
-            session_id, session.get("base_option") or selected_option
-        )
+        self.update_session(phone=phone, obj_in=session)
+        return self.menu_option(phone, session.get("base_option") or selected_option)
 
-    def menu_option(self, session_id: str, option: str):
-        if self.get_user_data(session_id=session_id).deposit:
+    def menu_option(self, phone: str, option: str):
+        if self.get_user_data(phone=phone).deposit:
             menus = {
                 "1": self.refill_controller.start,
                 "2": self.order_controller.start,
@@ -75,15 +73,13 @@ class RegisteredUserController(BaseMenuController):
         selected_menu = menus.get(option)
         if not selected_menu:
             return self.ussd_end(
-                session_id=session_id,
+                phone=phone,
                 menu={"header": "invalid input"},
             )
-        return selected_menu(
-            session_id=session_id, telco_ussd_service=self.telco_ussd_service
-        )
+        return selected_menu(phone=phone, telco_ussd_service=self.telco_ussd_service)
 
-    def execute(self, session_id: str):
-        session = self.get_session(session_id=session_id)
+    def execute(self, phone: str):
+        session = self.get_session(phone=phone)
         if session.get("base_option"):
-            return self.menu_option(session_id, session.get("base_option"))
-        return super().execute(session_id=session_id)
+            return self.menu_option(phone, session.get("base_option"))
+        return super().execute(phone=phone)

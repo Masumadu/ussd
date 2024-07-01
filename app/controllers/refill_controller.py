@@ -12,27 +12,27 @@ class RefillController(PaymentController):
         self.redis_service = redis_service
         super().__init__(redis_service)
 
-    def start(self, session_id: str, telco_ussd_service):
+    def start(self, phone: str, telco_ussd_service):
         self.telco_ussd_service = telco_ussd_service
-        session = self.get_session(session_id=session_id)
+        session = self.get_session(phone=phone)
         self.init_flow(session=session, handler=session.get("handler") or "_home")
-        return self.execute(session_id=session_id)
+        return self.execute(phone=phone)
 
     def base_menu(self, session: dict, **kwargs):
         session["base_option"] = None
-        self.update_session(session_id=session.get("session_id"), obj_in=session)
+        self.update_session(phone=session.get("phone"), obj_in=session)
         return self.ussd_proceed(
-            menu=self.registered_user_menu(session_id=session.get("session_id"))
+            menu=self.registered_user_menu(phone=session.get("phone"))
         )
 
     def _home(self, session: dict, **kwargs):
-        session_id: str = session.get("session_id")
-        self.stack_prompt(session_id=session_id, prompt="base_menu")
-        if self.get_user_data(session_id).has_refill:
-            return self._pending_refill(session_id)
-        if self.get_user_data(session_id=session_id).has_upgrade:
+        phone: str = session.get("phone")
+        self.stack_prompt(phone=phone, prompt="base_menu")
+        if self.get_user_data(phone).has_refill:
+            return self._pending_refill(phone)
+        if self.get_user_data(phone=phone).has_upgrade:
             return self._upgrade_exist(session)
-        self.set_handler(session_id=session_id, method="_home_option")
+        self.set_handler(phone=phone, method="_home_option")
         menu_text = {
             "header": [
                 "You deposit with Newgas is a 6Kg Steel cylinder",
@@ -46,32 +46,30 @@ class RefillController(PaymentController):
 
     def _home_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
-        session_id = session.get("session_id")
+        phone = session.get("phone")
         if selected_option == "1":
-            self.stack_prompt(session_id=session_id, prompt="_home")
+            self.stack_prompt(phone=phone, prompt="_home")
             return self.payment_gateway(session=session)
         elif selected_option == "0":
-            return self.ussd_back(session_id, session=session)
-        return self.ussd_end(session_id=session_id, menu={"header": "invalid input"})
+            return self.ussd_back(phone, session=session)
+        return self.ussd_end(phone=phone, menu={"header": "invalid input"})
 
-    def _pending_refill(self, session_id):
-        self.set_handler(session_id=session_id, method="_pending_refill_option")
+    def _pending_refill(self, phone):
+        self.set_handler(phone=phone, method="_pending_refill_option")
         return self.ussd_proceed(menu={"header": "Pending refill ongoing", "0": "Back"})
 
     def _pending_refill_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
-        session_id = session.get("session_id")
+        phone = session.get("phone")
         if selected_option == "0":
             return self.ussd_back(
-                session_id,
-                session=self.set_handler(session_id=session_id, method="_home_option"),
+                phone,
+                session=self.set_handler(phone=phone, method="_home_option"),
             )
         return self.ussd_proceed(menu={"header": "invalid input"})
 
     def _upgrade_exist(self, session: dict, **kwargs):
-        self.set_handler(
-            session_id=session.get("session_id"), method="_upgrade_exist_option"
-        )
+        self.set_handler(phone=session.get("phone"), method="_upgrade_exist_option")
         menu_text = {
             "header": "Please select the size to refill",
             "1": "6kg Steel",
@@ -82,21 +80,19 @@ class RefillController(PaymentController):
 
     def _upgrade_exist_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
-        session_id = session.get("session_id")
+        phone = session.get("phone")
         if selected_option in ["1", "2"]:
             return self._upgrade_refill(session)
         elif selected_option == "0":
             return self.ussd_back(
-                session_id=session_id,
-                session=self.set_handler(session_id=session_id, method="_home_option"),
+                phone=phone,
+                session=self.set_handler(phone=phone, method="_home_option"),
             )
-        return self.ussd_end(session_id=session_id, menu={"header": "invalid input"})
+        return self.ussd_end(phone=phone, menu={"header": "invalid input"})
 
     def _upgrade_refill(self, session: dict, **kwargs):
-        self.set_handler(
-            session_id=session.get("session_id"), method="_upgrade_refill_option"
-        )
-        self.stack_prompt(session_id=session.get("session_id"), prompt="_upgrade_exist")
+        self.set_handler(phone=session.get("phone"), method="_upgrade_refill_option")
+        self.stack_prompt(phone=session.get("phone"), prompt="_upgrade_exist")
         menu_text = {
             "header": [
                 "Deposit: 3kg Steel | GHS 50",
@@ -111,10 +107,10 @@ class RefillController(PaymentController):
 
     def _upgrade_refill_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
-        session_id = session.get("session_id")
+        phone = session.get("phone")
         if selected_option == "1":
-            self.stack_prompt(session_id=session_id, prompt="_upgrade_refill")
+            self.stack_prompt(phone=phone, prompt="_upgrade_refill")
             return self.payment_gateway(session)
         elif selected_option == "0":
-            return self.ussd_back(session_id, session=session)
-        return self.ussd_end(session_id=session_id, menu={"header": "invalid input"})
+            return self.ussd_back(phone, session=session)
+        return self.ussd_end(phone=phone, menu={"header": "invalid input"})
