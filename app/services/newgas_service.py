@@ -123,7 +123,7 @@ class NewgasService:
         #     method="post",
         #     headers=self.get_headers(obj_data),
         # )
-        response_data = {"id": str(uuid.uuid4()), "is_kyc_completed": True}
+        response_data = {"id": str(uuid.uuid4()), "is_kyc_completed": False}
         return response_data
 
     def reset_pin(self, obj_data: dict) -> dict:

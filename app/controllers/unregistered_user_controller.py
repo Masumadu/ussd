@@ -22,80 +22,108 @@ class UnregisteredUserController(BaseMenuController):
         self.newgas_service = newgas_service
         super().__init__(redis_service)
 
-    def start(self, phone: str, telco_ussd_service):
+    def start(self, session_id: str, telco_ussd_service):
         self.telco_ussd_service = telco_ussd_service
-        session = self.get_session(phone=phone)
+        session = self.get_session(session_id=session_id)
         self.init_flow(session=session, handler=session.get("handler") or "_home")
-        return self.execute(phone=phone)
+        return self.execute(session_id=session_id)
 
     def _home(self, session: dict, **kwargs):
-        self.set_handler(method="_home_option", phone=session.get("phone"))
-        return self.ussd_proceed(menu=self.unregistered_user_menu())
+        self.set_handler(method="_home_option", session_id=session.get("id"))
+        return self.ussd_proceed(
+            menu=self.unregistered_user_menu(), session_id=session.get("id"), **kwargs
+        )
 
-    def _home_option(self, session: dict, **kwargs):
+    def _home_option(self, session: dict):
         selected_option = session.get("current_input")
-        phone = session.get("phone")
         if selected_option == "1":
             return self._get_name(session=session)
-        return self.ussd_end(phone=phone, menu={"header": "invalid input"})
+        return self.ussd_retry(session_id=session.get("id"), prompt="_home")
 
-    def _get_name(self, session: dict, **kwargs):
-        self.set_handler(phone=session.get("phone"), method="_get_name_option")
-        return self.ussd_proceed(menu={"header": ["Enter Name:"]})
+    def _get_name(self, session: dict):
+        self.set_handler(session_id=session.get("id"), method="_get_name_option")
+        return self.ussd_proceed(
+            menu={"header": ["Enter Name:"]}, session_id=session.get("id")
+        )
 
-    def _get_name_option(self, session: dict, **kwargs):
+    def _get_name_option(self, session: dict):
         user_input: str = session.get("current_input")
-        phone = session.get("phone")
+        session_id = session.get("id")
         if not re.match(r"^[A-Za-z\s]+$", user_input.strip()):
             return self.ussd_end(
-                phone=phone,
-                menu={"header": ["only alphabets are allowed"]},
+                session_id=session_id,
+                menu={
+                    "header": [
+                        "Format of name entered is invalid.\nPlease check and try again"
+                    ]
+                },
             )
         session["name"] = user_input
-        self.update_session(phone, session)
+        self.update_session(session_id, session)
         return self._get_address(session=session)
 
     def _get_address(self, session: dict):
-        self.set_handler(phone=session.get("phone"), method="_get_address_option")
+        self.set_handler(session_id=session.get("id"), method="_get_address_option")
         return self.ussd_proceed(
-            menu={"header": "Enter your digital address/location:"}
+            menu={"header": "Enter your digital address/location:"},
+            session_id=session.get("id"),
         )
 
     def _get_address_option(self, session: dict, **kwargs):
         user_input: str = session.get("current_input")
-        phone = session.get("phone")
+        session_id = session.get("id")
         if not re.match(r"^[A-Za-z][A-Za-z0-9-]*$", user_input.strip()):
             return self.ussd_end(
-                phone=phone,
-                menu={"header": "only alphanumeric and hyphens are allowed"},
+                session_id=session_id,
+                menu={
+                    "header": [
+                        "Format of address entered is invalid.\nPlease check and try again"
+                    ]
+                },
             )
         session["address"] = user_input
-        self.update_session(phone, session)
+        self.update_session(session_id, session)
         return self._get_pin(session=session)
 
     def _get_pin(self, session: dict):
-        self.set_handler(phone=session.get("phone"), method="_get_pin_option")
-        return self.ussd_proceed(menu={"header": "Enter a 4 digit pin\n\nCreate pin"})
+        self.set_handler(session_id=session.get("id"), method="_get_pin_option")
+        return self.ussd_proceed(
+            menu={"header": "Enter a 4 digit pin\n\nCreate pin"},
+            session_id=session.get("id"),
+        )
 
     def _get_pin_option(self, session: dict, **kwargs):
         user_input: str = session.get("current_input")
-        phone = session.get("phone")
+        session_id = session.get("id")
         if not re.match(r"([0-9]{4}$)", user_input.strip()):
-            return self.ussd_end(phone=phone, menu={"header": "invalid pin"})
+            return self.ussd_end(
+                session_id=session_id,
+                menu={
+                    "header": [
+                        "Format of pin entered is invalid.\nPlease check and try again"
+                    ]
+                },
+            )
         session["pin"] = user_input
-        self.update_session(phone, session)
+        self.update_session(session_id, session)
         return self._confirm_pin(session=session)
 
-    def _confirm_pin(self, session: dict):
-        self.set_handler(phone=session.get("phone"), method="_confirm_pin_option")
-        return self.ussd_proceed(menu={"header": "Confirm pin"})
+    def _confirm_pin(self, session: dict, **kwargs):
+        self.stack_prompt(session_id=session.get("id"), prompt="_confirm_pin")
+        self.set_handler(session_id=session.get("id"), method="_confirm_pin_option")
+        return self.ussd_proceed(
+            menu={"header": "Confirm pin"}, session_id=session.get("id"), **kwargs
+        )
 
-    def _confirm_pin_option(self, session: dict, **kwargs):
+    def _confirm_pin_option(self, session: dict):
         user_input: str = session.get("current_input")
         pin = session.get("pin")
-        phone = session.get("phone")
         if user_input != pin:
-            return self.ussd_end(phone=phone, menu={"header": "pin does not match"})
+            return self.ussd_retry(
+                session_id=session.get("id"),
+                prompt="_confirm_pin",
+                msg="pin does not match, please try again.",
+            )
         return self._register_user(session=session)
 
     def _register_user(self, session: dict):
@@ -120,7 +148,7 @@ class UnregisteredUserController(BaseMenuController):
                 "Our customer care will reach out to you to finalize the process.Thank You!!",
             ]
         }
-        return self.ussd_end(phone=session.get("phone"), menu=menu_text)
+        return self.ussd_end(session_id=session.get("id"), menu=menu_text)
 
     def _save_data_locally(self, session: dict):
         user = self.user_repository.create(
@@ -166,4 +194,4 @@ class UnregisteredUserController(BaseMenuController):
                 "you don't receive a response within next 24 hours.",
             ]
         }
-        return self.ussd_end(phone=session.get("phone"), menu=menu_text)
+        return self.ussd_end(session_id=session.get("id"), menu=menu_text)

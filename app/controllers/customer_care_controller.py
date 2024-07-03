@@ -1,3 +1,4 @@
+from app.core.service_interfaces import UssdServiceInterface
 from app.repositories import UserRepository
 from app.services import RedisService
 
@@ -12,13 +13,13 @@ class CustomerCareController(BaseMenuController):
         self.redis_service = redis_service
         super().__init__(redis_service)
 
-    def start(self, phone: str, telco_ussd_service):
+    def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
         self.telco_ussd_service = telco_ussd_service
-        session = self.get_session(phone=phone)
+        session = self.get_session(session_id=session_id)
         self.init_flow(session=session, handler=session.get("handler") or "_home")
-        return self.execute(phone=phone)
+        return self.execute(session_id=session_id)
 
-    def _home(self, session: dict, **k):
+    def _home(self, session: dict):
         menu_text = {
             "header": [
                 "Thank you for contacting customer care\n",
@@ -26,4 +27,4 @@ class CustomerCareController(BaseMenuController):
                 "0200000000/0500000000",
             ]
         }
-        return self.ussd_end(phone=session.get("phone"), menu=menu_text)
+        return self.ussd_end(session_id=session.get("id"), menu=menu_text)
