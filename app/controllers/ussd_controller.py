@@ -54,34 +54,34 @@ class UssdController:
         except AppException.NotFoundException:
             return None
 
-    def africa_talking(self, phone):
+    def africa_talking(self, session_id: str, phone: str):
         try:
             return self.africa_talking_controller.start(
-                phone=phone, user=self.user_account(phone)
+                session_id=session_id, user=self.user_account(phone)
             )
         except AppExceptionCase:
-            return self.africa_talking_controller.ussd_error(phone)
+            return self.africa_talking_controller.ussd_error(session_id)
 
-    def mtn(self, phone: str):
+    def mtn(self, session_id: str, phone: str):
         try:
             return self.mtn_ussd_controller.start(
-                phone=phone, user=self.user_account(phone)
+                session_id=session_id, user=self.user_account(phone)
             )
         except AppExceptionCase:
-            return self.mtn_ussd_controller.ussd_error(phone)
+            return self.mtn_ussd_controller.ussd_error(session_id)
 
-    def telecel(self, phone: str):
+    def telecel(self, session_id: str, phone: str):
         try:
             return self.telecel_ussd_controller.start(
-                phone=phone, user=self.user_account(phone)
+                session_id=session_id, user=self.user_account(phone)
             )
         except AppExceptionCase:
-            return self.telecel_ussd_controller.ussd_error(phone)
+            return self.telecel_ussd_controller.ussd_error(session_id)
 
-    def airtel_tigo(self, phone: str):
+    def airtel_tigo(self, session_id: str, phone: str):
         try:
             return self.airtel_tigo_ussd_controller.start(
-                phone=phone, user=self.user_account(phone)
+                session_id=session_id, user=self.user_account(phone)
             )
         except AppExceptionCase:
-            return self.airtel_tigo_ussd_controller.ussd_error(phone)
+            return self.airtel_tigo_ussd_controller.ussd_error(session_id)

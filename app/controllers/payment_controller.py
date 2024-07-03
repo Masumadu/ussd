@@ -10,10 +10,10 @@ class PaymentController(BaseMenuController):
         self.redis_service = redis_service
         super().__init__(redis_service)
 
-    def payment_gateway(self, session: dict):
-        phone = session.get("phone")
-        self.set_handler(phone=phone, method="payment_gateway_option")
-        if self.get_user_data(phone).has_balance:
+    def payment_gateway(self, session: dict, **kwargs):
+        session_id = session.get("id")
+        self.set_handler(session_id=session_id, method="payment_gateway_option")
+        if self.get_user_data(session_id):
             menu_text = {
                 "header": "Please choose payment option",
                 "1": "MTN",
@@ -32,74 +32,78 @@ class PaymentController(BaseMenuController):
                 "4": "Pay on Delivery",
                 "0": "Back",
             }
-        return self.ussd_proceed(menu=menu_text)
+        return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
-    def payment_gateway_option(self, session: dict, **kwargs):
+    def payment_gateway_option(self, session: dict):
         selected_option = session.get("current_input")
-        phone = session.get("phone")
-        user = self.get_user_data(phone)
+        session_id = session.get("id")
+        user = self.get_user_data(session_id)
         if selected_option == "1":
-            return self._mtn(phone)
+            return self._mtn(session_id)
         elif selected_option == "2":
-            return self._telecel(phone)
+            return self._telecel(session_id)
         elif selected_option == "3":
-            return self._airtel_tigo(phone)
-        elif user.has_balance:
+            return self._airtel_tigo(session_id)
+        elif user.upgrades:
             if selected_option == "4":
-                return self._pay_from_account_balance(phone)
+                return self._pay_from_account_balance(session_id)
             elif selected_option == "5":
-                return self._pay_on_delivery(phone)
+                return self._pay_on_delivery(session_id)
         elif selected_option == "4":
-            return self._pay_on_delivery(phone)
+            return self._pay_on_delivery(session_id)
         elif selected_option == "0":
-            return self.ussd_back(phone=phone, session=session)
+            return self.ussd_back(session_id=session_id, session=session)
         else:
-            return self.ussd_end(phone=phone, menu={"header": "invalid option"})
+            return self.ussd_retry(session_id=session_id, prompt="payment_gateway")
 
-    def _mtn(self, phone):
+    def _mtn(self, session_id):
         menu_text = {
             "header": [
                 "Thank you for your order!\n",
                 "Dial *170#, select 6 then option 3 (My Approval) to complete payment",
             ]
         }
-        return self.ussd_end(phone=phone, menu=menu_text)
+        return self.ussd_end(session_id=session_id, menu=menu_text)
 
-    def _telecel(self, phone):
+    def _telecel(self, session_id):
         menu_text = {
             "header": [
                 "Thank you for your order!\n",
                 "Dial *110#, select 6 then option 5 (Approvals) to complete payment",
             ]
         }
-        return self.ussd_end(phone=phone, menu=menu_text)
+        return self.ussd_end(session_id=session_id, menu=menu_text)
 
-    def _airtel_tigo(self, phone):
+    def _airtel_tigo(self, session_id):
         menu_text = {
             "header": [
                 "Thank you for your order!\n",
                 "Dial *110#, select 6 then option 9 (Approvals) to complete payment",
             ]
         }
-        return self.ussd_end(phone=phone, menu=menu_text)
+        return self.ussd_end(session_id=session_id, menu=menu_text)
 
-    def _pay_from_account_balance(self, phone):
-        self.stack_prompt(phone=phone, prompt="payment_gateway")
-        self.set_handler(phone=phone, method="_pay_from_account_balance_option")
+    def _pay_from_account_balance(self, session_id, **kwargs):
+        self.stack_prompt(session_id=session_id, prompt="payment_gateway")
+        self.set_handler(
+            session_id=session_id, method="_pay_from_account_balance_option"
+        )
         menu_text = {
-            "header": "insufficient balance. Please use an alternative payment option",
+            "header": "Insufficient balance. Please use an alternative payment option",
             "0": "Back",
         }
-        return self.ussd_proceed(menu=menu_text)
+        return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
-    def _pay_from_account_balance_option(self, session: dict, **kwargs):
+    def _pay_from_account_balance_option(self, session: dict):
         selected_option = session.get("current_input")
-        phone = session.get("phone")
+        session_id = session.get("id")
         if selected_option == "0":
-            return self.ussd_back(phone=phone, session=session)
-        return self.ussd_end(phone=phone, menu={"header": "invalid input"})
+            return self.ussd_back(session_id=session_id, session=session)
+        return self.ussd_retry(
+            session_id=session_id, prompt="_pay_from_account_balance"
+        )
 
-    def _pay_on_delivery(self, phone):
+    def _pay_on_delivery(self, session_id):
         menu_text = {
             "header": [
                 "Order Placed, Thank You !\n",
@@ -110,4 +114,4 @@ class PaymentController(BaseMenuController):
                 "Estimated delivery: Wed 05, 12 PM",
             ]
         }
-        return self.ussd_end(phone=phone, menu=menu_text)
+        return self.ussd_end(session_id=session_id, menu=menu_text)

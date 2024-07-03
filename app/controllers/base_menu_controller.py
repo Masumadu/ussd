@@ -26,7 +26,7 @@ class BaseMenuController:
         """initialize the flow for all ussd process"""
         if not session.get("handler"):
             return self.update_session(
-                phone=session.get("phone"),
+                session_id=session.get("id"),
                 obj_in={
                     "current_input": None,
                     "handler": handler,
@@ -44,9 +44,9 @@ class BaseMenuController:
         }
 
     # noinspection PyMethodMayBeStatic
-    def registered_user_menu(self, phone: str) -> dict:
+    def registered_user_menu(self, session_id: str) -> dict:
         """serves the home menu for registered users"""
-        if self.get_user_data(phone=phone).deposit:
+        if self.get_user_data(session_id=session_id).deposit:
             return {
                 "header": "Welcome to NewGas,",
                 "1": "Refill",
@@ -71,75 +71,111 @@ class BaseMenuController:
         }
 
     # noinspection PyMethodMayBeStatic
-    def ussd_proceed(self, menu: dict):
+    def ussd_proceed(
+        self, menu: dict, session_id: str, retry: bool = False, retry_msg: str = None
+    ):
         """proceeds to the next prompt"""
-        return self.telco_ussd_service.proceed(
-            menu=self.telco_ussd_service.format_menu(menu)
-        )
+        if retry:
+            menu = f"{retry_msg}\n{self.telco_ussd_service.format_menu(menu)}"
+        else:
+            self.replay_prompt(session_id=session_id, reset=True)
+            menu = self.telco_ussd_service.format_menu(menu)
+        return self.telco_ussd_service.proceed(menu=menu)
 
-    def ussd_end(self, menu: dict, phone: str):
+    def ussd_end(self, menu: dict, session_id: str):
         """ends the ussd flow"""
-        self.redis_service.delete(phone)
+        self.redis_service.delete(session_id)
         return self.telco_ussd_service.end(
             menu=self.telco_ussd_service.format_menu(menu)
         )
 
-    def ussd_error(self, phone: str):
+    def ussd_error(self, session_id: str):
         """ends the ussd flow"""
-        self.redis_service.delete(phone)
+        self.redis_service.delete(session_id)
         return self.telco_ussd_service.end(
             menu=self.telco_ussd_service.format_menu(
-                {"header": "service unavailable, please try again later"}
+                {"header": "internal service error, please try again."}
             )
         )
 
-    def ussd_back(self, phone: str, **kwargs):
+    def ussd_retry(
+        self,
+        session_id: str,
+        prompt: str,
+        msg: str = "invalid input, please try again.",
+    ):
         """returns the previous prompt"""
-        prompt = self.pop_prompt(phone=phone)
+        prompt, session = self.replay_prompt(session_id=session_id, prompt=prompt)
+        if session.get("replay").get(prompt) > 3:
+            return self.ussd_end(
+                menu={
+                    "header": "the maximum number of allowed retries has been exceeded"
+                },
+                session_id=session_id,
+            )
+        return getattr(self, prompt)(session=session, retry=True, retry_msg=msg)
+
+    def ussd_back(self, session_id: str, **kwargs):
+        """returns the previous prompt"""
+        prompt = self.pop_prompt(session_id=session_id)
         if kwargs:
             return getattr(self, prompt)(**kwargs)
         return getattr(self, prompt)()
 
-    def execute(self, **kwargs):
+    def execute(self, session_id: str, **kwargs):
         """returns the next prompt"""
-        session = self.get_session(phone=kwargs.get("phone"))
+        session = self.get_session(session_id=session_id)
         return getattr(self, session.get("handler"))(session=session, **kwargs)
 
     # noinspection PyMethodMayBeStatic
-    def get_user_data(self, phone: str) -> UserModel:
+    def get_user_data(self, session_id: str) -> UserModel:
         """return user data"""
-        session = self.get_session(phone)
+        session = self.get_session(session_id)
         return UserModel.query_by_phone(phone=session.get("phone"))
 
-    def get_session(self, phone: str):
+    def get_session(self, session_id: str):
         """returns the user session"""
-        return json.loads(self.redis_service.get(phone))
+        return json.loads(self.redis_service.get(session_id))
 
-    def set_handler(self, phone: str, method: str):
+    def set_handler(self, session_id: str, method: str):
         """set the handler to process the prompt"""
-        return self.update_session(phone=phone, obj_in={"handler": method})
+        return self.update_session(session_id=session_id, obj_in={"handler": method})
 
-    def update_session(self, phone: str, obj_in: dict):
+    def update_session(self, session_id: str, obj_in: dict):
         """update the user session parameters"""
-        session = self.get_session(phone)
+        session = self.get_session(session_id)
         for field in obj_in:
             session[field] = obj_in.get(field)
-        self.redis_service.set(phone, json.dumps(session))
+        self.redis_service.set(session_id, json.dumps(session))
         return session
 
-    def stack_prompt(self, phone: str, prompt: str):
+    def stack_prompt(self, session_id: str, prompt: str):
         """stack the prompts shown to the user"""
-        session = self.get_session(phone)
+        session = self.get_session(session_id)
         service_prompts = session.get("service_prompts")
         if prompt not in service_prompts:
             service_prompts.append(prompt)
-        self.redis_service.set(phone, json.dumps(session))
+        self.redis_service.set(session_id, json.dumps(session))
         return session
 
-    def pop_prompt(self, phone: str):
+    def pop_prompt(self, session_id: str):
         """show the immediate prompt"""
-        session = self.get_session(phone)
+        session = self.get_session(session_id)
         service_prompts = session.get("service_prompts")
         prompt = service_prompts.pop(-1)
-        self.redis_service.set(phone, json.dumps(session))
+        self.redis_service.set(session_id, json.dumps(session))
         return prompt
+
+    def retry_prompt(self, session_id: str, prompt: str):
+        """stack the prompts shown to the user"""
+        return self.update_session(session_id, {"retry_prompt": prompt})
+
+    def replay_prompt(self, session_id: str, prompt: str = None, reset: bool = False):
+        """show the immediate prompt"""
+        session = self.get_session(session_id)
+        if reset:
+            replay = {}
+        else:
+            replay = {prompt: session.get("replay", {}).get(prompt, 0) + 1}
+        session = self.update_session(session_id, {"replay": replay})
+        return prompt, session

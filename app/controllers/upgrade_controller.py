@@ -1,3 +1,4 @@
+from app.core.service_interfaces import UssdServiceInterface
 from app.repositories import UserRepository
 from app.services import RedisService
 
@@ -12,22 +13,24 @@ class UpgradeController(PaymentController):
         self.redis_service = redis_service
         super().__init__(redis_service)
 
-    def start(self, phone: str, telco_ussd_service):
+    def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
         self.telco_ussd_service = telco_ussd_service
-        session = self.get_session(phone=phone)
+        session = self.get_session(session_id=session_id)
         self.init_flow(session=session, handler=session.get("handler") or "_home")
-        return self.execute(phone=phone)
+        return self.execute(session_id=session_id)
 
     def base_menu(self, session: dict, **kwargs):
         session["base_option"] = None
-        self.update_session(phone=session.get("phone"), obj_in=session)
+        session_id = session.get("id")
+        self.update_session(session_id=session_id, obj_in=session)
         return self.ussd_proceed(
-            menu=self.registered_user_menu(phone=session.get("phone")),
+            menu=self.registered_user_menu(session_id=session_id), session_id=session_id
         )
 
     def _home(self, session: dict, **kwargs):
-        self.stack_prompt(phone=session.get("phone"), prompt="base_menu")
-        self.set_handler(phone=session.get("phone"), method="_home_option")
+        session_id = session.get("id")
+        self.stack_prompt(session_id=session_id, prompt="base_menu")
+        self.set_handler(session_id=session_id, method="_home_option")
         menu_text = {
             "header": [
                 "Your deposit with Newgas is a 3Kg steel cylinder",
@@ -37,22 +40,22 @@ class UpgradeController(PaymentController):
             "2": "12kg Steel",
             "0": "Back",
         }
-        return self.ussd_proceed(menu=menu_text)
+        return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
-    def _home_option(self, session: dict, **kwargs):
+    def _home_option(self, session: dict):
         selected_option = session.get("current_input")
-        phone = session.get("phone")
+        session_id = session.get("id")
         if selected_option in ["1", "2"]:
             return self._cylinder_upgrade(session=session)
         elif selected_option == "0":
-            self.set_handler(phone=phone, method="_home")
-            return self.ussd_back(phone, session=session)
-        return self.ussd_end(phone=phone, menu={"header": "invalid input"})
+            self.set_handler(session_id=session_id, method="_home")
+            return self.ussd_back(session_id=session_id, session=session)
+        return self.ussd_retry(session_id=session_id, prompt="_home")
 
     def _cylinder_upgrade(self, session: dict):
-        phone = session.get("phone")
-        self.stack_prompt(phone=phone, prompt="_home")
-        self.set_handler(phone=phone, method="_cylinder_upgrade_option")
+        session_id = session.get("id")
+        self.stack_prompt(session_id=session_id, prompt="_home")
+        self.set_handler(session_id=session_id, method="_cylinder_upgrade_option")
         menu_text = {
             "header": [
                 "Deposit : 3kg Steel | GHS 50",
@@ -63,15 +66,15 @@ class UpgradeController(PaymentController):
             "1": "Confirm Order",
             "0": "Back",
         }
-        return self.ussd_proceed(menu=menu_text)
+        return self.ussd_proceed(menu=menu_text, session_id=session_id)
 
-    def _cylinder_upgrade_option(self, session: dict, **kwargs):
+    def _cylinder_upgrade_option(self, session: dict):
         selected_option = session.get("current_input")
-        phone = session.get("phone")
+        session_id = session.get("id")
         if selected_option == "1":
-            self.stack_prompt(phone=phone, prompt="_cylinder_upgrade")
+            self.stack_prompt(session_id=session_id, prompt="_cylinder_upgrade")
             return self.payment_gateway(session=session)
         elif selected_option == "0":
-            return self.ussd_back(phone=phone, session=session)
+            return self.ussd_back(session_id=session_id, session=session)
         else:
-            return self.ussd_end(phone=phone, menu={"header": "invalid input"})
+            return self.ussd_retry(session_id=session_id, prompt="_cylinder_upgrade")

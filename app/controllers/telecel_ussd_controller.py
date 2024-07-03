@@ -1,3 +1,5 @@
+from typing import Union
+
 from app.models import UserModel
 from app.services import RedisService, TelecelUssdService
 
@@ -22,32 +24,32 @@ class TelecelUssdController(BaseMenuController):
             redis_service=redis_service, telco_ussd_service=telecel_ussd_service
         )
 
-    def start(self, phone, user):
-        session = self.get_session(phone=phone)
+    def start(self, session_id: str, user: Union[UserModel, None]):
         if not user:
-            return self.unregistered_user(session)
+            return self.unregistered_user(session_id=session_id)
         elif not user.is_kyc_completed:
-            return self.registered_pending(session)
-        return self.registered_user(user)
+            return self.registered_pending(session_id=session_id)
+        return self.registered_user(session_id=session_id, user=user)
 
-    def unregistered_user(self, session: dict):
+    def unregistered_user(self, session_id: str):
         """serves the home menu for unregistered users"""
         return self.unregistered_user_controller.start(
-            phone=session.get("phone"),
+            session_id=session_id,
             telco_ussd_service=self.telco_ussd_service,
         )
 
-    def registered_pending(self, session: dict):
+    def registered_pending(self, session_id: str):
         """serves the home menu fore registered but unverified users"""
-        self.set_handler(phone=session.get("phone"), method="_review")
+        self.set_handler(session_id=session_id, method="_review")
         return self.unregistered_user_controller.start(
-            phone=session.get("phone"),
+            session_id=session_id,
             telco_ussd_service=self.telco_ussd_service,
         )
 
-    def registered_user(self, user: UserModel):
+    def registered_user(self, session_id: str, user: UserModel):
         """serves the home menu for registered users"""
         return self.registered_user_controller.start(
+            session_id=session_id,
             telco_ussd_service=self.telco_ussd_service,
             user=user,
         )
