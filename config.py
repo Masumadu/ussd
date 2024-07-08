@@ -43,6 +43,11 @@ class BaseConfig(BaseSettings):
     loc_service_base_url: str = ""
     order_service_base_url: str = ""
     product_service_base_url: str = ""
+    # KEYCLOAK CONFIGURATION
+    keycloak_client_id: str = ""
+    keycloak_client_secret: str = ""
+    keycloak_uri: str = ""
+    keycloak_realm: str = ""
 
     @property
     def SQLALCHEMY_DATABASE_URI(self):  # noqa

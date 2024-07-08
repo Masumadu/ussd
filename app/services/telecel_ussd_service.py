@@ -168,11 +168,10 @@ class TelecelUssdService(UssdServiceInterface):
             )
             if response.status_code >= 300:
                 raise AppException.InternalServerException(
-                    internal_code=400,
                     error_message=f"MtnUssdServerError({response.json()})",
                 )
             return response
         except exceptions.RequestException as exc:
             raise AppException.InternalServerException(
-                internal_code=400, error_message=f"MtnUssdServerError({exc})"
+                error_message=f"MtnUssdServerError({exc})"
             )

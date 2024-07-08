@@ -1,7 +1,10 @@
 import json
+import re
 
 from fastapi import Request
 
+from app.core.exceptions import AppException
+from app.enums import RegularExpressionEnum
 from app.services import RedisService
 
 
@@ -10,6 +13,8 @@ class SessionHandler(RedisService):
         self, request: Request, session_id: str, phone: str, user_input: str
     ):
         session = self.get(session_id)
+        print("this is phone ", phone)
+        phone = internation_format(phone)
         if not session:
             session = {"id": session_id, "phone": phone, "current_input": user_input}
         else:
@@ -47,3 +52,18 @@ class MtnSessionHandler(SessionHandler):
         return self.user_session(
             request=request, session_id=session_id, phone=phone_number, user_input=text
         )
+
+
+def internation_format(phone_number: str):
+    # reminder: split regex into local and international format
+    split_regex = RegularExpressionEnum.phone_number.value.split("|")
+    # reminder: check if phone number is in local format
+    local_format = re.fullmatch("|".join(split_regex[:2]), phone_number)
+    # reminder: check if phone number is in international format
+    international_format = re.fullmatch("|".join(split_regex[2:]), phone_number)
+    if not local_format and not international_format:
+        raise AppException.ValidationException("invalid phone number format")
+    # reminder: convert local format to international format
+    if local_format:
+        phone_number = re.sub(r"^0", "233", phone_number)
+    return phone_number

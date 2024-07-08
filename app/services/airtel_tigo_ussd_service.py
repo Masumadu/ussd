@@ -35,7 +35,6 @@ class AirtelTigoUssdService(UssdServiceInterface):
         self.redis_service.set(
             name="TOKEN_KEY", value=access_token, ex=json_data.get("expires_in")
         )
-        print(json_data)
         return access_token
 
     def subscribe(self):
@@ -53,7 +52,6 @@ class AirtelTigoUssdService(UssdServiceInterface):
         )
         json_data = response.json()
         self.redis_service.set(name=SUBSCRIPTION_KEY, value=json.dumps(json_data))
-        print("response after subscription ", json_data)
         return json_data
 
     def unsubscribe(self):
@@ -169,11 +167,10 @@ class AirtelTigoUssdService(UssdServiceInterface):
             )
             if response.status_code >= 300:
                 raise AppException.InternalServerException(
-                    internal_code=400,
                     error_message=f"AirtelTigoUssdError({response.json()})",
                 )
             return response
         except exceptions.RequestException as exc:
             raise AppException.InternalServerException(
-                internal_code=400, error_message=f"AirtelTigoUssdError({exc})"
+                error_message=f"AirtelTigoUssdError({exc})"
             )
