@@ -14,9 +14,12 @@ from app.core.exceptions import (
     app_exception_handler,
 )
 from app.core.log import log_config
+from app.repositories import SubscriptionRepository
+from app.services import MtnUssdService, RedisService
 from config import settings
 
 dictConfig(log_config())
+swagger_doc_prefix = "ussd"
 
 
 def create_app():
@@ -24,22 +27,23 @@ def create_app():
         title="NewGas Ussd Service",
         description="provides backend service for newgas ussd application",
         version="1.0.0",
-        docs_url="/ussd/docs",
-        swagger_ui_oauth2_redirect_url="/ussd/docs/oauth2-redirect",
-        openapi_url="/ussd/openapi.json",
+        docs_url=f"/{swagger_doc_prefix}/docs",
+        swagger_ui_oauth2_redirect_url=f"/{swagger_doc_prefix}/docs/oauth2-redirect",
+        openapi_url=f"/{swagger_doc_prefix}/openapi.json",
     )
     register_middlewares(app)
     register_api_routers(app)
     register_extensions(app)
+    register_event(app)
     return app
 
 
 def register_api_routers(app: FastAPI):
     api.init_api_v1(app)
 
-    @app.get("/newgas/", include_in_schema=False)
+    @app.get("/", include_in_schema=False)
     def index():
-        return RedirectResponse("/docs")
+        return RedirectResponse(f"/{swagger_doc_prefix}/docs")
 
     return None
 
@@ -74,5 +78,16 @@ def register_extensions(app: FastAPI):
     @app.exception_handler(RequestValidationError)
     def handle_validation_exceptions(request, exc):
         return app_exception_handler.validation_exception_handler(exc)
+
+    return None
+
+
+def register_event(app: FastAPI):
+    @app.on_event("startup")
+    def startup():
+        MtnUssdService(
+            redis_service=RedisService(),
+            subscription_repository=SubscriptionRepository(),
+        ).check_subscription()
 
     return None

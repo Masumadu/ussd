@@ -36,8 +36,9 @@ class BaseConfig(BaseSettings):
     mtn_ussd_base_url: str = ""
     mtn_ussd_app_key: str = ""
     mtn_ussd_app_secret: str = ""
-    mtn_ussd_callback_url: str = ""
     # NEWGAS SERVICES
+    ussd_code: str = ""
+    ussd_callback_url: str = ""
     auth_service_base_url: str = ""
     loc_service_base_url: str = ""
     order_service_base_url: str = ""
@@ -59,6 +60,10 @@ class BaseConfig(BaseSettings):
 
 
 class DevelopmentConfig(BaseConfig):
+    pass
+
+
+class UatConfig(BaseConfig):
     pass
 
 
@@ -90,6 +95,7 @@ def get_settings():
     load_dotenv(".env")
     config_cls_dict = {
         constants.DEVELOPMENT_ENVIRONMENT: DevelopmentConfig,
+        constants.UAT: UatConfig,
         constants.PRODUCTION_ENVIRONMENT: ProductionConfig,
         constants.TESTING_ENVIRONMENT: TestingConfig,
     }

@@ -9,9 +9,7 @@ RUN apt-get update && apt-get upgrade -y  \
 
 RUN pip install "poetry==1.4.2" && poetry config virtualenvs.in-project true
 
-RUN mkdir /app
-
-WORKDIR /app
+WORKDIR /install
 
 COPY pyproject.toml poetry.lock README.md ./
 
@@ -19,15 +17,15 @@ RUN poetry install --no-root
 
 FROM base
 
-ENV VIRTUAL_ENV=/app/.venv \
-    PATH="/app/.venv/bin:$PATH" \
+ENV VIRTUAL_ENV=/install/.venv \
+    PATH="/install/.venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1
 
 COPY --from=builder ${VIRTUAL_ENV} ${VIRTUAL_ENV}
 
-COPY . /app
+COPY . /app_dir
 
-WORKDIR /app
+WORKDIR /app_dir
 
 EXPOSE 8000
 

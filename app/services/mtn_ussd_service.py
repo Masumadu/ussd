@@ -1,25 +1,31 @@
-import json
 from typing import Optional
 
 import requests
+from fastapi.logger import logger
 from requests import Response, exceptions
 
 from app.core.exceptions import AppException
 from app.core.service_interfaces import UssdServiceInterface
+from app.models import SubscriptionModel
+from app.repositories import SubscriptionRepository
 from config import settings
 
 from .redis_service import RedisService
 
 SUBSCRIBE_URL = f"{settings.mtn_ussd_base_url}/messages/ussd/subscription"
-SUBSCRIPTION_KEY = f"{settings.mtn_ussd_app_key}_subscription"
 
 
 class MtnUssdService(UssdServiceInterface):
-    def __init__(self, redis_service: RedisService):
+    def __init__(
+        self,
+        redis_service: RedisService,
+        subscription_repository: SubscriptionRepository,
+    ):
         self.redis_service = redis_service
-        self.subscription = json.loads(self.redis_service.get(SUBSCRIPTION_KEY) or "{}")
-        if not self.subscription:
-            self.subscribe()
+        self.subscription_repository = subscription_repository
+        self.system_name = "NewGas"
+        self.provider_name = "mtn"
+        self.callback_url = f"{settings.ussd_callback_url}/mtn"
 
     def get_token(self):
         data = {
@@ -41,57 +47,103 @@ class MtnUssdService(UssdServiceInterface):
         )
         return access_token
 
+    def check_subscription(self):
+        if not self.subscription_repository.find_all(
+            {"provider_app_id": settings.mtn_ussd_app_key}
+        ):
+            self.subscribe()
+        else:
+            self.update_subscription()
+        return None
+
     def subscribe(self):
         """subscribes to receive ussd messages"""
-        payload = {
-            "serviceCode": "815",
-            "callbackUrl": settings.mtn_ussd_callback_url,
-            "targetSystem": "NewGas Ussd",
-        }
         response: Response = self.send_request_to_mtn(
             url=SUBSCRIBE_URL,
             method="post",
-            json_=payload,
-            headers=self.request_headers(
-                values={"x-api-key": settings.mtn_ussd_app_key}
-            ),
-        )
-        json_data = response.json()
-        self.redis_service.set(name=SUBSCRIPTION_KEY, value=json.dumps(json_data))
-        return json_data
-
-    def unsubscribe(self):
-        """unsubscribe from receiving ussd messages"""
-        subscription_id = self.subscription.get("data").get("id")
-        response: Response = self.send_request_to_mtn(
-            url=f"{SUBSCRIBE_URL}/{subscription_id}",
-            method="delete",
-            headers=self.request_headers(
-                values={"x-api-key": settings.mtn_ussd_app_key}
-            ),
-        )
-        json_data = response.json()
-        self.redis_service.delete(SUBSCRIPTION_KEY)
-        return json_data
-
-    def update_subscription(self):
-        """update subscription details"""
-        subscription_id = self.subscription.get("data").get("id")
-        response: Response = self.send_request_to_mtn(
-            url=f"{SUBSCRIBE_URL}/{subscription_id}",
-            method="patch",
             json_={
-                "serviceCode": "815",
-                "callbackUrl": settings.mtn_ussd_callback_url,
-                "targetSystem": "NewGas Ussd",
+                "serviceCode": settings.ussd_code,
+                "callbackUrl": self.callback_url,
+                "targetSystem": self.system_name,
             },
             headers=self.request_headers(
                 values={"x-api-key": settings.mtn_ussd_app_key}
             ),
         )
-        json_data = response.json()
-        self.redis_service.set(name=SUBSCRIPTION_KEY, value=json.dumps(json_data))
-        return json_data
+        response_data = response.json()
+        return self.subscription_repository.create(
+            obj_in={
+                "provider_name": self.provider_name,
+                "provider_app_id": settings.mtn_ussd_app_key,
+                "provider_subscription_id": response_data.get(
+                    "data", {"id": "dlfkj"}
+                ).get("id"),
+                "callback_url": self.callback_url,
+                "system_name": self.system_name,
+                "service_code": settings.ussd_code,
+                "status": "subscribed",
+                "comment": response_data.get("statusMessage"),
+            }
+        )
+
+    def unsubscribe(self, subscription: SubscriptionModel):
+        """unsubscribe from receiving ussd messages"""
+        response: Response = self.send_request_to_mtn(
+            url=f"{SUBSCRIBE_URL}/{subscription.provider_subscription_id}",
+            method="delete",
+            headers=self.request_headers(
+                values={"x-api-key": settings.mtn_ussd_app_key}
+            ),
+        )
+        response_data = response.json()
+        return self.subscription_repository.update_by_id(
+            obj_id=subscription.id,
+            obj_in={
+                "status": "unsubscribed",
+                "comment": response_data.get("statusMessage"),
+            },
+        )
+
+    def update_subscription(self):
+        """update subscription details"""
+        try:
+            subscription = self.subscription_repository.find(
+                {
+                    "provider_app_id": settings.mtn_ussd_app_key,
+                    "service_code": settings.ussd_code,
+                }
+            )
+            if (
+                subscription.service_code != settings.ussd_code
+                or subscription.callback_url != self.callback_url
+            ):
+                response: Response = self.send_request_to_mtn(
+                    url=f"{SUBSCRIBE_URL}/{subscription.provider_subscription_id}",
+                    method="patch",
+                    json_={
+                        "serviceCode": settings.ussd_code,
+                        "callbackUrl": self.callback_url,
+                        "targetSystem": self.system_name,
+                    },
+                    headers=self.request_headers(
+                        values={"x-api-key": settings.mtn_ussd_app_key}
+                    ),
+                )
+                response_data = response.json()
+                return self.subscription_repository.update_by_id(
+                    obj_id=subscription.id,
+                    obj_in={
+                        "service_code": settings.ussd_code,
+                        "callback_url": self.callback_url,
+                        "comment": response_data.get("statusMessage"),
+                    },
+                )
+        except AppException.NotFoundException:
+            subscription = self.subscription_repository.find(
+                {"provider_app_id": settings.mtn_ussd_app_key, "status": "subscribed"}
+            )
+            self.unsubscribe(subscription)
+            return self.subscribe()
 
     # noinspection PyMethodMayBeStatic
     def send_message(self, ussd_string: str, input_required: bool):
@@ -175,6 +227,7 @@ class MtnUssdService(UssdServiceInterface):
                 raise AppException.InternalServerException(
                     error_message=f"MtnUssdError({response.json()})"
                 )
+            logger.info(f"{response.json()}")
             return response
         except exceptions.RequestException as exc:
             raise AppException.InternalServerException(

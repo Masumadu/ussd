@@ -19,7 +19,7 @@ class MtnUssdController(BaseMenuController):
         self.redis_service = redis_service
         self.unregistered_user_controller = unregistered_user_controller
         self.registered_user_controller = registered_user_controller
-        self.mtn_ussd_service = MtnUssdService
+        self.mtn_ussd_service = mtn_ussd_service
         super().__init__(
             redis_service=redis_service, telco_ussd_service=mtn_ussd_service
         )

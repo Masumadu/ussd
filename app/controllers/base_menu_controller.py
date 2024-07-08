@@ -106,7 +106,7 @@ class BaseMenuController:
     ):
         """returns the previous prompt"""
         prompt, session = self.replay_prompt(session_id=session_id, prompt=prompt)
-        if session.get("replay").get(prompt) > 3:
+        if session.get("replay").get(prompt) > 2:
             return self.ussd_end(
                 menu={
                     "header": "the maximum number of allowed retries has been exceeded"

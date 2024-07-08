@@ -9,7 +9,8 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base, get_db_session
-from app.utils import GUID
+
+# from app.utils import GUID
 from config import settings
 
 from .base_model import BaseModel
@@ -17,7 +18,7 @@ from .base_model import BaseModel
 
 class UserModel(Base, BaseModel):
     __tablename__ = "users"
-    id = sa.Column(GUID, primary_key=True, default=uuid.uuid4)
+    id = sa.Column(sa.UUID, primary_key=True, default=uuid.uuid4)
     name = sa.Column(sa.String)
     phone = sa.Column(sa.String, unique=True, index=True)
     pin_ = sa.Column("pin", sa.String)
@@ -46,8 +47,8 @@ class UserModel(Base, BaseModel):
     def pin(self, value):
         # reminder: generate a key for encrypting pin
         key = UserModel.generate_key_from_string(
-            salt=settings.secret_key,
-            passphrase=f"{settings.secret_key}{self.phone[::-1]}",
+            salt=settings.keycloak_client_id,
+            passphrase=f"{settings.keycloak_client_id[::-1]}",
         )
         # reminder: encrypt pin
         self.pin_ = UserModel.encrypt_text(key=key, text=value)

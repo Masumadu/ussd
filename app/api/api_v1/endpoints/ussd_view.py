@@ -19,6 +19,7 @@ from app.controllers import (
     UssdController,
 )
 from app.repositories import (
+    SubscriptionRepository,
     UserAddressRepository,
     UserDepositRepository,
     UserRepository,
@@ -58,6 +59,7 @@ obj_graph = pinject.new_object_graph(
         AirtelTigoUssdService,
         UserDepositRepository,
         UserAddressRepository,
+        SubscriptionRepository,
         NewgasService,
     ],
 )
@@ -66,7 +68,7 @@ ussd_controller: UssdController = obj_graph.provide(UssdController)
 ussd_router = APIRouter()
 
 
-@ussd_router.post("/africa-talking")
+@ussd_router.post("/africa-talking", include_in_schema=False)
 async def africa_talking_callback(
     request=Depends(AfricaTalkingSessionHandler()),  # noqa
 ):
@@ -86,7 +88,6 @@ async def mtn_callback(
     response = ussd_controller.mtn(
         session_id=request.state.session_id, phone=request.state.phone
     )
-    logger.info(f"request from mtn {await request.body()}")
     return JSONResponse(content=response, status_code=200)
 
 

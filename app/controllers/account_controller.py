@@ -42,7 +42,7 @@ class AccountController(BaseMenuController):
 
     def _home_option(self, session: dict, **kwargs):
         selected_option = session.get("current_input")
-        session_id = session.get("session_id")
+        session_id = session.get("id")
         if selected_option == "0":
             self.set_handler(session_id=session_id, method="_home")
             return self.ussd_back(session_id, session=session)

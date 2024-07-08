@@ -10,12 +10,7 @@ class SortResultEnum(enum.Enum):
     desc = "desc"
 
 
-class TelcoEnum(enum.Enum):
-    """
-    Enum values for performing sort on results
-    """
-
-    africa_talking = "africa_talking"
+class UssdProviderEnum(enum.Enum):
     mtn = "mtn"
     airtel_tigo = "airtel_tigo"
     telecel = "telecel"
