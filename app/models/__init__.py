@@ -1,3 +1,4 @@
+from .subscription_model import SubscriptionModel
 from .user_address_model import UserAddressModel
 from .user_deposit_model import UserDepositModel
 from .user_model import UserModel
