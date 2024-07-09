@@ -1,5 +1,6 @@
 import re
 
+from app.enums import RegularExpressionEnum
 from app.repositories import UserAddressRepository, UserRepository
 from app.services import NewgasService, RedisService
 
@@ -49,7 +50,7 @@ class UnregisteredUserController(BaseMenuController):
     def _get_name_option(self, session: dict):
         user_input: str = session.get("current_input")
         session_id = session.get("id")
-        if not re.match(r"^[A-Za-z\s]+$", user_input.strip()):
+        if not re.match(RegularExpressionEnum.name.value, user_input.strip()):
             return self.ussd_end(
                 session_id=session_id,
                 menu={
@@ -72,7 +73,7 @@ class UnregisteredUserController(BaseMenuController):
     def _get_address_option(self, session: dict, **kwargs):
         user_input: str = session.get("current_input")
         session_id = session.get("id")
-        if not re.match(r"^[A-Za-z][A-Za-z0-9-]*$", user_input.strip()):
+        if not re.match(RegularExpressionEnum.gp_address.value, user_input.strip()):
             return self.ussd_end(
                 session_id=session_id,
                 menu={
@@ -95,7 +96,7 @@ class UnregisteredUserController(BaseMenuController):
     def _get_pin_option(self, session: dict, **kwargs):
         user_input: str = session.get("current_input")
         session_id = session.get("id")
-        if not re.match(r"([0-9]{4}$)", user_input.strip()):
+        if not re.match(RegularExpressionEnum.pin.value, user_input.strip()):
             return self.ussd_end(
                 session_id=session_id,
                 menu={

@@ -1,7 +1,6 @@
 import pinject
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, Response
-from loguru import logger
 
 from app.controllers import (
     AccountController,
@@ -84,7 +83,6 @@ async def mtn_callback(
     payload: MtnUssdInboundSchema, request=Depends(MtnSessionHandler())  # noqa
 ):
     """Handles post call from Mtn"""
-    logger.info(f"request from mtn {await request.body()}")
     response = ussd_controller.mtn(
         session_id=request.state.session_id, phone=request.state.phone
     )
