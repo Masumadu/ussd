@@ -13,7 +13,7 @@ class SessionHandler(RedisService):
         self, request: Request, session_id: str, phone: str, user_input: str
     ):
         session = self.get(session_id)
-        print("this is phone ", phone)
+        print("this is the session ", session)
         phone = internation_format(phone)
         if not session:
             session = {"id": session_id, "phone": phone, "current_input": user_input}
