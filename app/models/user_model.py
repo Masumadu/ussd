@@ -9,8 +9,6 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base, get_db_session
-
-# from app.utils import GUID
 from config import settings
 
 from .base_model import BaseModel

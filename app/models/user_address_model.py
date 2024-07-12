@@ -6,8 +6,6 @@ from app.core.database import Base
 
 from .base_model import BaseModel
 
-# from app.utils import GUID
-
 
 class UserAddressModel(Base, BaseModel):
     __tablename__ = "user_address"
