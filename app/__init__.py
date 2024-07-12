@@ -7,7 +7,7 @@ from fastapi_pagination import add_pagination
 from sqlalchemy.exc import DBAPIError
 from starlette.middleware.cors import CORSMiddleware
 
-from app import api
+from app import api, constants
 from app.core.exceptions import (
     AppException,
     AppExceptionCase,
@@ -85,9 +85,10 @@ def register_extensions(app: FastAPI):
 def register_event(app: FastAPI):
     @app.on_event("startup")
     def startup():
-        MtnUssdService(
-            redis_service=RedisService(),
-            subscription_repository=SubscriptionRepository(),
-        ).check_subscription()
+        if settings.app_config == constants.PRODUCTION_ENVIRONMENT:
+            MtnUssdService(
+                redis_service=RedisService(),
+                subscription_repository=SubscriptionRepository(),
+            ).check_subscription()
 
     return None
