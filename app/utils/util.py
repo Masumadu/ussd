@@ -13,7 +13,6 @@ class SessionHandler(RedisService):
         self, request: Request, session_id: str, phone: str, user_input: str
     ):
         session = self.get(session_id)
-        print("this is the session ", session)
         phone = internation_format(phone)
         if not session:
             session = {"id": session_id, "phone": phone, "current_input": user_input}
@@ -45,7 +44,6 @@ class AfricaTalkingSessionHandler(SessionHandler):
 class MtnSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         request_data = await request.json()
-        print("this is the request data ", request_data)
         phone_number = request_data.get("msisdn")
         session_id = request_data.get("sessionId")
         text = request_data.get("ussdString")
