@@ -30,7 +30,7 @@ class SessionHandler(RedisService):
 class AfricaTalkingSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         form = await request.form()
-        logger(f"users request {form}")
+        logger.info(f"users request {form}")
         session_id = form.get("sessionId")
         phone_number = form.get("phoneNumber")
         text = form.get("text")
@@ -47,6 +47,7 @@ class AfricaTalkingSessionHandler(SessionHandler):
 class MtnSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         request_data = await request.json()
+        logger.info(f"users request {request_data}")
         phone_number = request_data.get("msisdn")
         session_id = request_data.get("sessionId")
         text = request_data.get("ussdString")
