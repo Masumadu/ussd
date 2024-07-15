@@ -2,6 +2,7 @@ import json
 import re
 
 from fastapi import Request
+from fastapi.logger import logger
 
 from app.core.exceptions import AppException
 from app.enums import RegularExpressionEnum
@@ -19,6 +20,7 @@ class SessionHandler(RedisService):
         else:
             session = json.loads(session)
             session["current_input"] = user_input
+        logger.info(f"users session {session}")
         self.set(session_id, json.dumps(session))
         request.state.session_id = session_id
         request.state.phone = phone
@@ -28,6 +30,7 @@ class SessionHandler(RedisService):
 class AfricaTalkingSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         form = await request.form()
+        logger(f"users request {form}")
         session_id = form.get("sessionId")
         phone_number = form.get("phoneNumber")
         text = form.get("text")
