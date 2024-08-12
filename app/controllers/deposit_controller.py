@@ -16,7 +16,7 @@ class DepositController(PaymentController):
     def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
         self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
-        self.init_flow(session=session, handler=session.get("handler") or "_home")
+        self.init_flow(session=session, handler=session.get("handler"))
         return self.execute(session_id=session_id)
 
     def base_menu(self, session: dict, **kwargs):
@@ -50,15 +50,32 @@ class DepositController(PaymentController):
             return self.ussd_back(session_id=session_id, session=session)
         return self.ussd_retry(session_id=session_id, prompt="_home")
 
-    def _cylinder_deposit(self, session: dict):
+    def _cylinder_deposit(self, session: dict, **kwargs):
+        session_id = session.get("id")
+        self.stack_prompt(session_id=session_id, prompt="_home")
+        self.set_handler(session_id=session_id, method="_cylinder_deposit_option")
         menu_text = {
-            "header": [
-                "Make Deposit Initiated!\n",
-                "Cylinder deposit is under process.",
-                "Our customer care will reach out to finalize the exchange process. Thank You",
-            ]
+            "header": "Select your preferred cylinder size to use as deposit:",
+            "1": "3kg to 5.99kg steel",
+            "2": "6kg to 11.99kg steel",
+            "3": "6kg to 11.99 composite",
+            "4": "12kg steel and above",
+            "5": "12kg composite and above",
+            "6": "50kg composite",
+            "0": "Back",
         }
-        return self.ussd_end(menu=menu_text, session_id=session.get("id"))
+        return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
+
+    def _cylinder_deposit_option(self, session: dict):
+        selected_option = session.get("current_input")
+        session_id = session.get("id")
+        cylinders = ["1", "2", "3", "4", "5", "6"]
+        if selected_option in cylinders:
+            return self._address(session=session)
+        elif selected_option == "0":
+            return self.ussd_back(session_id=session_id, session=session)
+        else:
+            return self.ussd_retry(session_id=session_id, prompt="_cash_deposit")
 
     def _cash_deposit(self, session: dict, **kwargs):
         session_id = session.get("id")
@@ -81,15 +98,39 @@ class DepositController(PaymentController):
         session_id = session.get("id")
         cylinders = ["1", "2", "3", "4", "5", "6"]
         if selected_option in cylinders:
-            return self._preferred_delivery(session=session)
+            return self._address(session=session)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
         else:
             return self.ussd_retry(session_id=session_id, prompt="_cash_deposit")
 
-    def _preferred_delivery(self, session: dict, **kwargs):
+    def _address(self, session: dict, **kwargs):
         session_id = session.get("id")
         self.stack_prompt(session_id=session_id, prompt="_cash_deposit")
+        self.set_handler(session_id=session_id, method="_address_option")
+        menu_text = {
+            "header": "Select your preferred delivery location.",  # noqa
+            "1": "GK-90909-7899 - Osu",
+            "2": "AG-90909-7699 - Agbogba",
+            "3": "MD-1234-7899 - Madina",
+            "0": "Back",
+        }
+        return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
+
+    def _address_option(self, session: dict):
+        selected_option = session.get("current_input")
+        session_id = session.get("id")
+        cylinders = ["1", "2", "3"]
+        if selected_option in cylinders:
+            return self._preferred_delivery(session=session)
+        elif selected_option == "0":
+            return self.ussd_back(session_id=session_id, session=session)
+        else:
+            return self.ussd_retry(session_id=session_id, prompt="_address")
+
+    def _preferred_delivery(self, session: dict, **kwargs):
+        session_id = session.get("id")
+        self.stack_prompt(session_id=session_id, prompt="_address")
         self.set_handler(session_id=session_id, method="_preferred_delivery_option")
         menu_text = {
             "header": "Chose your preferred delivery option",

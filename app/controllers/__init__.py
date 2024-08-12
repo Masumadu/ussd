@@ -8,6 +8,7 @@ from .order_controller import OrderController
 from .payment_controller import PaymentController
 from .refill_controller import RefillController
 from .registered_user_controller import RegisteredUserController
+from .subscription_controller import SubscriptionController
 from .telecel_ussd_controller import TelecelUssdController
 from .unregistered_user_controller import UnregisteredUserController
 from .upgrade_controller import UpgradeController

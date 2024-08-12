@@ -1,5 +1,5 @@
 import pinject
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse, Response
 
 from app.controllers import (
@@ -21,7 +21,9 @@ from app.repositories import (
     SubscriptionRepository,
     UserAddressRepository,
     UserDepositRepository,
+    UserOrderRepository,
     UserRepository,
+    UserUpgradeRepository,
 )
 from app.schema import MtnUssdInboundSchema
 from app.services import (
@@ -32,7 +34,11 @@ from app.services import (
     RedisService,
     TelecelUssdService,
 )
-from app.utils import AfricaTalkingSessionHandler, MtnSessionHandler
+from app.utils import (
+    AfricaTalkingSessionHandler,
+    MtnSessionHandler,
+    TelecelSessionHandler,
+)
 
 obj_graph = pinject.new_object_graph(
     modules=None,
@@ -60,6 +66,8 @@ obj_graph = pinject.new_object_graph(
         UserAddressRepository,
         SubscriptionRepository,
         NewgasService,
+        UserOrderRepository,
+        UserUpgradeRepository,
     ],
 )
 ussd_controller: UssdController = obj_graph.provide(UssdController)
@@ -86,22 +94,56 @@ async def mtn_callback(
     response = ussd_controller.mtn(
         session_id=request.state.session_id, phone=request.state.phone
     )
-    return JSONResponse(content=response, status_code=200)
+    return JSONResponse(content=response)
 
 
-@ussd_router.post("/telecel")
-async def telecel_callback(request: Request):
+@ussd_router.post(
+    "/telecel",
+    openapi_extra={
+        "requestBody": {
+            "content": {
+                "application/xml": {
+                    "schema": {
+                        "type": "object",
+                        "format": "xml",
+                        "xml": {"name": "ussdRequest"},
+                    },
+                    "example": """<ussd><msisdn>233200000000</msisdn><sessionid>123456</sessionid><type>2</type><msg>msg</msg></ussd>""",  # noqa
+                }
+            }
+        }
+    },
+    responses={
+        200: {
+            "description": "Example description",
+            "content": {
+                "application/xml": {
+                    "schema": {
+                        "type": "object",
+                        "format": "xml",
+                        "xml": {"name": "ussdResponse"},
+                    },
+                    "example": """<ussd><type>2</type><msg>msg</msg></ussd>""",
+                },
+                "application/json": None,
+            },
+        }
+    },
+)
+async def telecel_callback(request=Depends(TelecelSessionHandler())):  # noqa
     """Handles post call from Telecel"""
-    # response = ussd_controller.telecel(
-    #     session_id=request.state.session_id, phone=request.state.phone
-    # )
-    return JSONResponse(content={"status": "success"}, status_code=200)
+    response = ussd_controller.telecel(
+        session_id=request.state.session_id, phone=request.state.phone
+    )
+    return Response(content=response, media_type="application/xml")
 
 
 @ussd_router.post("/at")
-async def airtel_tigo_callback(request: Request):
+async def airtel_tigo_callback(
+    payload: MtnUssdInboundSchema, request=Depends(MtnSessionHandler())  # noqa
+):
     """Handles post call from AirtelTigo"""
-    # response = ussd_controller.airtel_tigo(
-    #     session_id=request.state.session_id, phone=request.state.phone
-    # )
-    return JSONResponse(content={"status": "success"}, status_code=200)
+    response = ussd_controller.airtel_tigo(
+        session_id=request.state.session_id, phone=request.state.phone
+    )
+    return JSONResponse(content=response, status_code=200)

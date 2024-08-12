@@ -19,5 +19,5 @@ class UssdProviderEnum(enum.Enum):
 class RegularExpressionEnum(enum.Enum):
     phone_number = r"(((02)[034567]|(05)[0345679])\d{7}$)|((\+?233)((2)[034567]|(5)[0345679])\d{7}$)"  # noqa
     pin = r"([0-9]{4}$)"
-    gp_address = r"^[A-Za-z][A-Za-z0-9-]*$"
+    gp_address = r"^[A-Za-z][A-Za-z0-9-\s]*$"
     name = r"^[A-Za-z\s]+$"

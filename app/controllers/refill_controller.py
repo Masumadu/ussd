@@ -1,5 +1,10 @@
+from app.core.exceptions import AppException
 from app.core.service_interfaces import UssdServiceInterface
-from app.repositories import UserRepository
+from app.repositories import (
+    UserOrderRepository,
+    UserRepository,
+    UserUpgradeRepository,
+)
 from app.services import RedisService
 
 from .payment_controller import PaymentController
@@ -8,15 +13,23 @@ from .payment_controller import PaymentController
 class RefillController(PaymentController):
     """Serves deposit callbacks"""
 
-    def __init__(self, user_repository: UserRepository, redis_service: RedisService):
+    def __init__(
+        self,
+        user_repository: UserRepository,
+        redis_service: RedisService,
+        user_order_repository: UserOrderRepository,
+        user_upgrade_repository: UserUpgradeRepository,
+    ):
         self.user_repository = user_repository
         self.redis_service = redis_service
+        self.user_order_repository = user_order_repository
+        self.user_upgrade_repository = user_upgrade_repository
         super().__init__(redis_service)
 
     def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
         self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
-        self.init_flow(session=session, handler=session.get("handler") or "_home")
+        self.init_flow(session=session, handler=session.get("handler"))
         return self.execute(session_id=session_id)
 
     def base_menu(self, session: dict, **kwargs):
@@ -30,21 +43,29 @@ class RefillController(PaymentController):
     def _home(self, session: dict, **kwargs):
         session_id: str = session.get("id")
         self.stack_prompt(session_id=session_id, prompt="base_menu")
-        if self.get_user_data(session_id):
+        try:
+            self.user_order_repository.find(
+                {"user_id": session.get("user_id"), "status": "active"}
+            )
             return self._pending_refill(session_id)
-        if self.get_user_data(session_id=session_id):
-            return self._upgrade_exist(session)
-        self.set_handler(session_id=session_id, method="_home_option")
-        menu_text = {
-            "header": [
-                "You deposit with Newgas is a 6Kg Steel cylinder",
-                "Gas Cost: GHS 57",
-                "Total Cost: GHS 57",
-            ],
-            "1": "Confirm Order",
-            "0": "Back",
-        }
-        return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
+        except AppException.NotFoundException:
+            try:
+                self.user_upgrade_repository.find({"user_id": session.get("user_id")})
+                return self._upgrade_exist(session)
+            except AppException.NotFoundException:
+                self.set_handler(session_id=session_id, method="_home_option")
+                menu_text = {
+                    "header": [
+                        "You deposit with Newgas is a 6Kg Steel cylinder",
+                        "Gas Cost: GHS 57",
+                        "Total Cost: GHS 57",
+                    ],
+                    "1": "Confirm Order",
+                    "0": "Back",
+                }
+                return self.ussd_proceed(
+                    menu=menu_text, session_id=session_id, **kwargs
+                )
 
     def _home_option(self, session: dict):
         selected_option = session.get("current_input")

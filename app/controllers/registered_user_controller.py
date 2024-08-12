@@ -1,7 +1,7 @@
 from app.core.service_interfaces import UssdServiceInterface
 from app.models import UserModel
 from app.repositories import UserDepositRepository
-from app.services import RedisService
+from app.services import NewgasService, RedisService
 
 from .account_controller import AccountController
 from .base_menu_controller import BaseMenuController
@@ -23,6 +23,7 @@ class RegisteredUserController(BaseMenuController):
         refill_controller: RefillController,
         upgrade_controller: UpgradeController,
         user_deposit_repository: UserDepositRepository,
+        newgas_service: NewgasService,
     ):
         self.redis_service = redis_service
         self.deposit_controller = deposit_controller
@@ -32,14 +33,16 @@ class RegisteredUserController(BaseMenuController):
         self.refill_controller = refill_controller
         self.upgrade_controller = upgrade_controller
         self.user_deposit_repository = user_deposit_repository
+        self.newgas_service = newgas_service
         super().__init__(redis_service)
 
     def start(
         self, session_id: str, telco_ussd_service: UssdServiceInterface, user: UserModel
     ):
+        self.update_session(session_id=session_id, obj_in={"user_id": str(user.id)})
         self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
-        self.init_flow(session=session, handler=session.get("handler") or "_home")
+        self.init_flow(session=session, handler=session.get("handler"))
         return self.execute(session_id=session_id)
 
     def _home(self, session: dict, **kwargs):

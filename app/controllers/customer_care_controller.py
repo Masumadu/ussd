@@ -16,7 +16,7 @@ class CustomerCareController(BaseMenuController):
     def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
         self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
-        self.init_flow(session=session, handler=session.get("handler") or "_home")
+        self.init_flow(session=session, handler=session.get("handler"))
         return self.execute(session_id=session_id)
 
     def _home(self, session: dict):

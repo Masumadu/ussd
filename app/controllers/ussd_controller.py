@@ -1,6 +1,7 @@
+from fastapi.logger import logger
+
 from app.core.exceptions import AppException, AppExceptionCase
-from app.models import UserModel
-from app.repositories import UserRepository
+from app.repositories import UserAddressRepository, UserRepository
 from app.services import NewgasService, RedisService
 
 from .africa_talking_controller import AfricaTalkingController
@@ -19,10 +20,12 @@ class UssdController:
         telecel_ussd_controller: TelecelUssdController,
         africa_talking_controller: AfricaTalkingController,
         user_repository: UserRepository,
+        user_address_repository: UserAddressRepository,
     ):
         self.redis_service = redis_service
         self.newgas_service = newgas_service
         self.user_repository = user_repository
+        self.user_address_repository = user_address_repository
         self.mtn_ussd_controller = mtn_ussd_controller
         self.airtel_tigo_ussd_controller = airtel_tigo_ussd_controller
         self.telecel_ussd_controller = telecel_ussd_controller
@@ -30,28 +33,34 @@ class UssdController:
 
     def user_account(self, phone: str):
         try:
-            user: UserModel = self.user_repository.find({"phone": phone})
-            if not user.newgas_user:
-                self.user_repository.delete_by_id(user.id)
-                return None
-            if not user.is_kyc_completed:
-                newgas_user: dict = self.newgas_service.verify_user(
-                    obj_data={
-                        "user_id": str(user.id),
-                        "phone": user.phone,
-                        "pin": user.pin,
-                        "newgas_user_id": user.newgas_user,
-                    }
-                )
-                return self.user_repository.update_by_id(
-                    obj_id=user.id,
+            newgas_user = self.newgas_service.registered_user({"phone": phone})
+            try:
+                user = self.user_repository.update(
+                    filter_params={"phone": phone},
                     obj_in={
+                        "newgas_user": newgas_user.get("id"),
                         "is_kyc_completed": newgas_user.get("is_kyc_completed"),
                         "is_verified_by_newgas": newgas_user.get("is_kyc_completed"),
                     },
                 )
+            except AppException.NotFoundException:
+                user = self.user_repository.create(
+                    obj_in={
+                        "name": f"{newgas_user.get('first_name')} {newgas_user.get('last_name')}",  # noqa
+                        "phone": phone,
+                        "newgas_user": newgas_user.get("id"),
+                        "is_kyc_completed": newgas_user.get("is_kyc_completed"),
+                        "is_verified_by_newgas": newgas_user.get("is_kyc_completed"),
+                    }
+                )
+                self.user_address_repository.create(
+                    obj_in={
+                        "user_id": user.id,
+                        "address_code": newgas_user.get("address_code"),
+                    }
+                )
             return user
-        except AppException.NotFoundException:
+        except AppException.BadRequestException:
             return None
 
     def africa_talking(self, session_id: str, phone: str):
@@ -59,29 +68,34 @@ class UssdController:
             return self.africa_talking_controller.start(
                 session_id=session_id, user=self.user_account(phone)
             )
-        except AppExceptionCase:
-            return self.africa_talking_controller.ussd_error(session_id)
+        except AppExceptionCase as exc:
+            return self.raise_exc(exc, self.africa_talking_controller, session_id)
 
     def mtn(self, session_id: str, phone: str):
         try:
             return self.mtn_ussd_controller.start(
                 session_id=session_id, user=self.user_account(phone)
             )
-        except AppExceptionCase:
-            return self.mtn_ussd_controller.ussd_error(session_id)
+        except AppExceptionCase as exc:
+            return self.raise_exc(exc, self.mtn_ussd_controller, session_id)
 
     def telecel(self, session_id: str, phone: str):
         try:
             return self.telecel_ussd_controller.start(
                 session_id=session_id, user=self.user_account(phone)
             )
-        except AppExceptionCase:
-            return self.telecel_ussd_controller.ussd_error(session_id)
+        except AppExceptionCase as exc:
+            return self.raise_exc(exc, self.telecel_ussd_controller, session_id)
 
     def airtel_tigo(self, session_id: str, phone: str):
         try:
             return self.airtel_tigo_ussd_controller.start(
                 session_id=session_id, user=self.user_account(phone)
             )
-        except AppExceptionCase:
-            return self.airtel_tigo_ussd_controller.ussd_error(session_id)
+        except AppExceptionCase as exc:
+            return self.raise_exc(exc, self.airtel_tigo_ussd_controller, session_id)
+
+    # noinspection PyMethodMayBeStatic
+    def raise_exc(self, exc, controller, session_id):
+        logger.critical(f"{exc}")
+        return controller.ussd_error(session_id)

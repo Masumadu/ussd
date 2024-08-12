@@ -1,11 +1,14 @@
 import json
 import re
+from xml.etree.ElementTree import ParseError
 
 from fastapi import Request
 from fastapi.logger import logger
+from pydantic import ValidationError
 
 from app.core.exceptions import AppException
 from app.enums import RegularExpressionEnum
+from app.schema import TelecelUssdInboundSchema
 from app.services import RedisService
 
 
@@ -30,7 +33,7 @@ class SessionHandler(RedisService):
 class AfricaTalkingSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         form = await request.form()
-        logger.info(f"users request {form}")
+        logger.info(f"africa-talking users request {form}")
         session_id = form.get("sessionId")
         phone_number = form.get("phoneNumber")
         text = form.get("text")
@@ -45,6 +48,39 @@ class AfricaTalkingSessionHandler(SessionHandler):
 
 
 class MtnSessionHandler(SessionHandler):
+    async def __call__(self, request: Request):
+        request_data = await request.json()
+        logger.info(f"mtn users request {request_data}")
+        phone_number = request_data.get("msisdn")
+        session_id = request_data.get("sessionId")
+        text = request_data.get("ussdString")
+        return self.user_session(
+            request=request, session_id=session_id, phone=phone_number, user_input=text
+        )
+
+
+class TelecelSessionHandler(SessionHandler):
+    async def __call__(self, request: Request):
+        try:
+            request_data = await request.body()
+            logger.info(f"telecel users request {request_data}")
+            request_data = TelecelUssdInboundSchema.from_xml(request_data).dict()
+            phone_number = request_data.get("msisdn")
+            session_id = request_data.get("sessionid")
+            text = request_data.get("msg")
+            return self.user_session(
+                request=request,
+                session_id=session_id,
+                phone=phone_number,
+                user_input=text,
+            )
+        except (ValidationError, ParseError) as exc:
+            raise AppException.ValidationException(
+                error_message=f"ValidationError({exc})"
+            )
+
+
+class AirtelTigoSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         request_data = await request.json()
         logger.info(f"users request {request_data}")

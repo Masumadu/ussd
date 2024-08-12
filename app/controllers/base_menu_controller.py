@@ -29,7 +29,7 @@ class BaseMenuController:
                 session_id=session.get("id"),
                 obj_in={
                     "current_input": None,
-                    "handler": handler,
+                    "handler": handler or "_home",
                     "service_prompts": [],
                 },
             )
