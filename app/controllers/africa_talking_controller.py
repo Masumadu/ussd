@@ -27,29 +27,25 @@ class AfricaTalkingController(BaseMenuController):
     def start(self, session_id: str, user: Union[UserModel, None]):
         if not user:
             return self.unregistered_user(session_id=session_id)
-        elif not user.is_kyc_completed:
-            return self.registered_pending(session_id=session_id)
+        elif not user.is_verified_by_newgas:
+            return self.unverified_user(session_id=session_id)
         return self.registered_user(session_id=session_id, user=user)
 
     def unregistered_user(self, session_id: str):
         """serves the home menu for unregistered users"""
         return self.unregistered_user_controller.start(
-            session_id=session_id,
-            telco_ussd_service=self.telco_ussd_service,
+            session_id=session_id, telco_ussd_service=self.telco_ussd_service
         )
 
-    def registered_pending(self, session_id: str):
+    def unverified_user(self, session_id: str):
         """serves the home menu fore registered but unverified users"""
         self.set_handler(session_id=session_id, method="_review")
         return self.unregistered_user_controller.start(
-            session_id=session_id,
-            telco_ussd_service=self.telco_ussd_service,
+            session_id=session_id, telco_ussd_service=self.telco_ussd_service
         )
 
     def registered_user(self, session_id: str, user: UserModel):
         """serves the home menu for registered users"""
         return self.registered_user_controller.start(
-            session_id=session_id,
-            telco_ussd_service=self.telco_ussd_service,
-            user=user,
+            session_id=session_id, telco_ussd_service=self.telco_ussd_service, user=user
         )

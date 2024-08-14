@@ -85,10 +85,6 @@ def register_extensions(app: FastAPI):
 def register_event(app: FastAPI):
     @app.on_event("startup")
     def startup():
-        if settings.app_config == constants.PRODUCTION_ENVIRONMENT:
-            MtnUssdService(
-                redis_service=RedisService(),
-                subscription_repository=SubscriptionRepository(),
-            ).check_subscription()
+        pass
 
     return None

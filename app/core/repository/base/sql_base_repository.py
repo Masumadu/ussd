@@ -127,7 +127,7 @@ class SQLBaseRepository(CRUDRepositoryInterface):
             db_obj = db_session.query(self.model).get(obj_id)
             if not db_obj:
                 raise AppException.NotFoundException(
-                    error_message=f"{self.object_name} not found"
+                    error_message=f"{self.object_name}({obj_id}) not found"
                 )
         return db_obj
 
@@ -145,7 +145,7 @@ class SQLBaseRepository(CRUDRepositoryInterface):
             db_obj = db_session.query(self.model).filter_by(**filter_param).first()
             if not db_obj:
                 raise AppException.NotFoundException(
-                    error_message=f"{self.object_name} not found"
+                    error_message=f"{self.object_name}({filter_param}) not found"
                 )
         return db_obj
 

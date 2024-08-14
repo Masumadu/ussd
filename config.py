@@ -14,7 +14,7 @@ class BaseConfig(BaseSettings):
     log_header: str = constants.LOG_HEADER
     cors_origins: str = "*"
     app_root: str = str(Path(__file__).parent)
-    maintainer_mail_address: str = "michaelasumadu1@gmail.com"
+    maintainer_mail_address: str = ""
     # reminder: postgres database config
     db_host: str = ""
     db_user: str = ""
@@ -34,11 +34,7 @@ class BaseConfig(BaseSettings):
     default_mail_sender_password: str = ""
     # MTN CONFIGURATION
     mtn_ussd_base_url: str = ""
-    mtn_ussd_app_key: str = ""
-    mtn_ussd_app_secret: str = ""
     # NEWGAS SERVICES
-    ussd_code: str = ""
-    ussd_callback_url: str = ""
     auth_service_base_url: str = ""
     loc_service_base_url: str = ""
     order_service_base_url: str = ""

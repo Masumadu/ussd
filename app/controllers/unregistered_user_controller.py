@@ -1,6 +1,7 @@
 import re
 
 from app.enums import RegularExpressionEnum
+from app.models import UserModel
 from app.repositories import UserAddressRepository, UserRepository
 from app.services import NewgasService, RedisService
 
@@ -84,64 +85,51 @@ class UnregisteredUserController(BaseMenuController):
             )
         session["address"] = user_input
         self.update_session(session_id, session)
-        return self._get_pin(session=session)
-
-    def _get_pin(self, session: dict):
-        self.set_handler(session_id=session.get("id"), method="_get_pin_option")
-        return self.ussd_proceed(
-            menu={"header": "Enter a 4 digit pin\n\nCreate pin"},
-            session_id=session.get("id"),
-        )
-
-    def _get_pin_option(self, session: dict, **kwargs):
-        user_input: str = session.get("current_input")
-        session_id = session.get("id")
-        if not re.match(RegularExpressionEnum.pin.value, user_input.strip()):
-            return self.ussd_end(
-                session_id=session_id,
-                menu={
-                    "header": [
-                        "Format of pin entered is invalid.\nPlease check and try again"
-                    ]
-                },
-            )
-        session["pin"] = user_input
-        self.update_session(session_id, session)
-        return self._confirm_pin(session=session)
-
-    def _confirm_pin(self, session: dict, **kwargs):
-        self.stack_prompt(session_id=session.get("id"), prompt="_confirm_pin")
-        self.set_handler(session_id=session.get("id"), method="_confirm_pin_option")
-        return self.ussd_proceed(
-            menu={"header": "Confirm pin"}, session_id=session.get("id"), **kwargs
-        )
-
-    def _confirm_pin_option(self, session: dict):
-        user_input: str = session.get("current_input")
-        pin = session.get("pin")
-        if user_input != pin:
-            return self.ussd_retry(
-                session_id=session.get("id"),
-                prompt="_confirm_pin",
-                msg="pin does not match, please try again.",
-            )
         return self._register_user(session=session)
 
+    # def _get_pin(self, session: dict):
+    #     self.set_handler(session_id=session.get("id"), method="_get_pin_option")
+    #     return self.ussd_proceed(
+    #         menu={"header": "Enter a 4 digit pin\n\nCreate pin"},
+    #         session_id=session.get("id"),
+    #     )
+
+    # def _get_pin_option(self, session: dict, **kwargs):
+    #     user_input: str = session.get("current_input")
+    #     session_id = session.get("id")
+    #     if not re.match(RegularExpressionEnum.pin.value, user_input.strip()):
+    #         return self.ussd_end(
+    #             session_id=session_id,
+    #             menu={
+    #                 "header": [
+    #                     "Format of pin entered is invalid.\nPlease check and try again"
+    #                 ]
+    #             },
+    #         )
+    #     session["pin"] = user_input
+    #     self.update_session(session_id, session)
+    #     return self._confirm_pin(session=session)
+
+    # def _confirm_pin(self, session: dict, **kwargs):
+    #     self.stack_prompt(session_id=session.get("id"), prompt="_confirm_pin")
+    #     self.set_handler(session_id=session.get("id"), method="_confirm_pin_option")
+    #     return self.ussd_proceed(
+    #         menu={"header": "Confirm pin"}, session_id=session.get("id"), **kwargs
+    #     )
+
+    # def _confirm_pin_option(self, session: dict):
+    #     user_input: str = session.get("current_input")
+    #     pin = session.get("pin")
+    #     if user_input != pin:
+    #         return self.ussd_retry(
+    #             session_id=session.get("id"),
+    #             prompt="_confirm_pin",
+    #             msg="pin do not match, please try again.",
+    #         )
+    #     return self._register_user(session=session)
+
     def _register_user(self, session: dict):
-        user, address = self._save_data_locally(session)
-        ng_user, ng_gp_addr, ng_user_addr = self._save_data_in_newgas(
-            user_id=str(user.id), session=session
-        )
-        self.user_address_repository.update_by_id(
-            obj_id=address.id,
-            obj_in={
-                "newgas_gp_address": ng_gp_addr.get("id"),
-                "newgas_customer_address": ng_user_addr.get("id"),
-            },
-        )
-        self.user_repository.update_by_id(
-            obj_id=user.id, obj_in={"newgas_user": ng_user.get("id")}
-        )
+        self._create_lead(session)
         menu_text = {
             "header": [
                 "Registration is initiated!",
@@ -151,40 +139,24 @@ class UnregisteredUserController(BaseMenuController):
         }
         return self.ussd_end(session_id=session.get("id"), menu=menu_text)
 
-    def _save_data_locally(self, session: dict):
+    def _create_lead(self, session: dict) -> UserModel:
+        # create the lead on NewGas
+        self.newgas_service.create_lead(
+            obj_data={
+                "name": session.get("name"),
+                "phone": session.get("phone"),
+            }
+        )
         user = self.user_repository.create(
             obj_in={
                 "name": session.get("name"),
                 "phone": session.get("phone"),
-                "pin": session.get("pin"),
             }
         )
-        address = self.user_address_repository.create(
+        self.user_address_repository.create(
             obj_in={"user_id": user.id, "address_code": session.get("address")}
         )
-        return user, address
-
-    def _save_data_in_newgas(self, user_id: str, session: dict):
-        newgas_gp_address = self.newgas_service.verify_location(
-            obj_data={
-                "user_id": user_id,
-                "phone": session.get("phone"),
-                "pin": session.get("pin"),
-            }
-        )
-        newgas_user = self.newgas_service.create_user(
-            obj_data={"phone": session.get("phone"), "pin": session.get("pin")}
-        )
-        newgas_user_location = self.newgas_service.create_user_location(
-            obj_data={
-                "user_id": user_id,
-                "gp_address_id": newgas_gp_address.get("id"),
-                "customer_id": newgas_user.get("id"),
-                "name": session.get("name"),
-                "phone": session.get("phone"),
-            },
-        )
-        return newgas_user, newgas_gp_address, newgas_user_location
+        return user
 
     def _review(self, session: dict, **kwargs):
         menu_text = {

@@ -35,7 +35,7 @@ class UserModel(Base, BaseModel):
     orders = relationship("UserOrderModel", backref="user", lazy="joined", uselist=True)
 
     def __repr__(self):
-        return f"UserAccount({self.email})"
+        return f"UserAccount({self.name})"
 
     @property
     def pin(self):
