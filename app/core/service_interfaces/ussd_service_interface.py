@@ -15,17 +15,19 @@ class UssdServiceInterface(metaclass=abc.ABCMeta):
         )
 
     @abc.abstractmethod
-    def proceed(self, menu: Any):
+    def proceed(self, menu: Any, session: dict):
         """
         :param menu: menu to show to the user
+        :param session: the user's session
         :return:
         """
         raise NotImplementedError
 
     @abc.abstractmethod
-    def end(self, menu: Any):
+    def end(self, menu: Any, session: dict):
         """
         :param menu: menu to show to the user
+        :param session: the user's session
         :return:
         """
         raise NotImplementedError

@@ -36,8 +36,13 @@ from app.services import (
 )
 from app.utils import (
     AfricaTalkingSessionHandler,
+    AirtelTigoSessionHandler,
     MtnSessionHandler,
     TelecelSessionHandler,
+    airtel_tigo_inbound,
+    airtel_tigo_outbound,
+    telecel_inbound,
+    telecel_outbound,
 )
 
 obj_graph = pinject.new_object_graph(
@@ -108,7 +113,7 @@ async def mtn_callback(
                         "format": "xml",
                         "xml": {"name": "ussdRequest"},
                     },
-                    "example": """<ussd><msisdn>233200000000</msisdn><sessionid>123456</sessionid><type>2</type><msg>msg</msg></ussd>""",  # noqa
+                    "example": telecel_inbound,
                 }
             }
         }
@@ -123,7 +128,7 @@ async def mtn_callback(
                         "format": "xml",
                         "xml": {"name": "ussdResponse"},
                     },
-                    "example": """<ussd><type>2</type><msg>msg</msg></ussd>""",
+                    "example": telecel_outbound,
                 },
                 "application/json": None,
             },
@@ -138,12 +143,42 @@ async def telecel_callback(request=Depends(TelecelSessionHandler())):  # noqa
     return Response(content=response, media_type="application/xml")
 
 
-@ussd_router.post("/at")
-async def airtel_tigo_callback(
-    payload: MtnUssdInboundSchema, request=Depends(MtnSessionHandler())  # noqa
-):
+@ussd_router.post(
+    "/at",
+    openapi_extra={
+        "requestBody": {
+            "content": {
+                "application/xml": {
+                    "schema": {
+                        "type": "object",
+                        "format": "xml",
+                        "xml": {"name": "USSDDynMenuRequest"},
+                    },
+                    "example": airtel_tigo_inbound,
+                }
+            }
+        }
+    },
+    responses={
+        200: {
+            "description": "Example description",
+            "content": {
+                "application/xml": {
+                    "schema": {
+                        "type": "object",
+                        "format": "xml",
+                        "xml": {"name": "USSDDynMenuResponse"},
+                    },
+                    "example": airtel_tigo_outbound,
+                },
+                "application/json": None,
+            },
+        }
+    },
+)
+async def airtel_tigo_callback(request=Depends(AirtelTigoSessionHandler())):  # noqa
     """Handles post call from AirtelTigo"""
     response = ussd_controller.airtel_tigo(
         session_id=request.state.session_id, phone=request.state.phone
     )
-    return JSONResponse(content=response, status_code=200)
+    return Response(content=response, media_type="application/xml")

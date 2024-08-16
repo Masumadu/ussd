@@ -80,22 +80,27 @@ class BaseMenuController:
         else:
             self.replay_prompt(session_id=session_id, reset=True)
             menu = self.telco_ussd_service.format_menu(menu)
-        return self.telco_ussd_service.proceed(menu=menu)
+        return self.telco_ussd_service.proceed(
+            menu=menu, session=self.get_session(session_id)
+        )
 
     def ussd_end(self, menu: dict, session_id: str):
         """ends the ussd flow"""
+        session = self.get_session(session_id)
         self.redis_service.delete(session_id)
         return self.telco_ussd_service.end(
-            menu=self.telco_ussd_service.format_menu(menu)
+            menu=self.telco_ussd_service.format_menu(menu), session=session
         )
 
     def ussd_error(self, session_id: str):
         """ends the ussd flow"""
+        session = self.get_session(session_id)
         self.redis_service.delete(session_id)
         return self.telco_ussd_service.end(
             menu=self.telco_ussd_service.format_menu(
                 {"header": "internal service error, please try again."}
-            )
+            ),
+            session=session,
         )
 
     def ussd_retry(
