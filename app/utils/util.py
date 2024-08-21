@@ -8,19 +8,27 @@ from pydantic import ValidationError
 
 from app.core.exceptions import AppException
 from app.enums import RegularExpressionEnum
-from app.schema import TelecelUssdInboundSchema
+from app.schema import (
+    AirtelTigoUssdInboundSchema,
+    TelecelUssdInboundSchema,
+)
 from app.services import RedisService
 
 
 class SessionHandler(RedisService):
     def user_session(
-        self, request: Request, session_id: str, phone: str, user_input: str
+        self, request: Request, session_id: str, phone: str, user_input: str, **kwargs
     ):
         session = self.get(session_id)
         logger.info(f"users session {session}")
         phone = internation_format(phone)
         if not session:
-            session = {"id": session_id, "phone": phone, "current_input": user_input}
+            session = {
+                "id": session_id,
+                "phone": phone,
+                "current_input": user_input,
+                **kwargs,
+            }
         else:
             session = json.loads(session)
             session["current_input"] = user_input
@@ -63,8 +71,9 @@ class TelecelSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         try:
             request_data = await request.body()
-            logger.info(f"telecel users request {request_data}")
+            logger.info(f"telecel raw data: {request_data}")
             request_data = TelecelUssdInboundSchema.from_xml(request_data).dict()
+            logger.info(f"telecel cleaned data: {request_data}")
             phone_number = request_data.get("msisdn")
             session_id = request_data.get("sessionid")
             text = request_data.get("msg")
@@ -82,14 +91,26 @@ class TelecelSessionHandler(SessionHandler):
 
 class AirtelTigoSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
-        request_data = await request.json()
-        logger.info(f"users request {request_data}")
-        phone_number = request_data.get("msisdn")
-        session_id = request_data.get("sessionId")
-        text = request_data.get("ussdString")
-        return self.user_session(
-            request=request, session_id=session_id, phone=phone_number, user_input=text
-        )
+        try:
+            request_data = await request.body()
+            logger.info(f"airtel tigo raw data: {request_data}")
+            request_data = AirtelTigoUssdInboundSchema.from_xml(request_data).dict()
+            logger.info(f"airtel tigo cleaned data: {request_data}")
+            phone_number = request_data.get("msisdn")
+            session_id = request_data.get("requestId")
+            text = request_data.get("userData")
+            return self.user_session(
+                request=request,
+                session_id=session_id,
+                phone=phone_number,
+                user_input=text,
+                sessionId=request_data.get("sessionId"),
+                starCode=request_data.get("starCode"),
+            )
+        except (ValidationError, ParseError) as exc:
+            raise AppException.ValidationException(
+                error_message=f"ValidationError({exc})"
+            )
 
 
 def internation_format(phone_number: str):

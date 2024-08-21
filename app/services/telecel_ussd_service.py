@@ -9,11 +9,11 @@ class TelecelUssdService(UssdServiceInterface):
         return TelecelUssdOutboundSchema(type=type_, msg=ussd_string).to_xml()
 
     # noinspection PyMethodMayBeStatic
-    def proceed(self, menu: str):
+    def proceed(self, menu: str, session: dict):
         """proceeds to the next prompt"""
         return self.send_message(ussd_string=menu, type_=str(2))
 
-    def end(self, menu: str):
+    def end(self, menu: str, session: dict):
         """ends the ussd flow"""
         return self.send_message(ussd_string=menu, type_=str(2))
 

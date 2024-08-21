@@ -62,11 +62,11 @@ class MtnUssdService(UssdServiceInterface):
         }
 
     # noinspection PyMethodMayBeStatic
-    def proceed(self, menu: str):
+    def proceed(self, menu: str, session: dict):
         """proceeds to the next prompt"""
         return self.send_message(ussd_string=menu, input_required=True)
 
-    def end(self, menu: str):
+    def end(self, menu: str, session: dict):
         """ends the ussd flow"""
         return self.send_message(ussd_string=menu, input_required=False)
 

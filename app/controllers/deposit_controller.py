@@ -23,7 +23,7 @@ class DepositController(PaymentController):
         session["base_option"] = None
         self.update_session(session_id=session.get("id"), obj_in=session)
         return self.ussd_proceed(
-            session_id=session.get("phone"),
+            session_id=session.get("id"),
             menu=self.registered_user_menu(session_id=session.get("id")),
         )
 

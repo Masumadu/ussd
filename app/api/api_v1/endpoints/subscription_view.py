@@ -2,7 +2,7 @@ import uuid
 from typing import List
 
 import pinject
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
 
 from app.controllers import SubscriptionController
 from app.repositories import SubscriptionRepository
@@ -12,6 +12,7 @@ from app.schema import (
     UpdateSubscriptionSchema,
 )
 from app.services import MtnUssdService, RedisService
+from app.utils import TokenAuthentication
 
 obj_graph = pinject.new_object_graph(
     modules=None,
@@ -24,20 +25,30 @@ subscription_controller: SubscriptionController = obj_graph.provide(
 subscription_router = APIRouter()
 
 
-@subscription_router.get("/subscription", response_model=List[SubscriptionSchema])
+@subscription_router.get(
+    "/subscription",
+    response_model=List[SubscriptionSchema],
+    dependencies=[Depends(TokenAuthentication())],
+)
 async def get_subscriptions():
     """Returns all ussd subscriptions"""
     return subscription_controller.get_subscriptions()
 
 
-@subscription_router.post("/subscription", response_model=SubscriptionSchema)
+@subscription_router.post(
+    "/subscription",
+    response_model=SubscriptionSchema,
+    dependencies=[Depends(TokenAuthentication())],
+)
 async def subscribe(payload: AddSubscriptionSchema):
     """Subscribe to receive ussd requests"""
     return subscription_controller.subscribe(payload.model_dump())
 
 
 @subscription_router.patch(
-    "/subscription/{subscription_id}", response_model=SubscriptionSchema
+    "/subscription/{subscription_id}",
+    response_model=SubscriptionSchema,
+    dependencies=[Depends(TokenAuthentication())],
 )
 async def update_subscribe(
     subscription_id: uuid.UUID, payload: UpdateSubscriptionSchema
@@ -49,7 +60,9 @@ async def update_subscribe(
 
 
 @subscription_router.delete(
-    "/subscription/{subscription_id}", status_code=status.HTTP_204_NO_CONTENT
+    "/subscription/{subscription_id}",
+    dependencies=[Depends(TokenAuthentication())],
+    status_code=status.HTTP_204_NO_CONTENT,
 )
 async def deactivate_subscription(subscription_id: uuid.UUID):
     """Deactivate a subscription"""

@@ -34,6 +34,7 @@ class BaseConfig(BaseSettings):
     default_mail_sender_password: str = ""
     # MTN CONFIGURATION
     mtn_ussd_base_url: str = ""
+    mtn_ussd_app_key: str = ""
     # NEWGAS SERVICES
     auth_service_base_url: str = ""
     loc_service_base_url: str = ""

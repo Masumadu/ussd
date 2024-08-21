@@ -27,7 +27,7 @@ class UnregisteredUserController(BaseMenuController):
     def start(self, session_id: str, telco_ussd_service):
         self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
-        self.init_flow(session=session, handler=session.get("handler") or "_home")
+        self.init_flow(session=session, handler=session.get("handler"))
         return self.execute(session_id=session_id)
 
     def _home(self, session: dict, **kwargs):
@@ -86,47 +86,6 @@ class UnregisteredUserController(BaseMenuController):
         session["address"] = user_input
         self.update_session(session_id, session)
         return self._register_user(session=session)
-
-    # def _get_pin(self, session: dict):
-    #     self.set_handler(session_id=session.get("id"), method="_get_pin_option")
-    #     return self.ussd_proceed(
-    #         menu={"header": "Enter a 4 digit pin\n\nCreate pin"},
-    #         session_id=session.get("id"),
-    #     )
-
-    # def _get_pin_option(self, session: dict, **kwargs):
-    #     user_input: str = session.get("current_input")
-    #     session_id = session.get("id")
-    #     if not re.match(RegularExpressionEnum.pin.value, user_input.strip()):
-    #         return self.ussd_end(
-    #             session_id=session_id,
-    #             menu={
-    #                 "header": [
-    #                     "Format of pin entered is invalid.\nPlease check and try again"
-    #                 ]
-    #             },
-    #         )
-    #     session["pin"] = user_input
-    #     self.update_session(session_id, session)
-    #     return self._confirm_pin(session=session)
-
-    # def _confirm_pin(self, session: dict, **kwargs):
-    #     self.stack_prompt(session_id=session.get("id"), prompt="_confirm_pin")
-    #     self.set_handler(session_id=session.get("id"), method="_confirm_pin_option")
-    #     return self.ussd_proceed(
-    #         menu={"header": "Confirm pin"}, session_id=session.get("id"), **kwargs
-    #     )
-
-    # def _confirm_pin_option(self, session: dict):
-    #     user_input: str = session.get("current_input")
-    #     pin = session.get("pin")
-    #     if user_input != pin:
-    #         return self.ussd_retry(
-    #             session_id=session.get("id"),
-    #             prompt="_confirm_pin",
-    #             msg="pin do not match, please try again.",
-    #         )
-    #     return self._register_user(session=session)
 
     def _register_user(self, session: dict):
         self._create_lead(session)
