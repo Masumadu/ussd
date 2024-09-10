@@ -29,6 +29,7 @@ from app.schema import MtnUssdInboundSchema
 from app.services import (
     AfricaTalkingService,
     AirtelTigoUssdService,
+    KeycloakAuthService,
     MtnUssdService,
     NewgasService,
     RedisService,
@@ -73,6 +74,7 @@ obj_graph = pinject.new_object_graph(
         NewgasService,
         UserOrderRepository,
         UserUpgradeRepository,
+        KeycloakAuthService,
     ],
 )
 ussd_controller: UssdController = obj_graph.provide(UssdController)

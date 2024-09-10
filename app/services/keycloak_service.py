@@ -1,6 +1,6 @@
 import inspect
 import json
-from typing import Dict
+from typing import Callable, Dict
 
 import jwt
 import requests
@@ -115,8 +115,6 @@ class KeycloakAuthService(AuthServiceInterface):
         return payload
 
     def _token_introspection(self, token) -> dict:
-        assert token, "token introspection arg cannot be empty"
-
         response: Response = self.send_request_to_keycloak(
             url=f"{URI}/{REALM_PREFIX}/{INTROSPECTION_ENDPOINT}",
             method="post",
@@ -128,20 +126,20 @@ class KeycloakAuthService(AuthServiceInterface):
         )
         return response.json()
 
-    def get_client_token(self) -> str:
+    def get_access_token(self, cache_key: str, func: Callable, **func_args) -> str:
         """
         Login as a client into Keycloak and retrieve access token.
         """
         # check if token data is cache on redis
-        token_data: str = self.redis_service.get(CLIENT_SECRET)
+        token_data: str = self.redis_service.get(cache_key)
         if not token_data:
             # request for new token data
-            token_data: dict = self.get_token()
+            token_data: dict = func(**func_args)
         else:
             # deserialize the token data
             token_data: dict = json.loads(token_data)
             # check if access token is expired
-            if not self._expired_token(token_data.get("access_token")):
+            if not self.expired_token(token_data.get("access_token")):
                 return token_data.get("access_token")
             else:
                 try:
@@ -149,15 +147,13 @@ class KeycloakAuthService(AuthServiceInterface):
                         token_data.get("refresh_token")
                     )
                 except AppException.BadRequestException:
-                    token_data: dict = self.get_token()
+                    token_data: dict = func(**func_args)
         # cache token data on redis
-        self.redis_service.set(CLIENT_SECRET, json.dumps(token_data))
+        self.redis_service.set(cache_key, json.dumps(token_data), 900)
         return token_data.get("access_token")
 
     # noinspection PyMethodMayBeStatic
-    def _expired_token(self, token) -> bool:
-        assert token, "expired token arg cannot be none"
-
+    def expired_token(self, token) -> bool:
         try:
             self.decode_token(token)
             return False
@@ -165,6 +161,16 @@ class KeycloakAuthService(AuthServiceInterface):
             return True
         except PyJWTError as exc:
             raise AppException.BadRequestException(error_message=exc.args)
+
+    def get_headers(self) -> dict:
+        access_token = self.get_access_token(
+            cache_key=CLIENT_SECRET,
+            func=self.get_token,
+        )
+        return {
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": "application/json",
+        }
 
     # noinspection PyMethodMayBeStatic
     def send_request_to_keycloak(

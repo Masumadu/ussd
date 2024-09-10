@@ -100,20 +100,22 @@ class UnregisteredUserController(BaseMenuController):
 
     def _create_lead(self, session: dict) -> UserModel:
         # create the lead on NewGas
-        self.newgas_service.create_lead(
+        newgas_lead = self.newgas_service.create_lead(
             obj_data={
                 "name": session.get("name"),
                 "phone": session.get("phone"),
+                "location": session.get("address"),
             }
         )
         user = self.user_repository.create(
             obj_in={
                 "name": session.get("name"),
                 "phone": session.get("phone"),
+                "newgas_lead_id": newgas_lead.get("user_data", {}).get("id"),
             }
         )
         self.user_address_repository.create(
-            obj_in={"user_id": user.id, "address_code": session.get("address")}
+            obj_in={"user_id": user.id, "address": session.get("address")}
         )
         return user
 

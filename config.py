@@ -15,6 +15,9 @@ class BaseConfig(BaseSettings):
     cors_origins: str = "*"
     app_root: str = str(Path(__file__).parent)
     maintainer_mail_address: str = ""
+    # reminder: jwt config
+    jwt_algorithms: list = ["HS256", "RS256"]
+    jwt_public_key: str = ""
     # reminder: postgres database config
     db_host: str = ""
     db_user: str = ""

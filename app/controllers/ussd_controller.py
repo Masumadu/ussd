@@ -33,12 +33,13 @@ class UssdController:
 
     def user_account(self, phone: str):
         try:
-            newgas_user = self.newgas_service.registered_user({"phone": phone})
+            newgas_user = self.newgas_service.registered_user(phone)
             try:
                 user = self.user_repository.update(
                     filter_params={"phone": phone},
                     obj_in={
-                        "newgas_user": newgas_user.get("id"),
+                        "newgas_user_id": newgas_user.get("id"),
+                        "name": f"{newgas_user.get('first_name')} {newgas_user.get('last_name')}",  # noqa
                         "is_kyc_completed": newgas_user.get("is_kyc_completed"),
                         "is_verified_by_newgas": newgas_user.get("is_kyc_completed"),
                     },
@@ -48,15 +49,9 @@ class UssdController:
                     obj_in={
                         "name": f"{newgas_user.get('first_name')} {newgas_user.get('last_name')}",  # noqa
                         "phone": phone,
-                        "newgas_user": newgas_user.get("id"),
+                        "newgas_user_id": newgas_user.get("id"),
                         "is_kyc_completed": newgas_user.get("is_kyc_completed"),
                         "is_verified_by_newgas": newgas_user.get("is_kyc_completed"),
-                    }
-                )
-                self.user_address_repository.create(
-                    obj_in={
-                        "user_id": user.id,
-                        "address_code": newgas_user.get("address_code"),
                     }
                 )
             return user
