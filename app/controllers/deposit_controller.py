@@ -1,6 +1,6 @@
 from app.core.service_interfaces import UssdServiceInterface
 from app.repositories import UserRepository
-from app.services import RedisService
+from app.services import NewgasService, RedisService
 
 from .payment_controller import PaymentController
 
@@ -8,9 +8,15 @@ from .payment_controller import PaymentController
 class DepositController(PaymentController):
     """Serves deposit callbacks"""
 
-    def __init__(self, user_repository: UserRepository, redis_service: RedisService):
+    def __init__(
+        self,
+        user_repository: UserRepository,
+        redis_service: RedisService,
+        newgas_service: NewgasService,
+    ):
         self.user_repository = user_repository
         self.redis_service = redis_service
+        self.newgas_service = newgas_service
         super().__init__(redis_service)
 
     def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
@@ -54,24 +60,20 @@ class DepositController(PaymentController):
         session_id = session.get("id")
         self.stack_prompt(session_id=session_id, prompt="_home")
         self.set_handler(session_id=session_id, method="_cylinder_deposit_option")
-        menu_text = {
-            "header": "Select your preferred cylinder size to use as deposit:",
-            "1": "3kg to 5.99kg steel",
-            "2": "6kg to 11.99kg steel",
-            "3": "6kg to 11.99 composite",
-            "4": "12kg steel and above",
-            "5": "12kg composite and above",
-            "6": "50kg composite",
-            "0": "Back",
-        }
+        newgas_cylinders = self.newgas_service.get_cylinder_styles()
+        menu_text, mapper = self.dynamic_menu_option(
+            menu={"header": "Select your preferred cylinder size to use as deposit:"},
+            dynamic_option=newgas_cylinders,
+        )
+        self.update_session(session_id, {"cylinder_mapper": mapper})
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _cylinder_deposit_option(self, session: dict):
         selected_option = session.get("current_input")
         session_id = session.get("id")
-        cylinders = ["1", "2", "3", "4", "5", "6"]
-        if selected_option in cylinders:
-            return self._address(session=session)
+        mapper = session.get("cylinder_mapper", [])
+        if selected_option in mapper:
+            return self._delivery_address(session=session)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
         else:
@@ -81,72 +83,93 @@ class DepositController(PaymentController):
         session_id = session.get("id")
         self.stack_prompt(session_id=session_id, prompt="_home")
         self.set_handler(session_id=session_id, method="_cash_deposit_option")
-        menu_text = {
-            "header": "Cash deposit is the monetary value paid for the cylinder. Select your preferred cylinder size.",  # noqa
-            "1": "3kg steel",
-            "2": "6kg steel",
-            "3": "12kg steel",
-            "4": "50kg steel",
-            "5": "6kg composite",
-            "6": "12kg composite",
-            "0": "Back",
-        }
+        newgas_cylinders = self.newgas_service.get_cylinder_styles()
+        menu_text, mapper = self.dynamic_menu_option(
+            menu={
+                "header": "Cash deposit is the monetary value paid for the cylinder. Select your preferred cylinder size."  # noqa
+            },
+            dynamic_option=newgas_cylinders,
+        )
+        self.update_session(session_id, {"cylinder_mapper": mapper})
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
+
+    def dynamic_menu_option(
+        self, menu: dict, dynamic_option: list, err_msg: str = None
+    ):
+        mapper = {}
+        if dynamic_option:
+            for index, option in enumerate(dynamic_option):
+                menu[str(index + 1)] = option.get("label")
+                mapper[str(index + 1)] = (
+                    option.get("id"),
+                    option.get("label"),
+                    option.get("description"),
+                )
+        else:
+            menu["info"] = err_msg
+        menu["0"] = "Back"
+        return menu, mapper
 
     def _cash_deposit_option(self, session: dict):
         selected_option = session.get("current_input")
         session_id = session.get("id")
-        cylinders = ["1", "2", "3", "4", "5", "6"]
-        if selected_option in cylinders:
-            return self._address(session=session)
+        mapper = session.get("cylinder_mapper", [])
+        if selected_option in mapper:
+            return self._delivery_address(session=session)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
         else:
             return self.ussd_retry(session_id=session_id, prompt="_cash_deposit")
 
-    def _address(self, session: dict, **kwargs):
+    def _delivery_address(self, session: dict, **kwargs):
         session_id = session.get("id")
         self.stack_prompt(session_id=session_id, prompt="_cash_deposit")
-        self.set_handler(session_id=session_id, method="_address_option")
-        menu_text = {
-            "header": "Select your preferred delivery location.",  # noqa
-            "1": "GK-90909-7899 - Osu",
-            "2": "AG-90909-7699 - Agbogba",
-            "3": "MD-1234-7899 - Madina",
-            "0": "Back",
-        }
+        self.set_handler(session_id=session_id, method="_delivery_address_option")
+        customer_addresses = self.newgas_service.get_customer_address(
+            session.get("phone")
+        )
+        menu_text, mapper = self.dynamic_menu_option(
+            menu={"header": "Select your preferred delivery location."},
+            dynamic_option=customer_addresses,
+            err_msg="address data not found",
+        )
+        self.update_session(session_id, {"delivery_address_mapper": mapper})
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
-    def _address_option(self, session: dict):
+    def _delivery_address_option(self, session: dict):
         selected_option = session.get("current_input")
         session_id = session.get("id")
-        cylinders = ["1", "2", "3"]
-        if selected_option in cylinders:
+        mapper = session.get("delivery_address_mapper", [])
+        if selected_option not in mapper:
             return self._preferred_delivery(session=session)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
         else:
-            return self.ussd_retry(session_id=session_id, prompt="_address")
+            return self.ussd_retry(session_id=session_id, prompt="_delivery_address")
 
     def _preferred_delivery(self, session: dict, **kwargs):
         session_id = session.get("id")
-        self.stack_prompt(session_id=session_id, prompt="_address")
+        self.stack_prompt(session_id=session_id, prompt="_delivery_address")
         self.set_handler(session_id=session_id, method="_preferred_delivery_option")
-        menu_text = {
-            "header": "Chose your preferred delivery option",
-            "1": "Regular Delivery",
-            "2": "Express Delivery",
-            "0": "Back",
-        }
+        delivery_types = self.newgas_service.get_delivery_type()
+        menu_text, mapper = self.dynamic_menu_option(
+            menu={"header": "Chose your preferred delivery option:"},
+            dynamic_option=delivery_types,
+            err_msg="delivery data not found",
+        )
+        self.update_session(session_id, {"delivery_type_mapper": mapper})
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _preferred_delivery_option(self, session: dict):
         selected_option = session.get("current_input")
         session_id = session.get("id")
-        if selected_option == "1":
-            return self._regular_delivery(session=session)
-        elif selected_option == "2":
-            return self._express_delivery(session=session)
+        mapper = session.get("delivery_type_mapper", [])
+        if selected_option in mapper:
+            _, label, desc = mapper.get(selected_option)
+            if "normal" in label:
+                return self._regular_delivery(session=session)
+            else:
+                return self._express_delivery(session=session, desc=desc)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
         else:
@@ -156,33 +179,32 @@ class DepositController(PaymentController):
         session_id = session.get("id")
         self.stack_prompt(session_id=session_id, prompt="_preferred_delivery")
         self.set_handler(session_id=session_id, method="_regular_delivery_option")
-        menu_text = {
-            "header": "Please select a time slot",
-            "1": "8:00 AM - 11:00 PM",
-            "2": "12:00 PM - 3:00 PM",
-            "3": "4:00 PM - 7:00 PM",
-            "0": "Back",
-        }
+        time_slots = self.newgas_service.get_regular_delivery_time_slots()
+        menu_text, mapper = self.dynamic_menu_option(
+            menu={"header": "Please select a time slot"},
+            dynamic_option=time_slots,
+            err_msg="delivery data not found",
+        )
+        self.update_session(session_id, {"regular_delivery_mapper": mapper})
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _regular_delivery_option(self, session: dict):
         selected_option = session.get("current_input")
         session_id = session.get("id")
-        if selected_option in ["1", "2", "3"]:
+        mapper = session.get("delivery_type_mapper", [])
+        if selected_option in mapper:
             return self._deposit_confirmation(session, prompt="_regular_delivery")
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
         else:
             return self.ussd_retry(session_id=session_id, prompt="_regular_delivery")
 
-    def _express_delivery(self, session: dict, **kwargs):
+    def _express_delivery(self, session: dict, desc, **kwargs):
         session_id = session.get("id")
         self.stack_prompt(session_id=session_id, prompt="_preferred_delivery")
         self.set_handler(session_id=session_id, method="_express_delivery_option")
         menu_text = {
-            "header": [
-                "To be delivered within 2 hours of placing the order at an extra cost!"
-            ],
+            "header": [desc],
             "1": "Confirm",
             "0": "Back",
         }

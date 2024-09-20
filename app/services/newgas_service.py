@@ -1,5 +1,7 @@
 import inspect
 import uuid
+from collections import defaultdict
+from operator import itemgetter
 from typing import Dict, Optional
 
 import requests
@@ -17,6 +19,11 @@ ACCESS_TOKEN_URL = f"{settings.auth_service_base_url}/ussd/login_ussd"
 REFRESH_TOKEN_URL = f"{settings.auth_service_base_url}/customer/refresh_token"
 USER_DETAIL_URL = f"{settings.auth_service_base_url}/ussd/fetch_customer_details"
 LEAD_URL = f"{settings.auth_service_base_url}/ussd/customer_registration/"
+PRODUCT_STYLE = (
+    f"{settings.product_service_base_url}/productstyles/productstyles_cylinders/"
+)
+DELIVERY_TYPE = f"{settings.order_service_base_url}/delivery_type"
+DELIVERY_TIME_SLOT = f"{settings.location_service_base_url}/timeslots"
 
 
 class NewgasService:
@@ -63,7 +70,7 @@ class NewgasService:
             "refresh_token": response_data.get("refresh_token"),
         }
 
-    def registered_user(self, phone: str) -> dict:
+    def get_customer_data(self, phone: str) -> dict:
         """Verify users account in NewGas"""
         response: Response = self.send_request_to_newgas(
             url=f"{USER_DETAIL_URL}/{phone}",
@@ -77,6 +84,25 @@ class NewgasService:
         )
         return response.json()
 
+    def get_customer_address(self, phone: str) -> list:
+        """Verify users account in NewGas"""
+        addresses = []
+        customer_data = self.get_customer_data(phone)
+        customer_addresses = customer_data.get("addresses", [])
+        for address in customer_addresses:
+            gp_address = address.get("ghana_post_address")
+            addresses.append(
+                {
+                    "id": address.get("id"),
+                    "code": gp_address.get("address_code"),
+                    "street": gp_address.get("street"),
+                    "area": gp_address.get("area"),
+                    "district": gp_address.get("district"),
+                    "label": f"{gp_address.get('address_code')} {gp_address.get('area')}",
+                }
+            )
+        return addresses
+
     def create_lead(self, obj_data: dict) -> Dict[str, str]:
         """Create a lead on NewGas system"""
         response: Response = self.send_request_to_newgas(
@@ -85,13 +111,86 @@ class NewgasService:
             json={
                 "name": obj_data.get("name"),
                 "phone": obj_data.get("phone"),
-                "location_gps_code": obj_data.get("location"),
-                "location_name": obj_data.get("location"),
+                "location": obj_data.get("location"),
             },
             headers=self.keycloak_auth_service.get_headers(),
         )
         self.handle_response(response=response, success=status.HTTP_201_CREATED)
         return response.json()
+
+    def get_cylinder_styles(self) -> list:
+        """Verify users account in NewGas"""
+        cylinder_data = defaultdict(list)
+        response: Response = self.send_request_to_newgas(
+            url=f"{PRODUCT_STYLE}?is_active=true",
+            method="get",
+            headers=self.keycloak_auth_service.get_headers(),
+        )
+        self.handle_response(response=response, success=status.HTTP_200_OK)
+        for key, value in response.json().items():
+            material = value.get("product_style_material")
+            size = value.get("product_weight")
+            unit = value.get("product_measuring_unit")
+            if material and size and unit:
+                cylinder_data[material].append(
+                    {
+                        "id": key,
+                        "size": int(size),
+                        "unit": unit,
+                        "label": f"{size}{unit} {material}",
+                    }
+                )
+        return self.sort_cylinder_by_size(cylinder_data)
+
+    # noinspection PyMethodMayBeStatic
+    def sort_cylinder_by_size(self, cylinders: dict):
+        sorted_cylinders = []
+        for _, value in cylinders.items():
+            sorted_cylinders.extend(sorted(value, key=itemgetter("size")))
+        return sorted_cylinders
+
+    def get_delivery_type(self) -> list:
+        """Verify users account in NewGas"""
+        delivery_types = []
+        response: Response = self.send_request_to_newgas(
+            url=f"{DELIVERY_TYPE}?is_active=True&is_deleted=False",
+            method="get",
+            headers=self.keycloak_auth_service.get_headers(),
+        )
+        self.handle_response(response=response, success=status.HTTP_200_OK)
+        newgas_delivery_type = response.json().get("items", [])
+        for delivery in newgas_delivery_type:
+            delivery_types.append(
+                {
+                    "id": delivery.get("id"),
+                    "type": delivery.get("type"),
+                    "cost": delivery.get("delivery_cost"),
+                    "description": delivery.get("description"),
+                    "label": f"{delivery.get('type')} Delivery",
+                }
+            )
+        return delivery_types
+
+    def get_regular_delivery_time_slots(self) -> list:
+        """Verify users account in NewGas"""
+        time_slots = []
+        response: Response = self.send_request_to_newgas(
+            url=f"{DELIVERY_TIME_SLOT}?is_active=True&is_deleted=False",
+            method="get",
+            headers=self.keycloak_auth_service.get_headers(),
+        )
+        self.handle_response(response=response, success=status.HTTP_200_OK)
+        delivery_time_slots = response.json().get("items", [])
+        for slot in delivery_time_slots:
+            time_slots.append(
+                {
+                    "id": slot.get("id"),
+                    "start": slot.get("start_time"),
+                    "end": slot.get("end_time"),
+                    "label": f"{slot.get('start_time')} AM - {slot.get('end_time')} PM",
+                }
+            )
+        return time_slots
 
     def user_deposit(self, obj_data: dict) -> dict:
         """Verify users account in NewGas"""

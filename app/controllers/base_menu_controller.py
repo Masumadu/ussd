@@ -71,15 +71,34 @@ class BaseMenuController:
         }
 
     # noinspection PyMethodMayBeStatic
+    def format_menu(self, menu: dict):
+        menu_text = ""
+        for key, value in menu.items():
+            if key == "header":
+                if isinstance(value, list):
+                    for index, data in enumerate(value):
+                        if index == len(value) - 1:
+                            menu_text += f"{data}\n\n"
+                        else:
+                            menu_text += f"{data}\n"
+                else:
+                    menu_text += f"{value}\n\n"
+            elif key == "info":
+                menu_text += f"{value}\n\n"
+            else:
+                menu_text += f"{key}. {value}\n"
+        return menu_text
+
+    # noinspection PyMethodMayBeStatic
     def ussd_proceed(
         self, menu: dict, session_id: str, retry: bool = False, retry_msg: str = None
     ):
         """proceeds to the next prompt"""
         if retry:
-            menu = f"{retry_msg}\n{self.telco_ussd_service.format_menu(menu)}"
+            menu = f"{retry_msg}\n{self.format_menu(menu)}"
         else:
             self.replay_prompt(session_id=session_id, reset=True)
-            menu = self.telco_ussd_service.format_menu(menu)
+            menu = self.format_menu(menu)
         return self.telco_ussd_service.proceed(
             menu=menu, session=self.get_session(session_id)
         )
@@ -88,16 +107,14 @@ class BaseMenuController:
         """ends the ussd flow"""
         session = self.get_session(session_id)
         self.redis_service.delete(session_id)
-        return self.telco_ussd_service.end(
-            menu=self.telco_ussd_service.format_menu(menu), session=session
-        )
+        return self.telco_ussd_service.end(menu=self.format_menu(menu), session=session)
 
     def ussd_error(self, session_id: str):
         """ends the ussd flow"""
         session = self.get_session(session_id)
         self.redis_service.delete(session_id)
         return self.telco_ussd_service.end(
-            menu=self.telco_ussd_service.format_menu(
+            menu=self.format_menu(
                 {"header": "internal service error, please try again."}
             ),
             session=session,

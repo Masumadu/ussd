@@ -167,6 +167,7 @@ class KeycloakAuthService(AuthServiceInterface):
             cache_key=CLIENT_SECRET,
             func=self.get_token,
         )
+        print(access_token)
         return {
             "Authorization": f"Bearer {access_token}",
             "Content-Type": "application/json",

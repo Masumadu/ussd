@@ -33,7 +33,7 @@ class UssdController:
 
     def user_account(self, phone: str):
         try:
-            newgas_user = self.newgas_service.registered_user(phone)
+            newgas_user = self.newgas_service.get_customer_data(phone)
             try:
                 user = self.user_repository.update(
                     filter_params={"phone": phone},
