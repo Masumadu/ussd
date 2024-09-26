@@ -99,7 +99,6 @@ class UnregisteredUserController(BaseMenuController):
         return self.ussd_end(session_id=session.get("id"), menu=menu_text)
 
     def _create_lead(self, session: dict) -> UserModel:
-        # create the lead on NewGas
         newgas_lead = self.newgas_service.create_lead(
             obj_data={
                 "name": session.get("name"),

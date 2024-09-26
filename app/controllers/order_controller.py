@@ -1,6 +1,7 @@
+from app.core.exceptions import AppException
 from app.core.service_interfaces import UssdServiceInterface
-from app.repositories import UserRepository
-from app.services import RedisService
+from app.repositories import UserOrderRepository, UserRepository
+from app.services import NewgasService, RedisService
 
 from .base_menu_controller import BaseMenuController
 
@@ -8,9 +9,17 @@ from .base_menu_controller import BaseMenuController
 class OrderController(BaseMenuController):
     """Serves order callbacks"""
 
-    def __init__(self, user_repository: UserRepository, redis_service: RedisService):
+    def __init__(
+        self,
+        user_repository: UserRepository,
+        redis_service: RedisService,
+        newgas_service: NewgasService,
+        user_order_repository: UserOrderRepository,
+    ):
         self.user_repository = user_repository
         self.redis_service = redis_service
+        self.newgas_service = newgas_service
+        self.user_order_repository = user_order_repository
         super().__init__(redis_service)
 
     def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
@@ -50,20 +59,36 @@ class OrderController(BaseMenuController):
             return self.ussd_back(session_id=session_id, session=session)
         return self.ussd_retry(session_id=session_id, prompt="_home")
 
+    def _active_order(self, user_id: str):
+        try:
+            order = self.user_order_repository.find(
+                {"user_id": user_id, "is_current": True}
+            )
+            newgas_order = self.newgas_service.get_order_details(
+                str(order.newgas_order)
+            )
+            if newgas_order.get("status") == "delivered":
+                order = self.user_order_repository.update_by_id(
+                    obj_id=order.id, obj_in={"is_current": False}
+                )
+            return order.is_current, newgas_order
+        except AppException.NotFoundException:
+            return None, None
+
     def _track_status(self, session: dict, **kwargs):
         session_id = session.get("id")
-        order = True
-        self.stack_prompt(session_id=session_id, prompt="_home")
-        self.set_handler(session_id=session_id, method="_track_status_option")
-        if order:
+        is_active, order_details = self._active_order(session.get("user_id"))
+        if is_active:
+            self.stack_prompt(session_id=session_id, prompt="_home")
+            self.set_handler(session_id=session_id, method="_track_status_option")
             menu_text = {
                 "header": [
                     "Thank you for your order !\n",
-                    "Order ID:123456",
-                    "Transaction ID: T123455",
-                    "Order Status: In Progress",
-                    "Pin :1234",
-                    "Estimated delivery: Wed, 05 12 PM",
+                    f"Order ID: {order_details.get('id')}",
+                    f"Transaction ID: {order_details.get('transaction_id')}",
+                    f"Order Status: {order_details.get('status')}",
+                    f"Pin: {order_details.get('pin')}",
+                    f"Estimated delivery: {order_details.get('eta')}",
                 ]
             }
             return self.ussd_end(session_id=session_id, menu=menu_text)
@@ -80,13 +105,17 @@ class OrderController(BaseMenuController):
 
     def _cancel(self, session: dict, **kwargs):
         session_id = session.get("id")
-        self.stack_prompt(session_id=session_id, prompt="_home")
-        self.set_handler(session_id=session_id, method="_cancel_option")
-        menu_text = {
-            "header": "Are you sure you want to cancel this order?",
-            "1": "Yes, cancel",
-            "0": "Back",
-        }
+        is_active, _ = self._active_order(session.get("user_id"))
+        if is_active:
+            self.stack_prompt(session_id=session_id, prompt="_home")
+            self.set_handler(session_id=session_id, method="_cancel_option")
+            menu_text = {
+                "header": "Are you sure you want to cancel this order?",
+                "1": "Yes, cancel",
+                "0": "Back",
+            }
+        else:
+            menu_text = {"header": "You don't have any pending order", "0": "Back"}
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _cancel_option(self, session: dict, **kwargs):
@@ -100,6 +129,7 @@ class OrderController(BaseMenuController):
             return self.ussd_retry(session_id=session_id, prompt="_cancel")
 
     def _cancel_confirmation(self, session):
+        session_id = session.get("id")
         menu_text = {
             "header": [
                 "Order cancelled successfully\n"
@@ -108,4 +138,4 @@ class OrderController(BaseMenuController):
                 "account for future use.",
             ]
         }
-        return self.ussd_end(session_id=session.get("id"), menu=menu_text)
+        return self.ussd_end(session_id=session_id, menu=menu_text)

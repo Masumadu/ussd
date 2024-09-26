@@ -31,6 +31,7 @@ class BaseMenuController:
                     "current_input": None,
                     "handler": handler or "_home",
                     "service_prompts": [],
+                    "newgas": {},
                 },
             )
         return None
@@ -88,6 +89,18 @@ class BaseMenuController:
             else:
                 menu_text += f"{key}. {value}\n"
         return menu_text
+
+    def dynamic_menu_option(self, menu: dict, options: list, data_fields: list = None):
+        mapper = {}
+        data_fields = data_fields or []
+        if options:
+            for index, option in enumerate(options):
+                menu[str(index + 1)] = option.get("label")
+                mapper[str(index + 1)] = {key: option.get(key) for key in data_fields}
+        else:
+            menu["info"] = "data not found"
+        menu["0"] = "Back"
+        return menu, mapper
 
     # noinspection PyMethodMayBeStatic
     def ussd_proceed(
@@ -170,6 +183,12 @@ class BaseMenuController:
             session[field] = obj_in.get(field)
         self.redis_service.set(session_id, json.dumps(session))
         return session
+
+    def newgas_data(self, session_id: str, obj_in: dict):
+        """update the user session parameters"""
+        session = self.get_session(session_id)
+        new_data = {"newgas": {**session.get("newgas"), **obj_in}}
+        return self.update_session(session_id, new_data)
 
     def stack_prompt(self, session_id: str, prompt: str):
         """stack the prompts shown to the user"""

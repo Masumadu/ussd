@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from fastapi.logger import logger
 
 from app.core.exceptions import AppException, AppExceptionCase
@@ -42,6 +44,7 @@ class UssdController:
                         "name": f"{newgas_user.get('first_name')} {newgas_user.get('last_name')}",  # noqa
                         "is_kyc_completed": newgas_user.get("is_kyc_completed"),
                         "is_verified_by_newgas": newgas_user.get("is_kyc_completed"),
+                        "last_active": datetime.now(tz=timezone.utc),
                     },
                 )
             except AppException.NotFoundException:
@@ -52,6 +55,7 @@ class UssdController:
                         "newgas_user_id": newgas_user.get("id"),
                         "is_kyc_completed": newgas_user.get("is_kyc_completed"),
                         "is_verified_by_newgas": newgas_user.get("is_kyc_completed"),
+                        "last_active": datetime.now(tz=timezone.utc),
                     }
                 )
             return user

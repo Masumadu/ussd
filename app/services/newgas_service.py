@@ -1,6 +1,7 @@
 import inspect
 import uuid
 from collections import defaultdict
+from datetime import datetime
 from operator import itemgetter
 from typing import Dict, Optional
 
@@ -14,16 +15,6 @@ from config import settings
 
 from .keycloak_service import KeycloakAuthService
 from .redis_service import RedisService
-
-ACCESS_TOKEN_URL = f"{settings.auth_service_base_url}/ussd/login_ussd"
-REFRESH_TOKEN_URL = f"{settings.auth_service_base_url}/customer/refresh_token"
-USER_DETAIL_URL = f"{settings.auth_service_base_url}/ussd/fetch_customer_details"
-LEAD_URL = f"{settings.auth_service_base_url}/ussd/customer_registration/"
-PRODUCT_STYLE = (
-    f"{settings.product_service_base_url}/productstyles/productstyles_cylinders/"
-)
-DELIVERY_TYPE = f"{settings.order_service_base_url}/delivery_type"
-DELIVERY_TIME_SLOT = f"{settings.location_service_base_url}/timeslots"
 
 
 class NewgasService:
@@ -42,7 +33,7 @@ class NewgasService:
         """Get token from NewGas"""
 
         response: Response = self.send_request_to_newgas(
-            url=ACCESS_TOKEN_URL,
+            url=f"{settings.auth_service_base_url}/ussd/login_ussd",
             method="post",
             json={"phone": phone},
             headers=self.keycloak_auth_service.get_headers(),
@@ -62,7 +53,9 @@ class NewgasService:
         """Refresh the access token using a refresh token"""
 
         response: Response = self.send_request_to_newgas(
-            url=REFRESH_TOKEN_URL, method="post", json={"refresh_token": refresh_token}
+            url=f"{settings.auth_service_base_url}/customer/refresh_token",
+            method="post",
+            json={"refresh_token": refresh_token},
         )
         response_data: Dict[str, str] = response.json()
         return {
@@ -73,7 +66,7 @@ class NewgasService:
     def get_customer_data(self, phone: str) -> dict:
         """Verify users account in NewGas"""
         response: Response = self.send_request_to_newgas(
-            url=f"{USER_DETAIL_URL}/{phone}",
+            url=f"{settings.auth_service_base_url}/ussd/fetch_customer_details/{phone}",
             method="get",
             headers=self.keycloak_auth_service.get_headers(),
         )
@@ -84,29 +77,28 @@ class NewgasService:
         )
         return response.json()
 
-    def get_customer_address(self, phone: str) -> list:
+    def get_customer_address(self, phone: str) -> tuple:
         """Verify users account in NewGas"""
-        addresses = []
+        addresses, data_fields = [], []
         customer_data = self.get_customer_data(phone)
         customer_addresses = customer_data.get("addresses", [])
         for address in customer_addresses:
-            gp_address = address.get("ghana_post_address")
-            addresses.append(
-                {
-                    "id": address.get("id"),
-                    "code": gp_address.get("address_code"),
-                    "street": gp_address.get("street"),
-                    "area": gp_address.get("area"),
-                    "district": gp_address.get("district"),
-                    "label": f"{gp_address.get('address_code')} {gp_address.get('area')}",
-                }
-            )
-        return addresses
+            data = {
+                "id": address.get("address_id"),
+                "code": address.get("address_code"),
+                "street": address.get("street"),
+                "area": address.get("area"),
+                "district": address.get("district"),
+                "label": f"{address.get('address_code')} {address.get('area')}",
+            }
+            data_fields = list(data.keys())
+            addresses.append(data)
+        return addresses, data_fields
 
     def create_lead(self, obj_data: dict) -> Dict[str, str]:
         """Create a lead on NewGas system"""
         response: Response = self.send_request_to_newgas(
-            url=LEAD_URL,
+            url=f"{settings.auth_service_base_url}/ussd/customer_registration/",
             method="post",
             json={
                 "name": obj_data.get("name"),
@@ -118,79 +110,196 @@ class NewgasService:
         self.handle_response(response=response, success=status.HTTP_201_CREATED)
         return response.json()
 
-    def get_cylinder_styles(self) -> list:
+    def get_cash_deposit_cylinders(self, **kwargs) -> tuple:
         """Verify users account in NewGas"""
-        cylinder_data = defaultdict(list)
+        cylinder_data, data_fields = defaultdict(list), []
         response: Response = self.send_request_to_newgas(
-            url=f"{PRODUCT_STYLE}?is_active=true",
+            url=f"{settings.product_service_base_url}/productstyles/productstyles_cylinders/?is_active=true",  # noqa
             method="get",
-            headers=self.keycloak_auth_service.get_headers(),
+            headers=self.get_headers(kwargs),
         )
         self.handle_response(response=response, success=status.HTTP_200_OK)
         for key, value in response.json().items():
-            material = value.get("product_style_material")
-            size = value.get("product_weight")
-            unit = value.get("product_measuring_unit")
+            material: str = value.get("product_style_material")
+            size: str = value.get("product_weight")
+            unit: str = value.get("product_measuring_unit")
             if material and size and unit:
-                cylinder_data[material].append(
-                    {
-                        "id": key,
-                        "size": int(size),
-                        "unit": unit,
-                        "label": f"{size}{unit} {material}",
-                    }
-                )
-        return self.sort_cylinder_by_size(cylinder_data)
+                data = {
+                    "id": key,
+                    "size": int(size),
+                    "material": material,
+                    "unit": unit,
+                    "label": f"{size}{unit} {material.capitalize()}",
+                }
+                data_fields = list(data.keys())
+                cylinder_data[material].append(data)
+        return self.sort_cylinder_by_size(cylinder_data), data_fields
+
+    def get_cylinder_deposit_cylinders(self, **kwargs) -> tuple:
+        """Verify users account in NewGas"""
+        cylinder_data, data_fields = defaultdict(list), []
+        response: Response = self.send_request_to_newgas(
+            url=f"{settings.product_service_base_url}/exchangeproductstyles/exchangeproductstyles_cylinders/?is_active=true",  # noqa
+            method="get",
+            headers=self.get_headers(kwargs),
+        )
+        self.handle_response(response=response, success=status.HTTP_200_OK)
+        for key, value in response.json().items():
+            material: str = value.get("exchange_product_style_material")
+            size: str = value.get("exchange_weight")
+            unit: str = value.get("exchange_measuring_unit")
+            if material and size and unit:
+                data = {
+                    "id": key,
+                    "size": int(size),
+                    "material": material,
+                    "unit": unit,
+                    "label": f"{size}{unit} {material.capitalize()}",
+                }
+                data_fields = list(data.keys())
+                cylinder_data[material].append(data)
+        return self.sort_cylinder_by_size(cylinder_data), data_fields
 
     # noinspection PyMethodMayBeStatic
     def sort_cylinder_by_size(self, cylinders: dict):
         sorted_cylinders = []
+        cylinders = dict(sorted(cylinders.items(), reverse=True))
         for _, value in cylinders.items():
             sorted_cylinders.extend(sorted(value, key=itemgetter("size")))
         return sorted_cylinders
 
-    def get_delivery_type(self) -> list:
+    def get_delivery_type(self, **kwargs) -> tuple:
         """Verify users account in NewGas"""
-        delivery_types = []
+        delivery_types, data_fields = [], []
         response: Response = self.send_request_to_newgas(
-            url=f"{DELIVERY_TYPE}?is_active=True&is_deleted=False",
+            url=f"{settings.order_service_base_url}/delivery_type?is_active=True&is_deleted=False",  # noqa
             method="get",
-            headers=self.keycloak_auth_service.get_headers(),
+            headers=self.get_headers(kwargs),
         )
         self.handle_response(response=response, success=status.HTTP_200_OK)
         newgas_delivery_type = response.json().get("items", [])
         for delivery in newgas_delivery_type:
-            delivery_types.append(
-                {
-                    "id": delivery.get("id"),
-                    "type": delivery.get("type"),
-                    "cost": delivery.get("delivery_cost"),
-                    "description": delivery.get("description"),
-                    "label": f"{delivery.get('type')} Delivery",
-                }
-            )
-        return delivery_types
+            data = {
+                "id": delivery.get("id"),
+                "type": delivery.get("type"),
+                "cost": delivery.get("delivery_cost"),
+                "description": delivery.get("description"),
+                "label": f"{delivery.get('type')} Delivery",
+            }
+            data_fields = list(data.keys())
+            delivery_types.append(data)
+        return delivery_types, data_fields
 
-    def get_regular_delivery_time_slots(self) -> list:
+    def get_regular_delivery_time_slots(self, **kwargs) -> tuple:
         """Verify users account in NewGas"""
-        time_slots = []
+        time_slots, data_fields = [], []
         response: Response = self.send_request_to_newgas(
-            url=f"{DELIVERY_TIME_SLOT}?is_active=True&is_deleted=False",
+            url=f"{settings.location_service_base_url}/timeslots?is_active=True&is_deleted=False",  # noqa
             method="get",
-            headers=self.keycloak_auth_service.get_headers(),
+            headers=self.get_headers(kwargs),
         )
         self.handle_response(response=response, success=status.HTTP_200_OK)
         delivery_time_slots = response.json().get("items", [])
         for slot in delivery_time_slots:
-            time_slots.append(
-                {
-                    "id": slot.get("id"),
-                    "start": slot.get("start_time"),
-                    "end": slot.get("end_time"),
-                    "label": f"{slot.get('start_time')} AM - {slot.get('end_time')} PM",
-                }
-            )
-        return time_slots
+            data = {
+                "id": slot.get("id"),
+                "start": slot.get("start_time"),
+                "end": slot.get("end_time"),
+                "label": f"{slot.get('start_time')} AM - {slot.get('end_time')} PM",
+            }
+            data_fields = list(data.keys())
+            time_slots.append(data)
+        return time_slots, data_fields
+
+    def order_cost_details(self, cylinder: str, type_: str, **kwargs) -> tuple:
+        """Verify users account in NewGas"""
+        response: Response = self.send_request_to_newgas(
+            url=f"{settings.product_service_base_url}/customers/cost_details_by_product_style/?product_style_id={cylinder}&order_type={type_}",  # noqa
+            method="get",
+            headers=self.get_headers(kwargs),
+        )
+        self.handle_response(response=response, success=status.HTTP_200_OK)
+        response_data = response.json()
+        data = {
+            "deposit_cost": response_data.get("deposit_cost"),
+            "gas_cost": response_data.get("gas_cost"),
+            "total_amount": response_data.get("payable_amount"),
+        }
+        return data, list(data.keys())
+
+    def place_order(self, data: dict, **kwargs) -> dict:
+        """Verify users account in NewGas"""
+        data = {
+            "customer_id": data.get("user_id"),
+            "customer_phone": data.get("phone"),
+            "product_style_id": data.get("cylinder").get("id"),
+            # "previous_product_style_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+            "order_type": data.get("order_type"),
+            "quantity": 1,
+            "delivery_type_id": data.get("delivery").get("id"),
+            "delivery_address_id": data.get("address").get("id"),
+            "delivery_cost_to_company": data.get("delivery").get("cost"),
+            "delivery_status": "created",
+            "preferred_delivery_date": str(datetime.now()),
+            "preferred_delivery_slot": data.get("delivery_option", {}).get("id"),
+        }
+        response: Response = self.send_request_to_newgas(
+            url=f"{settings.order_service_base_url}/ussd/combined_order",
+            method="post",
+            headers=self.get_headers(kwargs),
+            json=data,
+        )
+        self.handle_response(response=response, success=status.HTTP_200_OK)
+        response_data = response.json()
+        return {
+            "order_id": response_data.get("transaction").get("order_id"),
+            "invoice": response_data.get("transaction").get("invoice_number"),
+            "payable_amount": response_data.get("transaction").get("payable_amount"),
+            "cylinder_id": response_data.get("cart").get("product_style_id"),
+            "quantity": response_data.get("cart").get("quantity"),
+            "delivery_id": response_data.get("delivery").get("delivery_id"),
+        }
+
+    def get_order_details(self, order_id: str, **kwargs) -> dict:
+        """Verify users account in NewGas"""
+        response: Response = self.send_request_to_newgas(
+            url=f"{settings.order_service_base_url}/order/{order_id}/receipt/details",
+            method="get",
+            headers=self.get_headers(kwargs),
+        )
+        self.handle_response(response=response, success=status.HTTP_200_OK)
+        response_data = response.json()
+        none_value = "111111"
+        return {
+            "id": response_data.get("order_unique_number") or none_value,
+            "status": response_data.get("order_status") or none_value,
+            "transaction_id": response_data.get("transaction_id") or none_value,
+            "pin": response_data.get("order_otp") or none_value,
+            "eta": response_data.get("eta") or none_value,
+        }
+
+    def cancel_order(self, order_id: str, **kwargs) -> dict:
+        """Verify users account in NewGas"""
+        response: Response = self.send_request_to_newgas(
+            url=f"{settings.order_service_base_url}/{order_id}/cancel_order",
+            method="patch",
+            json={
+                "order_status": "cancelled_by_customer",
+                "cancellation_reason_title": "other",
+                "cancellation_reason_comment": "-",
+            },
+            headers=self.get_headers(kwargs),
+        )
+        self.handle_response(response=response, success=status.HTTP_200_OK)
+        response_data = response.json()
+        none_value = "111111"
+        return {
+            "id": response_data.get("order_unique_number") or none_value,
+            "status": response_data.get("order_status") or none_value,
+            "transaction_id": response_data.get("transaction_id") or none_value,
+            "pin": response_data.get("order_otp") or none_value,
+            "eta": response_data.get("eta") or none_value,
+        }
 
     def user_deposit(self, obj_data: dict) -> dict:
         """Verify users account in NewGas"""
@@ -238,7 +347,7 @@ class NewgasService:
     def user_upgrade(self, obj_data: dict) -> dict:
         """Verify users account in NewGas"""
         response: Response = self.send_request_to_newgas(
-            url=f"{USER_DETAIL_URL}/{obj_data.get('phone')}",
+            url=f"{'USER_DETAIL_URL'}/{obj_data.get('phone')}",
             method="get",
         )
         self.handle_response(
@@ -261,9 +370,6 @@ class NewgasService:
         }
 
     def get_headers(self, obj_data: dict) -> dict:
-        assert isinstance(obj_data, dict), "get_headers arg not a dict"
-        assert obj_data, "get_headers arg cannot be none"
-
         token = self.keycloak_auth_service.get_access_token(
             cache_key=obj_data.get("user_id"),
             func=self.get_token,
