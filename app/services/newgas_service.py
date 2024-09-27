@@ -1,24 +1,20 @@
 import inspect
-import json
 import uuid
+from collections import defaultdict
+from datetime import datetime
+from operator import itemgetter
 from typing import Dict, Optional
 
 import requests
 from fastapi import status
-from jose import jwt
-from jose.exceptions import ExpiredSignatureError, JWTError
 from requests import Response, exceptions
 
 from app.core.exceptions import AppException
 from app.core.log import get_error_context, get_full_class_name
 from config import settings
 
+from .keycloak_service import KeycloakAuthService
 from .redis_service import RedisService
-
-ACCESS_TOKEN_URL = f"{settings.auth_service_base_url}/customer/login"
-REFRESH_TOKEN_URL = f"{settings.auth_service_base_url}/customer/refresh_token"
-USER_DETAIL_URL = f"{settings.auth_service_base_url}/ussd/fetch_customer_details"
-LEAD_URL = f"{settings.auth_service_base_url}/customer/lead"
 
 
 class NewgasService:
@@ -27,14 +23,25 @@ class NewgasService:
     It makes API calls to the NewGas service on behalf of the user.
     """
 
-    def __init__(self, redis_service: RedisService):
+    def __init__(
+        self, redis_service: RedisService, keycloak_auth_service: KeycloakAuthService
+    ):
         self.redis_service = redis_service
+        self.keycloak_auth_service = keycloak_auth_service
 
-    def get_token(self, phone: str, pin: str) -> Dict[str, str]:
+    def get_token(self, phone: str) -> Dict[str, str]:
         """Get token from NewGas"""
 
         response: Response = self.send_request_to_newgas(
-            url=ACCESS_TOKEN_URL, method="post", json={"phone": phone, "pin": pin}
+            url=f"{settings.auth_service_base_url}/ussd/login_ussd",
+            method="post",
+            json={"phone": phone},
+            headers=self.keycloak_auth_service.get_headers(),
+        )
+        self.handle_response(
+            response=response,
+            success=status.HTTP_200_OK,
+            failure=[status.HTTP_400_BAD_REQUEST],
         )
         response_data: Dict[str, str] = response.json()
         return {
@@ -46,7 +53,9 @@ class NewgasService:
         """Refresh the access token using a refresh token"""
 
         response: Response = self.send_request_to_newgas(
-            url=REFRESH_TOKEN_URL, method="post", json={"refresh_token": refresh_token}
+            url=f"{settings.auth_service_base_url}/customer/refresh_token",
+            method="post",
+            json={"refresh_token": refresh_token},
         )
         response_data: Dict[str, str] = response.json()
         return {
@@ -54,72 +63,243 @@ class NewgasService:
             "refresh_token": response_data.get("refresh_token"),
         }
 
-    def account_login(self, user_id: str, phone: str, pin: str) -> str:
-        """
-        Login as a user into NewGas and retrieve access and refresh token.
-        """
-        # check if token data is cache on redis
-        token_data: str = self.redis_service.get(user_id)
-        if not token_data:
-            # request for new token data
-            token_data: dict = self.get_token(phone=phone, pin=pin)
-        else:
-            # deserialize the token data
-            token_data: dict = json.loads(token_data)
-            # check if access token is expired
-            if not self._expired_token(token_data.get("access_token")):
-                return token_data.get("access_token")
-            else:
-                if not self._expired_token(token_data.get("refresh_token")):
-                    token_data: dict = self.refresh_token(
-                        token_data.get("refresh_token")
-                    )
-                else:
-                    token_data: dict = self.get_token(phone=phone, pin=pin)
-        # cache token data on redis
-        self.redis_service.set(str(user_id), json.dumps(token_data))
-        return token_data.get("access_token")
-
-    # noinspection PyMethodMayBeStatic
-    def _expired_token(self, token: str) -> bool:
-        """
-        Check if token has expired or not
-        """
-        try:
-            jwt.decode(
-                token=token,
-                key="",
-                options={"verify_signature": False},
-                audience="account",
-            )
-            return False
-        except ExpiredSignatureError:
-            return True
-        except JWTError as exc:
-            raise AppException.BadRequestException(error_message=exc.args)
-
-    def registered_user(self, obj_data: dict) -> dict:
+    def get_customer_data(self, phone: str) -> dict:
         """Verify users account in NewGas"""
-        # response: Response = self.send_request_to_newgas(
-        #     url=f"{USER_DETAIL_URL}/{obj_data.get('phone')}", method="get",
-        # )
-        # self.handle_response(
-        #     response=response,
-        #     success=status.HTTP_200_OK,
-        #     failure=[status.HTTP_404_NOT_FOUND]
-        # )
-        # return response.json()
-        # raise AppException.BadRequestException("ldkfa")
-        return {"id": "054a17a8-797e-4f6f-97a3-799aee3672e5", "is_kyc_completed": True}
+        response: Response = self.send_request_to_newgas(
+            url=f"{settings.auth_service_base_url}/ussd/fetch_customer_details/{phone}",
+            method="get",
+            headers=self.keycloak_auth_service.get_headers(),
+        )
+        self.handle_response(
+            response=response,
+            success=status.HTTP_200_OK,
+            failure=[status.HTTP_404_NOT_FOUND],
+        )
+        return response.json()
+
+    def get_customer_address(self, phone: str) -> tuple:
+        """Verify users account in NewGas"""
+        addresses, data_fields = [], []
+        customer_data = self.get_customer_data(phone)
+        customer_addresses = customer_data.get("addresses", [])
+        for address in customer_addresses:
+            data = {
+                "id": address.get("address_id"),
+                "code": address.get("address_code"),
+                "street": address.get("street"),
+                "area": address.get("area"),
+                "district": address.get("district"),
+                "label": f"{address.get('address_code')} {address.get('area')}",
+            }
+            data_fields = list(data.keys())
+            addresses.append(data)
+        return addresses, data_fields
 
     def create_lead(self, obj_data: dict) -> Dict[str, str]:
         """Create a lead on NewGas system"""
-        # response: Response = self.send_request_to_newgas(
-        #     url=LEAD_URL, method="post", json=obj_data
-        # )
-        # self.handle_response(response=response, success=status.HTTP_201_CREATED)
-        # return response.json()
-        return {"id": str(uuid.uuid4())}
+        response: Response = self.send_request_to_newgas(
+            url=f"{settings.auth_service_base_url}/ussd/customer_registration/",
+            method="post",
+            json={
+                "name": obj_data.get("name"),
+                "phone": obj_data.get("phone"),
+                "location": obj_data.get("location"),
+            },
+            headers=self.keycloak_auth_service.get_headers(),
+        )
+        self.handle_response(response=response, success=status.HTTP_201_CREATED)
+        return response.json()
+
+    def get_cash_deposit_cylinders(self, **kwargs) -> tuple:
+        """Verify users account in NewGas"""
+        cylinder_data, data_fields = defaultdict(list), []
+        response: Response = self.send_request_to_newgas(
+            url=f"{settings.product_service_base_url}/productstyles/productstyles_cylinders/?is_active=true",  # noqa
+            method="get",
+            headers=self.get_headers(kwargs),
+        )
+        self.handle_response(response=response, success=status.HTTP_200_OK)
+        for key, value in response.json().items():
+            material: str = value.get("product_style_material")
+            size: str = value.get("product_weight")
+            unit: str = value.get("product_measuring_unit")
+            if material and size and unit:
+                data = {
+                    "id": key,
+                    "size": int(size),
+                    "material": material,
+                    "unit": unit,
+                    "label": f"{size}{unit} {material.capitalize()}",
+                }
+                data_fields = list(data.keys())
+                cylinder_data[material].append(data)
+        return self.sort_cylinder_by_size(cylinder_data), data_fields
+
+    def get_cylinder_deposit_cylinders(self, **kwargs) -> tuple:
+        """Verify users account in NewGas"""
+        cylinder_data, data_fields = defaultdict(list), []
+        response: Response = self.send_request_to_newgas(
+            url=f"{settings.product_service_base_url}/exchangeproductstyles/exchangeproductstyles_cylinders/?is_active=true",  # noqa
+            method="get",
+            headers=self.get_headers(kwargs),
+        )
+        self.handle_response(response=response, success=status.HTTP_200_OK)
+        for key, value in response.json().items():
+            material: str = value.get("exchange_product_style_material")
+            size: str = value.get("exchange_weight")
+            unit: str = value.get("exchange_measuring_unit")
+            if material and size and unit:
+                data = {
+                    "id": key,
+                    "size": int(size),
+                    "material": material,
+                    "unit": unit,
+                    "label": f"{size}{unit} {material.capitalize()}",
+                }
+                data_fields = list(data.keys())
+                cylinder_data[material].append(data)
+        return self.sort_cylinder_by_size(cylinder_data), data_fields
+
+    # noinspection PyMethodMayBeStatic
+    def sort_cylinder_by_size(self, cylinders: dict):
+        sorted_cylinders = []
+        cylinders = dict(sorted(cylinders.items(), reverse=True))
+        for _, value in cylinders.items():
+            sorted_cylinders.extend(sorted(value, key=itemgetter("size")))
+        return sorted_cylinders
+
+    def get_delivery_type(self, **kwargs) -> tuple:
+        """Verify users account in NewGas"""
+        delivery_types, data_fields = [], []
+        response: Response = self.send_request_to_newgas(
+            url=f"{settings.order_service_base_url}/delivery_type?is_active=True&is_deleted=False",  # noqa
+            method="get",
+            headers=self.get_headers(kwargs),
+        )
+        self.handle_response(response=response, success=status.HTTP_200_OK)
+        newgas_delivery_type = response.json().get("items", [])
+        for delivery in newgas_delivery_type:
+            data = {
+                "id": delivery.get("id"),
+                "type": delivery.get("type"),
+                "cost": delivery.get("delivery_cost"),
+                "description": delivery.get("description"),
+                "label": f"{delivery.get('type')} Delivery",
+            }
+            data_fields = list(data.keys())
+            delivery_types.append(data)
+        return delivery_types, data_fields
+
+    def get_regular_delivery_time_slots(self, **kwargs) -> tuple:
+        """Verify users account in NewGas"""
+        time_slots, data_fields = [], []
+        response: Response = self.send_request_to_newgas(
+            url=f"{settings.location_service_base_url}/timeslots?is_active=True&is_deleted=False",  # noqa
+            method="get",
+            headers=self.get_headers(kwargs),
+        )
+        self.handle_response(response=response, success=status.HTTP_200_OK)
+        delivery_time_slots = response.json().get("items", [])
+        for slot in delivery_time_slots:
+            data = {
+                "id": slot.get("id"),
+                "start": slot.get("start_time"),
+                "end": slot.get("end_time"),
+                "label": f"{slot.get('start_time')} AM - {slot.get('end_time')} PM",
+            }
+            data_fields = list(data.keys())
+            time_slots.append(data)
+        return time_slots, data_fields
+
+    def order_cost_details(self, cylinder: str, type_: str, **kwargs) -> tuple:
+        """Verify users account in NewGas"""
+        response: Response = self.send_request_to_newgas(
+            url=f"{settings.product_service_base_url}/customers/cost_details_by_product_style/?product_style_id={cylinder}&order_type={type_}",  # noqa
+            method="get",
+            headers=self.get_headers(kwargs),
+        )
+        self.handle_response(response=response, success=status.HTTP_200_OK)
+        response_data = response.json()
+        data = {
+            "deposit_cost": response_data.get("deposit_cost"),
+            "gas_cost": response_data.get("gas_cost"),
+            "total_amount": response_data.get("payable_amount"),
+        }
+        return data, list(data.keys())
+
+    def place_order(self, data: dict, **kwargs) -> dict:
+        """Verify users account in NewGas"""
+        data = {
+            "customer_id": data.get("user_id"),
+            "customer_phone": data.get("phone"),
+            "product_style_id": data.get("cylinder").get("id"),
+            # "previous_product_style_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+            "order_type": data.get("order_type"),
+            "quantity": 1,
+            "delivery_type_id": data.get("delivery").get("id"),
+            "delivery_address_id": data.get("address").get("id"),
+            "delivery_cost_to_company": data.get("delivery").get("cost"),
+            "delivery_status": "created",
+            "preferred_delivery_date": str(datetime.now()),
+            "preferred_delivery_slot": data.get("delivery_option", {}).get("id"),
+        }
+        response: Response = self.send_request_to_newgas(
+            url=f"{settings.order_service_base_url}/ussd/combined_order",
+            method="post",
+            headers=self.get_headers(kwargs),
+            json=data,
+        )
+        self.handle_response(response=response, success=status.HTTP_200_OK)
+        response_data = response.json()
+        return {
+            "order_id": response_data.get("transaction").get("order_id"),
+            "invoice": response_data.get("transaction").get("invoice_number"),
+            "payable_amount": response_data.get("transaction").get("payable_amount"),
+            "cylinder_id": response_data.get("cart").get("product_style_id"),
+            "quantity": response_data.get("cart").get("quantity"),
+            "delivery_id": response_data.get("delivery").get("delivery_id"),
+        }
+
+    def get_order_details(self, order_id: str, **kwargs) -> dict:
+        """Verify users account in NewGas"""
+        response: Response = self.send_request_to_newgas(
+            url=f"{settings.order_service_base_url}/order/{order_id}/receipt/details",
+            method="get",
+            headers=self.get_headers(kwargs),
+        )
+        self.handle_response(response=response, success=status.HTTP_200_OK)
+        response_data = response.json()
+        none_value = "111111"
+        return {
+            "id": response_data.get("order_unique_number") or none_value,
+            "status": response_data.get("order_status") or none_value,
+            "transaction_id": response_data.get("transaction_id") or none_value,
+            "pin": response_data.get("order_otp") or none_value,
+            "eta": response_data.get("eta") or none_value,
+        }
+
+    def cancel_order(self, order_id: str, **kwargs) -> dict:
+        """Verify users account in NewGas"""
+        response: Response = self.send_request_to_newgas(
+            url=f"{settings.order_service_base_url}/{order_id}/cancel_order",
+            method="patch",
+            json={
+                "order_status": "cancelled_by_customer",
+                "cancellation_reason_title": "other",
+                "cancellation_reason_comment": "-",
+            },
+            headers=self.get_headers(kwargs),
+        )
+        self.handle_response(response=response, success=status.HTTP_200_OK)
+        response_data = response.json()
+        none_value = "111111"
+        return {
+            "id": response_data.get("order_unique_number") or none_value,
+            "status": response_data.get("order_status") or none_value,
+            "transaction_id": response_data.get("transaction_id") or none_value,
+            "pin": response_data.get("order_otp") or none_value,
+            "eta": response_data.get("eta") or none_value,
+        }
 
     def user_deposit(self, obj_data: dict) -> dict:
         """Verify users account in NewGas"""
@@ -167,7 +347,7 @@ class NewgasService:
     def user_upgrade(self, obj_data: dict) -> dict:
         """Verify users account in NewGas"""
         response: Response = self.send_request_to_newgas(
-            url=f"{USER_DETAIL_URL}/{obj_data.get('phone')}",
+            url=f"{'USER_DETAIL_URL'}/{obj_data.get('phone')}",
             method="get",
         )
         self.handle_response(
@@ -190,13 +370,10 @@ class NewgasService:
         }
 
     def get_headers(self, obj_data: dict) -> dict:
-        assert isinstance(obj_data, dict), "get_headers arg not a dict"
-        assert obj_data, "get_headers arg cannot be none"
-
-        token = self.account_login(
-            user_id=obj_data.get("user_id"),
+        token = self.keycloak_auth_service.get_access_token(
+            cache_key=obj_data.get("user_id"),
+            func=self.get_token,
             phone=obj_data.get("phone"),
-            pin=obj_data.get("pin"),
         )
         headers = {
             "Authorization": f"Bearer {token}",
@@ -257,7 +434,11 @@ class NewgasService:
         """Check status code and raise appropriate exception"""
         failure = failure or []
         if response.status_code in failure:
-            raise AppException.BadRequestException(error_message=response.json())
+            raise AppException.BadRequestException(
+                error_message=f"NewGasRequestError{response.status_code, response.json()}"
+            )
         elif response.status_code != success:
-            raise AppException.InternalServerException(error_message=response.json())
+            raise AppException.InternalServerException(
+                error_message=f"NewGasRequestError{response.status_code, response.json()}"
+            )
         return response

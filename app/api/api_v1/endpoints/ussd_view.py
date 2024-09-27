@@ -21,6 +21,8 @@ from app.repositories import (
     SubscriptionRepository,
     UserAddressRepository,
     UserDepositRepository,
+    UserOrderDeliveryRepository,
+    UserOrderItemRepository,
     UserOrderRepository,
     UserRepository,
     UserUpgradeRepository,
@@ -29,6 +31,7 @@ from app.schema import MtnUssdInboundSchema
 from app.services import (
     AfricaTalkingService,
     AirtelTigoUssdService,
+    KeycloakAuthService,
     MtnUssdService,
     NewgasService,
     RedisService,
@@ -72,7 +75,10 @@ obj_graph = pinject.new_object_graph(
         SubscriptionRepository,
         NewgasService,
         UserOrderRepository,
+        UserOrderItemRepository,
+        UserOrderDeliveryRepository,
         UserUpgradeRepository,
+        KeycloakAuthService,
     ],
 )
 ussd_controller: UssdController = obj_graph.provide(UssdController)

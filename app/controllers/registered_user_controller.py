@@ -43,6 +43,9 @@ class RegisteredUserController(BaseMenuController):
         self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
         self.init_flow(session=session, handler=session.get("handler"))
+        self.newgas_data(
+            session_id, {"user_id": str(user.newgas_user_id), "phone": user.phone}
+        )
         return self.execute(session_id=session_id)
 
     def _home(self, session: dict, **kwargs):

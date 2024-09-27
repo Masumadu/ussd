@@ -18,6 +18,7 @@ class AppExceptionCase(Exception):
         self.status_code = status_code
         self.error_message = error_message
         self.context = context
+        logger.error(self.error_message)
         logger.critical(self.context) if self.context else None
 
     def __str__(self):

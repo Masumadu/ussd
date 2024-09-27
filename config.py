@@ -15,6 +15,9 @@ class BaseConfig(BaseSettings):
     cors_origins: str = "*"
     app_root: str = str(Path(__file__).parent)
     maintainer_mail_address: str = ""
+    # reminder: jwt config
+    jwt_algorithms: list = ["HS256", "RS256"]
+    jwt_public_key: str = ""
     # reminder: postgres database config
     db_host: str = ""
     db_user: str = ""
@@ -37,7 +40,7 @@ class BaseConfig(BaseSettings):
     mtn_ussd_app_key: str = ""
     # NEWGAS SERVICES
     auth_service_base_url: str = ""
-    loc_service_base_url: str = ""
+    location_service_base_url: str = ""
     order_service_base_url: str = ""
     product_service_base_url: str = ""
     # KEYCLOAK CONFIGURATION

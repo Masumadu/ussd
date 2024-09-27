@@ -16,20 +16,3 @@ class TelecelUssdService(UssdServiceInterface):
     def end(self, menu: str, session: dict):
         """ends the ussd flow"""
         return self.send_message(ussd_string=menu, type_=str(2))
-
-    # noinspection PyMethodMayBeStatic
-    def format_menu(self, menu: dict):
-        menu_text = ""
-        for key, value in menu.items():
-            if key == "header":
-                if isinstance(value, list):
-                    for index, data in enumerate(value):
-                        if index == len(value) - 1:
-                            menu_text += f"{data}\n\n"
-                        else:
-                            menu_text += f"{data}\n"
-                else:
-                    menu_text += f"{value}\n\n"
-            else:
-                menu_text += f"{key}. {value}\n"
-        return menu_text

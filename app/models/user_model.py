@@ -19,11 +19,10 @@ class UserModel(Base, BaseModel):
     id = sa.Column(sa.UUID, primary_key=True, default=uuid.uuid4)
     name = sa.Column(sa.String)
     phone = sa.Column(sa.String, unique=True, index=True)
-    pin_ = sa.Column("pin", sa.String)
+    newgas_user_id = sa.Column(sa.String, index=True)
+    newgas_lead_id = sa.Column(sa.String, index=True)
     is_kyc_completed = sa.Column(sa.Boolean, default=False)
     is_verified_by_newgas = sa.Column(sa.Boolean, default=False)
-    newgas_user = sa.Column(sa.String, index=True)
-    is_active = sa.Column(sa.Boolean, default=False)
     last_active = sa.Column(sa.DateTime(timezone=True))
     address = relationship(
         "UserAddressModel", backref="user", lazy="joined", cascade="all, delete"

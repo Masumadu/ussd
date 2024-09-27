@@ -31,6 +31,7 @@ class BaseMenuController:
                     "current_input": None,
                     "handler": handler or "_home",
                     "service_prompts": [],
+                    "newgas": {},
                 },
             )
         return None
@@ -71,15 +72,46 @@ class BaseMenuController:
         }
 
     # noinspection PyMethodMayBeStatic
+    def format_menu(self, menu: dict):
+        menu_text = ""
+        for key, value in menu.items():
+            if key == "header":
+                if isinstance(value, list):
+                    for index, data in enumerate(value):
+                        if index == len(value) - 1:
+                            menu_text += f"{data}\n\n"
+                        else:
+                            menu_text += f"{data}\n"
+                else:
+                    menu_text += f"{value}\n\n"
+            elif key == "info":
+                menu_text += f"{value}\n\n"
+            else:
+                menu_text += f"{key}. {value}\n"
+        return menu_text
+
+    def dynamic_menu_option(self, menu: dict, options: list, data_fields: list = None):
+        mapper = {}
+        data_fields = data_fields or []
+        if options:
+            for index, option in enumerate(options):
+                menu[str(index + 1)] = option.get("label")
+                mapper[str(index + 1)] = {key: option.get(key) for key in data_fields}
+        else:
+            menu["info"] = "data not found"
+        menu["0"] = "Back"
+        return menu, mapper
+
+    # noinspection PyMethodMayBeStatic
     def ussd_proceed(
         self, menu: dict, session_id: str, retry: bool = False, retry_msg: str = None
     ):
         """proceeds to the next prompt"""
         if retry:
-            menu = f"{retry_msg}\n{self.telco_ussd_service.format_menu(menu)}"
+            menu = f"{retry_msg}\n{self.format_menu(menu)}"
         else:
             self.replay_prompt(session_id=session_id, reset=True)
-            menu = self.telco_ussd_service.format_menu(menu)
+            menu = self.format_menu(menu)
         return self.telco_ussd_service.proceed(
             menu=menu, session=self.get_session(session_id)
         )
@@ -88,16 +120,14 @@ class BaseMenuController:
         """ends the ussd flow"""
         session = self.get_session(session_id)
         self.redis_service.delete(session_id)
-        return self.telco_ussd_service.end(
-            menu=self.telco_ussd_service.format_menu(menu), session=session
-        )
+        return self.telco_ussd_service.end(menu=self.format_menu(menu), session=session)
 
     def ussd_error(self, session_id: str):
         """ends the ussd flow"""
         session = self.get_session(session_id)
         self.redis_service.delete(session_id)
         return self.telco_ussd_service.end(
-            menu=self.telco_ussd_service.format_menu(
+            menu=self.format_menu(
                 {"header": "internal service error, please try again."}
             ),
             session=session,
@@ -153,6 +183,12 @@ class BaseMenuController:
             session[field] = obj_in.get(field)
         self.redis_service.set(session_id, json.dumps(session))
         return session
+
+    def newgas_data(self, session_id: str, obj_in: dict):
+        """update the user session parameters"""
+        session = self.get_session(session_id)
+        new_data = {"newgas": {**session.get("newgas"), **obj_in}}
+        return self.update_session(session_id, new_data)
 
     def stack_prompt(self, session_id: str, prompt: str):
         """stack the prompts shown to the user"""

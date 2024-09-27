@@ -16,9 +16,8 @@ class UserAddressModel(Base, BaseModel):
         unique=True,
         index=True,
     )
-    address_code = sa.Column(sa.String, index=True)
-    newgas_gp_address = sa.Column(sa.String, index=True)
-    newgas_customer_address = sa.Column(sa.String, index=True)
+    address = sa.Column(sa.String)
+    newgas_lead_id = sa.Column(sa.String, index=True)
 
     def __str__(self):
         return f"UserAddress({self.address_code})"
