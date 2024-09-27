@@ -59,13 +59,13 @@ class OrderController(BaseMenuController):
             return self.ussd_back(session_id=session_id, session=session)
         return self.ussd_retry(session_id=session_id, prompt="_home")
 
-    def _active_order(self, user_id: str):
+    def _active_order(self, user_id: str, phone: str):
         try:
             order = self.user_order_repository.find(
                 {"user_id": user_id, "is_current": True}
             )
             newgas_order = self.newgas_service.get_order_details(
-                str(order.newgas_order)
+                order_id=str(order.newgas_order), user_id=user_id, phone=phone
             )
             if newgas_order.get("status") == "delivered":
                 order = self.user_order_repository.update_by_id(
@@ -77,18 +77,20 @@ class OrderController(BaseMenuController):
 
     def _track_status(self, session: dict, **kwargs):
         session_id = session.get("id")
-        is_active, order_details = self._active_order(session.get("user_id"))
+        is_active, newgas_order = self._active_order(
+            session.get("user_id"), session.get("phone")
+        )
         if is_active:
             self.stack_prompt(session_id=session_id, prompt="_home")
             self.set_handler(session_id=session_id, method="_track_status_option")
             menu_text = {
                 "header": [
                     "Thank you for your order !\n",
-                    f"Order ID: {order_details.get('id')}",
-                    f"Transaction ID: {order_details.get('transaction_id')}",
-                    f"Order Status: {order_details.get('status')}",
-                    f"Pin: {order_details.get('pin')}",
-                    f"Estimated delivery: {order_details.get('eta')}",
+                    f"Order ID: {newgas_order.get('reference')}",
+                    f"Transaction ID: {newgas_order.get('transaction_id')}",
+                    f"Order Status: {newgas_order.get('status')}",
+                    f"Pin: {newgas_order.get('pin')}",
+                    f"Estimated delivery: {newgas_order.get('eta')}",
                 ]
             }
             return self.ussd_end(session_id=session_id, menu=menu_text)
@@ -105,7 +107,9 @@ class OrderController(BaseMenuController):
 
     def _cancel(self, session: dict, **kwargs):
         session_id = session.get("id")
-        is_active, _ = self._active_order(session.get("user_id"))
+        is_active, newgas_order = self._active_order(
+            session.get("user_id"), session.get("phone")
+        )
         if is_active:
             self.stack_prompt(session_id=session_id, prompt="_home")
             self.set_handler(session_id=session_id, method="_cancel_option")
@@ -114,6 +118,7 @@ class OrderController(BaseMenuController):
                 "1": "Yes, cancel",
                 "0": "Back",
             }
+            self.newgas_data(session_id, {"order_id": newgas_order.get("order_id")})
         else:
             menu_text = {"header": "You don't have any pending order", "0": "Back"}
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
@@ -130,6 +135,15 @@ class OrderController(BaseMenuController):
 
     def _cancel_confirmation(self, session):
         session_id = session.get("id")
+        newgas_order = (session.get("newgas").get("order_id"),)
+        self.newgas_service.cancel_order(
+            order_id=session.get("newgas").get("order_id"),
+            user_id=session.get("user_id"),
+            phone=session.get("phone"),
+        )
+        self.user_order_repository.update(
+            filter_params={"newgas_order": newgas_order}, obj_in={"is_current": False}
+        )
         menu_text = {
             "header": [
                 "Order cancelled successfully\n"

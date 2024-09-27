@@ -5,7 +5,7 @@ from app.repositories import (
     UserRepository,
     UserUpgradeRepository,
 )
-from app.services import RedisService
+from app.services import NewgasService, RedisService
 
 from .payment_controller import PaymentController
 
@@ -19,12 +19,13 @@ class RefillController(PaymentController):
         redis_service: RedisService,
         user_order_repository: UserOrderRepository,
         user_upgrade_repository: UserUpgradeRepository,
+        newgas_service: NewgasService,
     ):
         self.user_repository = user_repository
         self.redis_service = redis_service
         self.user_order_repository = user_order_repository
         self.user_upgrade_repository = user_upgrade_repository
-        super().__init__(redis_service)
+        super().__init__(redis_service, newgas_service)
 
     def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
         self.telco_ussd_service = telco_ussd_service

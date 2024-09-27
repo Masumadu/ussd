@@ -3,6 +3,7 @@ import uuid
 from collections import defaultdict
 from datetime import datetime
 from operator import itemgetter
+from pprint import pprint
 from typing import Dict, Optional
 
 import requests
@@ -160,6 +161,49 @@ class NewgasService:
                 cylinder_data[material].append(data)
         return self.sort_cylinder_by_size(cylinder_data), data_fields
 
+    def customer_deposits(self, **kwargs) -> list:
+        """Verify users account in NewGas"""
+        cylinder_data, _ = defaultdict(list), []
+        response: Response = self.send_request_to_newgas(
+            url=f"{settings.product_service_base_url}/exchangeproductstyles/exchangeproductstyles_cylinders/?is_active=true",  # noqa
+            method="get",
+            headers=self.get_headers(kwargs),
+        )
+        self.handle_response(response=response, success=status.HTTP_200_OK)
+        for key, value in response.json().items():
+            material: str = value.get("exchange_product_style_material")
+            size: str = value.get("exchange_weight")
+            unit: str = value.get("exchange_measuring_unit")
+            if material and size and unit:
+                data = {
+                    "id": key,
+                    "size": int(size),
+                    "material": material,
+                    "unit": unit,
+                    "label": f"{size}{unit} {material.capitalize()}",
+                }
+                list(data.keys())
+                cylinder_data[material].append(data)
+        print("this is the cylinder data ", self.sort_cylinder_by_size(cylinder_data))
+        return self.sort_cylinder_by_size(cylinder_data)
+
+    def get_refill_cylinders(self, **kwargs) -> tuple:
+        """Verify users account in NewGas"""
+        refill_cylinders = []
+        temp = self.customer_deposits(**kwargs)
+        customer_deposits = [temp[2], temp[5]]
+        newgas_cylinders, data_fields = self.get_cash_deposit_cylinders(**kwargs)
+        pprint(newgas_cylinders)
+        for deposit in customer_deposits:
+            for cylinder in newgas_cylinders:
+                if deposit.get("material").lower() == cylinder.get(
+                    "material"
+                ).lower() and deposit.get("size") >= cylinder.get("size"):
+                    refill_cylinders.append(cylinder)
+        print("this is the refill cylinders for ", customer_deposits)
+        pprint(refill_cylinders)
+        return refill_cylinders, data_fields
+
     # noinspection PyMethodMayBeStatic
     def sort_cylinder_by_size(self, cylinders: dict):
         sorted_cylinders = []
@@ -271,35 +315,38 @@ class NewgasService:
         response_data = response.json()
         none_value = "111111"
         return {
-            "id": response_data.get("order_unique_number") or none_value,
+            "order_id": response_data.get("order_id"),
+            "reference": response_data.get("order_unique_number") or none_value,
             "status": response_data.get("order_status") or none_value,
             "transaction_id": response_data.get("transaction_id") or none_value,
             "pin": response_data.get("order_otp") or none_value,
             "eta": response_data.get("eta") or none_value,
         }
 
-    def cancel_order(self, order_id: str, **kwargs) -> dict:
+    def cancel_order(self, order_id: str, **kwargs) -> bool:
         """Verify users account in NewGas"""
         response: Response = self.send_request_to_newgas(
             url=f"{settings.order_service_base_url}/{order_id}/cancel_order",
             method="patch",
             json={
                 "order_status": "cancelled_by_customer",
-                "cancellation_reason_title": "other",
+                "cancellation_reason_title": "Other",
                 "cancellation_reason_comment": "-",
             },
             headers=self.get_headers(kwargs),
         )
         self.handle_response(response=response, success=status.HTTP_200_OK)
-        response_data = response.json()
-        none_value = "111111"
-        return {
-            "id": response_data.get("order_unique_number") or none_value,
-            "status": response_data.get("order_status") or none_value,
-            "transaction_id": response_data.get("transaction_id") or none_value,
-            "pin": response_data.get("order_otp") or none_value,
-            "eta": response_data.get("eta") or none_value,
-        }
+        return True
+
+    def verify_payment_phone(self, **kwargs) -> bool:
+        """Verify users account in NewGas"""
+        response: Response = self.send_request_to_newgas(
+            url=f"{settings.order_service_base_url}/remcash/validate_phone_number?phone_number={kwargs.get('phone')}",  # noqa
+            method="get",
+            headers=self.get_headers(kwargs),
+        )
+        self.handle_response(response=response, success=status.HTTP_200_OK)
+        return response.json()
 
     def user_deposit(self, obj_data: dict) -> dict:
         """Verify users account in NewGas"""
@@ -372,7 +419,8 @@ class NewgasService:
     def get_headers(self, obj_data: dict) -> dict:
         token = self.keycloak_auth_service.get_access_token(
             cache_key=obj_data.get("user_id"),
-            func=self.get_token,
+            access_func=self.get_token,
+            refresh_func=self.refresh_token,
             phone=obj_data.get("phone"),
         )
         headers = {

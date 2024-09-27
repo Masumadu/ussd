@@ -1,4 +1,4 @@
-from app.services import RedisService
+from app.services import NewgasService, RedisService
 
 from .base_menu_controller import BaseMenuController
 
@@ -6,8 +6,9 @@ from .base_menu_controller import BaseMenuController
 class PaymentController(BaseMenuController):
     """Serves deposit callbacks"""
 
-    def __init__(self, redis_service: RedisService):
+    def __init__(self, redis_service: RedisService, newgas_service: NewgasService):
         self.redis_service = redis_service
+        self.newgas_service = newgas_service
         super().__init__(redis_service)
 
     def payment_gateway(self, session: dict, **kwargs):
@@ -39,7 +40,7 @@ class PaymentController(BaseMenuController):
         session_id = session.get("id")
         user = self.get_user_data(session_id)
         if selected_option == "1":
-            return self._mtn(session_id)
+            return self._mtn(session)
         elif selected_option == "2":
             return self._telecel(session_id)
         elif selected_option == "3":
@@ -56,14 +57,17 @@ class PaymentController(BaseMenuController):
         else:
             return self.ussd_retry(session_id=session_id, prompt="payment_gateway")
 
-    def _mtn(self, session_id):
+    def _mtn(self, session: dict):
+        self.newgas_service.verify_payment_phone(
+            user_id=session.get("user_id"), phone=session.get("phone_local")
+        )
         menu_text = {
             "header": [
                 "Thank you for your order!\n",
                 "Dial *170#, select 6 then option 3 (My Approval) to complete payment",
             ]
         }
-        return self.ussd_end(session_id=session_id, menu=menu_text)
+        return self.ussd_end(session_id=session.get("id"), menu=menu_text)
 
     def _telecel(self, session_id):
         menu_text = {

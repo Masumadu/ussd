@@ -35,7 +35,7 @@ class DepositController(PaymentController):
         self.user_order_item_repository = user_order_item_repository
         self.user_deposit_repository = user_deposit_repository
         self.user_order_delivery_repository = user_order_delivery_repository
-        super().__init__(redis_service)
+        super().__init__(redis_service, newgas_service)
 
     def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
         self.telco_ussd_service = telco_ussd_service
@@ -94,6 +94,12 @@ class DepositController(PaymentController):
 
     def _cash_deposit(self, session: dict, **kwargs):
         session_id = session.get("id")
+        self.newgas_service.customer_deposits(
+            user_id=session.get("user_id"), phone=session.get("phone")
+        )
+        self.newgas_service.get_refill_cylinders(
+            user_id=session.get("user_id"), phone=session.get("phone")
+        )
         if not self._active_order(session.get("user_id"), phone=session.get("phone")):
             self.stack_prompt(session_id=session_id, prompt="_home")
             self.set_handler(session_id=session_id, method="_cash_deposit_option")
@@ -337,7 +343,7 @@ class DepositController(PaymentController):
                     "user_id": session.get("user_id"),
                     "order_id": order.id,
                     "type": newgas_data.get("delivery").get("type"),
-                    "time_slot": newgas_data.get("delivery_option").get("label"),
+                    "time_slot": newgas_data.get("delivery_option", {}).get("label"),
                     "newgas_order_delivery": newgas_order.get("delivery_id"),
                 }
             )

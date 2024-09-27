@@ -1,6 +1,6 @@
 from app.core.service_interfaces import UssdServiceInterface
 from app.repositories import UserRepository
-from app.services import RedisService
+from app.services import NewgasService, RedisService
 
 from .payment_controller import PaymentController
 
@@ -8,10 +8,15 @@ from .payment_controller import PaymentController
 class UpgradeController(PaymentController):
     """Serves deposit callbacks"""
 
-    def __init__(self, user_repository: UserRepository, redis_service: RedisService):
+    def __init__(
+        self,
+        user_repository: UserRepository,
+        redis_service: RedisService,
+        newgas_service: NewgasService,
+    ):
         self.user_repository = user_repository
         self.redis_service = redis_service
-        super().__init__(redis_service)
+        super().__init__(redis_service, newgas_service)
 
     def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
         self.telco_ussd_service = telco_ussd_service
