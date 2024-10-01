@@ -8,6 +8,7 @@ from .base_menu_controller import BaseMenuController
 from .customer_care_controller import CustomerCareController
 from .deposit_controller import DepositController
 from .order_controller import OrderController
+from .purchase_controller import PurchaseController
 from .refill_controller import RefillController
 from .upgrade_controller import UpgradeController
 
@@ -24,6 +25,7 @@ class RegisteredUserController(BaseMenuController):
         upgrade_controller: UpgradeController,
         user_deposit_repository: UserDepositRepository,
         newgas_service: NewgasService,
+        purchase_controller: PurchaseController,
     ):
         self.redis_service = redis_service
         self.deposit_controller = deposit_controller
@@ -34,14 +36,16 @@ class RegisteredUserController(BaseMenuController):
         self.upgrade_controller = upgrade_controller
         self.user_deposit_repository = user_deposit_repository
         self.newgas_service = newgas_service
+        self.purchase_controller = purchase_controller
         super().__init__(redis_service)
 
     def start(
         self, session_id: str, telco_ussd_service: UssdServiceInterface, user: UserModel
     ):
-        self.update_session(session_id=session_id, obj_in={"user_id": str(user.id)})
+        session = self.update_session(
+            session_id=session_id, obj_in={"user_id": str(user.id)}
+        )
         self.telco_ussd_service = telco_ussd_service
-        session = self.get_session(session_id=session_id)
         self.init_flow(session=session, handler=session.get("handler"))
         self.newgas_data(
             session_id, {"user_id": str(user.newgas_user_id), "phone": user.phone}
@@ -49,7 +53,9 @@ class RegisteredUserController(BaseMenuController):
         return self.execute(session_id=session_id)
 
     def _home(self, session: dict, **kwargs):
+        # set the method to handle the user subsequent request
         self.set_handler(method="_home_option", session_id=session.get("id"))
+        # return the registered menu option to the user
         return self.ussd_proceed(
             menu=self.registered_user_menu(session_id=session.get("id")),
             session_id=session.get("id"),
@@ -68,21 +74,12 @@ class RegisteredUserController(BaseMenuController):
         )
 
     def menu_option(self, session_id: str, option: str):
-        if self.get_user_data(session_id=session_id).deposit:
-            menus = {
-                "1": self.refill_controller.start,
-                "2": self.order_controller.start,
-                "3": self.account_controller.start,
-                "4": self.upgrade_controller.start,
-                "5": self.customer_care_controller.start,
-            }
-        else:
-            menus = {
-                "1": self.deposit_controller.start,
-                "2": self.order_controller.start,
-                "3": self.account_controller.start,
-                "4": self.customer_care_controller.start,
-            }
+        menus = {
+            "1": self.purchase_controller.start,
+            "2": self.order_controller.start,
+            "3": self.account_controller.start,
+            "4": self.customer_care_controller.start,
+        }
         selected_menu = menus.get(option)
         if not selected_menu:
             self.update_session(session_id=session_id, obj_in={"base_option": None})

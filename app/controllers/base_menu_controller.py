@@ -1,4 +1,5 @@
 import json
+from typing import List, Union
 
 from app.core.service_interfaces import UssdServiceInterface
 from app.models import UserModel
@@ -45,20 +46,29 @@ class BaseMenuController:
         }
 
     # noinspection PyMethodMayBeStatic
+    # def registered_user_menu(self, session_id: str) -> dict:
+    #     """serves the home menu for registered users"""
+    #     if self.get_user_data(session_id=session_id).deposit:
+    #         return {
+    #             "header": "Welcome to NewGas,",
+    #             "1": "Refill",
+    #             "2": "Order Status",
+    #             "3": "Account Balance",
+    #             "4": "Upgrade",
+    #             "5": "Contact Customer Care",
+    #         }
+    #     return {
+    #         "header": "Welcome to NewGas,",
+    #         "1": "Make Deposit",
+    #         "2": "Order Status",
+    #         "3": "Account Balance",
+    #         "4": "Contact Customer Care",
+    #     }
     def registered_user_menu(self, session_id: str) -> dict:
         """serves the home menu for registered users"""
-        if self.get_user_data(session_id=session_id).deposit:
-            return {
-                "header": "Welcome to NewGas,",
-                "1": "Refill",
-                "2": "Order Status",
-                "3": "Account Balance",
-                "4": "Upgrade",
-                "5": "Contact Customer Care",
-            }
         return {
             "header": "Welcome to NewGas,",
-            "1": "Make Deposit",
+            "1": "Place Order",
             "2": "Order Status",
             "3": "Account Balance",
             "4": "Contact Customer Care",
@@ -83,22 +93,33 @@ class BaseMenuController:
                         else:
                             menu_text += f"{data}\n"
                 else:
-                    menu_text += f"{value}\n\n"
+                    menu_text += f"{value}\n\n".title()
             elif key == "info":
                 menu_text += f"{value}\n\n"
             else:
                 menu_text += f"{key}. {value}\n"
         return menu_text
 
-    def dynamic_menu_option(self, menu: dict, options: list, data_fields: list = None):
-        mapper = {}
-        data_fields = data_fields or []
+    # noinspection PyMethodMayBeStatic
+    def dynamic_menu_option(
+        self,
+        header: Union[str, list],
+        options: List[Union[dict, str]],
+        mapped_fields: list = None,
+    ):
+        menu, mapper = {"header": header}, {}
+        mapped_fields = mapped_fields or []
         if options:
             for index, option in enumerate(options):
-                menu[str(index + 1)] = option.get("label")
-                mapper[str(index + 1)] = {key: option.get(key) for key in data_fields}
-        else:
-            menu["info"] = "data not found"
+                if isinstance(option, dict):
+                    menu[str(index + 1)] = option.get("label").title()
+                    mapper[str(index + 1)] = {
+                        key: option.get(key) for key in mapped_fields
+                    }
+                else:
+                    menu[str(index + 1)] = option.title()
+        # else:
+        #     menu["info"] = "data not found"
         menu["0"] = "Back"
         return menu, mapper
 
@@ -122,13 +143,13 @@ class BaseMenuController:
         self.redis_service.delete(session_id)
         return self.telco_ussd_service.end(menu=self.format_menu(menu), session=session)
 
-    def ussd_error(self, session_id: str):
+    def ussd_error(self, session_id: str, err_code: str):
         """ends the ussd flow"""
         session = self.get_session(session_id)
         self.redis_service.delete(session_id)
         return self.telco_ussd_service.end(
             menu=self.format_menu(
-                {"header": "internal service error, please try again."}
+                {"info": f"internal service error {err_code}, please try again."}
             ),
             session=session,
         )

@@ -1,6 +1,12 @@
+from app.constants import ORDER_TYPE
 from app.core.exceptions import AppException
 from app.core.service_interfaces import UssdServiceInterface
-from app.repositories import UserOrderRepository, UserRepository
+from app.repositories import (
+    UserOrderDeliveryRepository,
+    UserOrderItemRepository,
+    UserOrderRepository,
+    UserRepository,
+)
 from app.services import NewgasService, RedisService
 
 from .base_menu_controller import BaseMenuController
@@ -15,11 +21,15 @@ class OrderController(BaseMenuController):
         redis_service: RedisService,
         newgas_service: NewgasService,
         user_order_repository: UserOrderRepository,
+        user_order_delivery_repository: UserOrderDeliveryRepository,
+        user_order_item_repository: UserOrderItemRepository,
     ):
         self.user_repository = user_repository
         self.redis_service = redis_service
         self.newgas_service = newgas_service
         self.user_order_repository = user_order_repository
+        self.user_order_item_repository = user_order_item_repository
+        self.user_order_delivery_repository = user_order_delivery_repository
         super().__init__(redis_service)
 
     def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
@@ -59,10 +69,10 @@ class OrderController(BaseMenuController):
             return self.ussd_back(session_id=session_id, session=session)
         return self.ussd_retry(session_id=session_id, prompt="_home")
 
-    def _active_order(self, user_id: str, phone: str):
+    def get_active_order(self, user_id: str, phone: str, **kwargs):
         try:
             order = self.user_order_repository.find(
-                {"user_id": user_id, "is_current": True}
+                {"user_id": user_id, "is_current": True, **kwargs}
             )
             newgas_order = self.newgas_service.get_order_details(
                 order_id=str(order.newgas_order), user_id=user_id, phone=phone
@@ -77,7 +87,7 @@ class OrderController(BaseMenuController):
 
     def _track_status(self, session: dict, **kwargs):
         session_id = session.get("id")
-        is_active, newgas_order = self._active_order(
+        is_active, newgas_order = self.get_active_order(
             session.get("user_id"), session.get("phone")
         )
         if is_active:
@@ -107,7 +117,7 @@ class OrderController(BaseMenuController):
 
     def _cancel(self, session: dict, **kwargs):
         session_id = session.get("id")
-        is_active, newgas_order = self._active_order(
+        is_active, newgas_order = self.get_active_order(
             session.get("user_id"), session.get("phone")
         )
         if is_active:
@@ -153,3 +163,40 @@ class OrderController(BaseMenuController):
             ]
         }
         return self.ussd_end(session_id=session_id, menu=menu_text)
+
+    def get_order(self, filter: dict):
+        return self.user_order_repository.find(filter)
+
+    def log_order(self, data):
+        return self.user_order_repository.create(
+            obj_in={
+                "user_id": data.get("user_id"),
+                "type": ORDER_TYPE.get(data.get("order_type")),
+                "payable_amount": data.get("payable_amount"),
+                "newgas_order": data.get("newgas_order"),
+            }
+        )
+
+    def log_order_item(self, data):
+        self.user_order_item_repository.create(
+            obj_in={
+                "user_id": data.get("user_id"),
+                "order_id": data.get("order_id"),
+                "cylinder_id": data.get("cylinder_id"),
+                "material_type": data.get("material"),
+                "measuring_unit": data.get("cylinder"),
+                "weight": data.get("size"),
+                "quantity": data.get("quantity"),
+            }
+        )
+
+    def log_order_delivery(self, data):
+        return self.user_order_delivery_repository.create(
+            obj_in={
+                "user_id": data.get("user_id"),
+                "order_id": data.get("order_id"),
+                "type": data.get("type"),
+                "time_slot": data.get("time_slot"),
+                "newgas_order_delivery": data.get("delivery_id"),
+            }
+        )

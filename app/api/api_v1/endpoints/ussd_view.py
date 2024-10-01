@@ -10,6 +10,7 @@ from app.controllers import (
     DepositController,
     MtnUssdController,
     OrderController,
+    PurchaseController,
     RefillController,
     RegisteredUserController,
     TelecelUssdController,
@@ -79,6 +80,7 @@ obj_graph = pinject.new_object_graph(
         UserOrderDeliveryRepository,
         UserUpgradeRepository,
         KeycloakAuthService,
+        PurchaseController,
     ],
 )
 ussd_controller: UssdController = obj_graph.provide(UssdController)

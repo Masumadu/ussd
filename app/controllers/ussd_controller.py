@@ -35,8 +35,10 @@ class UssdController:
 
     def user_account(self, phone: str):
         try:
+            # check if user is registered with newgas application
             newgas_user = self.newgas_service.get_customer_data(phone)
             try:
+                # update the registered user data into local storage
                 user = self.user_repository.update(
                     filter_params={"phone": phone},
                     obj_in={
@@ -48,6 +50,7 @@ class UssdController:
                     },
                 )
             except AppException.NotFoundException:
+                # create a new record for the registered user
                 user = self.user_repository.create(
                     obj_in={
                         "name": f"{newgas_user.get('first_name')} {newgas_user.get('last_name')}",  # noqa
@@ -60,6 +63,7 @@ class UssdController:
                 )
             return user
         except AppException.BadRequestException:
+            # user is not registered with newgas
             return None
 
     def africa_talking(self, session_id: str, phone: str):
@@ -97,4 +101,4 @@ class UssdController:
     # noinspection PyMethodMayBeStatic
     def raise_exc(self, exc, controller, session_id):
         logger.critical(f"{exc}")
-        return controller.ussd_error(session_id)
+        return controller.ussd_error(session_id, exc.error_code)

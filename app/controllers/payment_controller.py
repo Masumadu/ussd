@@ -14,43 +14,16 @@ class PaymentController(BaseMenuController):
     def payment_gateway(self, session: dict, **kwargs):
         session_id = session.get("id")
         self.set_handler(session_id=session_id, method="payment_gateway_option")
-        if self.get_user_data(session_id):
-            menu_text = {
-                "header": "Please choose payment option",
-                "1": "MTN",
-                "2": "Vodafone",
-                "3": "AirtelTigo",
-                "4": "Pay from Account Balance",
-                "5": "Pay on Delivery",
-                "0": "Back",
-            }
-        else:
-            menu_text = {
-                "header": "Please choose payment option",
-                "1": "MTN",
-                "2": "Vodafone",
-                "3": "AirtelTigo",
-                "4": "Pay on Delivery",
-                "0": "Back",
-            }
+        menu_text, mapper = self.dynamic_menu_option(
+            header="please choose payment option",
+            options=["pay on delivery"],
+        )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def payment_gateway_option(self, session: dict):
         selected_option = session.get("current_input")
         session_id = session.get("id")
-        user = self.get_user_data(session_id)
         if selected_option == "1":
-            return self._mtn(session)
-        elif selected_option == "2":
-            return self._telecel(session_id)
-        elif selected_option == "3":
-            return self._airtel_tigo(session_id)
-        elif user.upgrades:
-            if selected_option == "4":
-                return self._pay_from_account_balance(session_id)
-            elif selected_option == "5":
-                return self._pay_on_delivery(session_id)
-        elif selected_option == "4":
             return self._pay_on_delivery(session_id)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
