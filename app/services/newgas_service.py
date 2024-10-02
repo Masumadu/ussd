@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import datetime
 from operator import itemgetter
 from pprint import pprint
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 
 import requests
 from fastapi import status
@@ -111,15 +111,17 @@ class NewgasService:
         self.handle_response(response=response, success=status.HTTP_201_CREATED)
         return response.json()
 
-    def get_cash_deposit_cylinders(self, **kwargs) -> tuple:
+    def get_newgas_cylinders(self, user_id: str, phone: str) -> tuple:
         """Verify users account in NewGas"""
         cylinder_data, data_fields = defaultdict(list), []
         response: Response = self.send_request_to_newgas(
-            url=f"{settings.product_service_base_url}/productstyles/productstyles_cylinders/?is_active=true",  # noqa
+            url=f"{settings.product_service_base_url}/productstyles/productstyles_cylinders/",  # noqa
             method="get",
-            headers=self.get_headers(kwargs),
+            params={"is_active": True},
+            headers=self.get_headers(user_id, phone),
         )
         self.handle_response(response=response, success=status.HTTP_200_OK)
+
         for key, value in response.json().items():
             material: str = value.get("product_style_material")
             size: str = value.get("product_weight")
@@ -136,13 +138,14 @@ class NewgasService:
                 cylinder_data[material].append(data)
         return self.sort_cylinder_by_size(cylinder_data), data_fields
 
-    def get_cylinder_deposit_cylinders(self, **kwargs) -> tuple:
+    def get_deposit_cylinders(self, user_id: str, phone: str) -> tuple:
         """Verify users account in NewGas"""
         cylinder_data, data_fields = defaultdict(list), []
         response: Response = self.send_request_to_newgas(
-            url=f"{settings.product_service_base_url}/exchangeproductstyles/exchangeproductstyles_cylinders/?is_active=true",  # noqa
+            url=f"{settings.product_service_base_url}/exchangeproductstyles/exchangeproductstyles_cylinders/",  # noqa
             method="get",
-            headers=self.get_headers(kwargs),
+            params={"is_active": True},
+            headers=self.get_headers(user_id, phone),
         )
         self.handle_response(response=response, success=status.HTTP_200_OK)
         for key, value in response.json().items():
@@ -161,57 +164,102 @@ class NewgasService:
                 cylinder_data[material].append(data)
         return self.sort_cylinder_by_size(cylinder_data), data_fields
 
-    def get_customer_deposits(self, **kwargs) -> list:
+    def get_customer_deposits(self, **kwargs) -> tuple:
         """Verify users account in NewGas"""
-        cylinder_data, _ = defaultdict(list), []
-        response: Response = self.send_request_to_newgas(
-            url=f"{settings.product_service_base_url}/customer_deposit_token/{kwargs.get('user_id')}/refill_cylinders?customer_address_id={kwargs.get('address_id')}",  # noqa
-            method="get",
-            headers=self.get_headers(kwargs),
-        )
-        self.handle_response(
-            response=response,
-            success=status.HTTP_200_OK,
-            failure=[status.HTTP_404_NOT_FOUND],
-        )
-        for key, value in response.json().items():
-            material: str = value.get("exchange_product_style_material")
-            size: str = value.get("exchange_weight")
-            unit: str = value.get("exchange_measuring_unit")
-            if material and size and unit:
-                data = {
-                    "id": key,
-                    "size": int(size),
-                    "material": material,
-                    "unit": unit,
-                    "label": f"{size}{unit} {material.capitalize()}",
-                }
-                list(data.keys())
-                cylinder_data[material].append(data)
-        print("this is the cylinder data ", self.sort_cylinder_by_size(cylinder_data))
-        return self.sort_cylinder_by_size(cylinder_data)
+        customer_deposits, data_fields = defaultdict(list), []
+        # response: Response = self.send_request_to_newgas(
+        #     url=f"{settings.product_service_base_url}/customer_deposit_token/{kwargs.get('user_id')}/refill_cylinders?customer_address_id={kwargs.get('address_id')}", # noqa
+        #     method="get",
+        #     headers=self.get_headers(kwargs),
+        # )
+        # self.handle_response(
+        #     response=response,
+        #     success=status.HTTP_200_OK,
+        #     failure=[status.HTTP_404_NOT_FOUND],
+        # )
+        # raise AppException.BadRequestException("ewlrq")
+        response_data = [
+            {
+                "customer_deposit_token_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+                "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+                "style_description": "string",
+                "style_size": "3",
+                "material_type": "steel",
+                "measuring_unit": "kg",
+                "gas_cost": 45.66,
+                "deposit": 15,
+            },
+            {
+                "customer_deposit_token_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+                "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+                "style_description": "string",
+                "style_size": "12",
+                "material_type": "composite",
+                "measuring_unit": "kg",
+                "gas_cost": 45.66,
+                "deposit": 30,
+            },
+        ]
+        for deposit in response_data:
+            size = int(deposit.get("style_size"))
+            material = deposit.get("material_type").capitalize()
+            unit = deposit.get("measuring_unit")
+            data = {
+                "id": deposit.get("id"),
+                "size": size,
+                "material": material,
+                "unit": unit,
+                "gas_cost": deposit.get("gas_cost"),
+                "deposit_cost": deposit.get("deposit"),
+                "label": f"{size}{unit} {material}",
+            }
+            data_fields = list(data.keys())
+            customer_deposits[material].append(data)
+        # print("this is the cylinder data ", self.sort_cylinder_by_size(cylinder_data))
+        return self.sort_cylinder_by_size(customer_deposits), data_fields
 
-    def get_refill_cylinders(self, **kwargs) -> tuple:
+    def get_refill_cylinders(self, customer_deposits: list, **kwargs) -> tuple:
         """Verify users account in NewGas"""
-        refill_cylinders = []
-        temp, _ = self.get_cash_deposit_cylinders(**kwargs)
-        customer_deposits = [temp[0]]
-        print("this is the temp deposit ", customer_deposits)
-        newgas_cylinders, data_fields = self.get_cash_deposit_cylinders(**kwargs)
+        refill_cylinders = defaultdict(list)
+        # customer_deposits, _ = self.get_customer_deposits(**kwargs)
+        pprint(customer_deposits)
+        newgas_cylinders, data_fields = self.get_newgas_cylinders(**kwargs)
         pprint(newgas_cylinders)
         for deposit in customer_deposits:
+            dep_material = deposit.get("material").lower()
+            dep_size = int(deposit.get("size"))
             for cylinder in newgas_cylinders:
-                if deposit.get("material").lower() == cylinder.get(
-                    "material"
-                ).lower() and deposit.get("size") >= cylinder.get("size"):
-                    cost_details, _ = self.order_cost_details(
-                        cylinder=cylinder.get("id"), type_="exchange", **kwargs
-                    )
-                    cylinder["gas_cost"] = cost_details.get("gas_cost")
-                    refill_cylinders.append(cylinder)
-        print("this is the refill cylinders for ", customer_deposits)
+                ng_material = cylinder.get("material").lower()
+                ng_size = int(cylinder.get("size"))
+                if dep_material == ng_material and dep_size >= ng_size:
+                    cylinder["gas_cost"] = deposit.get("gas_cost")
+                    data_fields = list(cylinder.keys())
+                    if cylinder not in refill_cylinders.get(dep_material, []):
+                        refill_cylinders[dep_material].append(cylinder)
         pprint(refill_cylinders)
-        return refill_cylinders, data_fields
+        return self.sort_cylinder_by_size(refill_cylinders), data_fields
+
+    def get_upgrade_cylinders(self, customer_deposits: list, **kwargs) -> tuple:
+        """Verify users account in NewGas"""
+        refill_cylinders = defaultdict(list)
+        # customer_deposits, _ = self.get_customer_deposits(**kwargs)
+        pprint(customer_deposits)
+        newgas_cylinders, data_fields = self.get_newgas_cylinders(**kwargs)
+        pprint(newgas_cylinders)
+        for deposit in customer_deposits:
+            dep_material = deposit.get("material").lower()
+            dep_size = int(deposit.get("size"))
+            for cylinder in newgas_cylinders:
+                ng_material = cylinder.get("material").lower()
+                ng_size = int(cylinder.get("size"))
+                if dep_material == ng_material and ng_size > dep_size:
+                    cylinder["gas_cost"] = deposit.get("gas_cost")
+                    cylinder["deposit_cost"] = deposit.get("deposit_cost")
+                    data_fields = list(cylinder.keys())
+                    if cylinder not in refill_cylinders.get(dep_material, []):
+                        refill_cylinders[dep_material].append(cylinder)
+        pprint(refill_cylinders)
+        return self.sort_cylinder_by_size(refill_cylinders), data_fields
 
     # noinspection PyMethodMayBeStatic
     def sort_cylinder_by_size(self, cylinders: dict):
@@ -221,13 +269,14 @@ class NewgasService:
             sorted_cylinders.extend(sorted(value, key=itemgetter("size")))
         return sorted_cylinders
 
-    def get_delivery_type(self, **kwargs) -> tuple:
+    def get_delivery_type(self, user_id: str, phone: str) -> tuple:
         """Verify users account in NewGas"""
         delivery_types, data_fields = [], []
         response: Response = self.send_request_to_newgas(
-            url=f"{settings.order_service_base_url}/delivery_type?is_active=True&is_deleted=False",  # noqa
+            url=f"{settings.order_service_base_url}/delivery_type",
             method="get",
-            headers=self.get_headers(kwargs),
+            params={"is_active": True, "is_deleted": False},
+            headers=self.get_headers(user_id, phone),
         )
         self.handle_response(response=response, success=status.HTTP_200_OK)
         newgas_delivery_type = response.json().get("items", [])
@@ -243,13 +292,14 @@ class NewgasService:
             delivery_types.append(data)
         return delivery_types, data_fields
 
-    def get_regular_delivery_time_slots(self, **kwargs) -> tuple:
+    def get_regular_delivery_time_slots(self, user_id: str, phone: str) -> tuple:
         """Verify users account in NewGas"""
         time_slots, data_fields = [], []
         response: Response = self.send_request_to_newgas(
-            url=f"{settings.location_service_base_url}/timeslots?is_active=True&is_deleted=False",  # noqa
+            url=f"{settings.location_service_base_url}/timeslots",
             method="get",
-            headers=self.get_headers(kwargs),
+            params={"is_active": True, "is_deleted": False},
+            headers=self.get_headers(user_id, phone),
         )
         self.handle_response(response=response, success=status.HTTP_200_OK)
         delivery_time_slots = response.json().get("items", [])
@@ -264,28 +314,34 @@ class NewgasService:
             time_slots.append(data)
         return time_slots, data_fields
 
-    def order_cost_details(self, cylinder: str, type_: str, **kwargs) -> tuple:
+    def order_cost_details(
+        self,
+        newgas_cylinder: str,
+        user_id: str,
+        phone: str,
+        exchange_cylinder: str = None,
+        order_type: str = "new",
+    ) -> tuple:
         """Verify users account in NewGas"""
         response: Response = self.send_request_to_newgas(
-            url=f"{settings.product_service_base_url}/customers/cost_details_by_product_style/?product_style_id={cylinder}&order_type={type_}",  # noqa
+            url=f"{settings.product_service_base_url}/customers/cost_details_by_product_style/",
             method="get",
-            headers=self.get_headers(kwargs),
+            headers=self.get_headers(user_id, phone),
+            params={
+                "product_style_id": newgas_cylinder,
+                "exchange_product_style_id": exchange_cylinder,
+                "order_type": order_type,
+            },
         )
         self.handle_response(response=response, success=status.HTTP_200_OK)
         response_data = response.json()
-        data = {
-            "deposit_cost": response_data.get("deposit_cost"),
-            "gas_cost": response_data.get("gas_cost"),
-            "total_amount": response_data.get("payable_amount"),
-        }
-        return data, list(data.keys())
+        return response_data, list(response_data.keys())
 
-    def place_order(self, data: dict, **kwargs) -> dict:
+    def place_order(self, user_id: str, phone: str, data: dict) -> dict:
         """Verify users account in NewGas"""
-        print("this is the cylinder ", data.get("newgas_cylinder"))
         data = {
-            "customer_id": data.get("user_id"),
-            "customer_phone": data.get("phone"),
+            "customer_id": user_id,
+            "customer_phone": phone,
             "product_style_id": data.get("newgas_cylinder").get("id"),
             "previous_product_style_id": data.get("exchange_cylinder", {}).get("id"),
             "order_type": data.get("order_type"),
@@ -297,16 +353,14 @@ class NewgasService:
             "preferred_delivery_date": str(datetime.now()),
             "preferred_delivery_slot": data.get("delivery_option", {}).get("id"),
         }
-        print("this is the order data ", data)
         response: Response = self.send_request_to_newgas(
             url=f"{settings.order_service_base_url}/ussd/combined_order",
             method="post",
-            headers=self.get_headers(kwargs),
-            json=self.remove_none_fields(data),
+            headers=self.get_headers(user_id, phone),
+            json=data,
         )
         self.handle_response(response=response, success=status.HTTP_200_OK)
         response_data = response.json()
-        print("this is the order response ", response_data)
         return {
             "order_id": response_data.get("transaction").get("order_id"),
             "invoice": response_data.get("transaction").get("invoice_number"),
@@ -316,12 +370,12 @@ class NewgasService:
             "delivery_id": response_data.get("delivery").get("delivery_id"),
         }
 
-    def get_order_details(self, order_id: str, **kwargs) -> dict:
+    def get_order_details(self, user_id: str, phone: str, order_id: str) -> dict:
         """Verify users account in NewGas"""
         response: Response = self.send_request_to_newgas(
             url=f"{settings.order_service_base_url}/order/{order_id}/receipt/details",
             method="get",
-            headers=self.get_headers(kwargs),
+            headers=self.get_headers(user_id, phone),
         )
         self.handle_response(response=response, success=status.HTTP_200_OK)
         response_data = response.json()
@@ -335,7 +389,7 @@ class NewgasService:
             "eta": response_data.get("eta") or none_value,
         }
 
-    def cancel_order(self, order_id: str, **kwargs) -> bool:
+    def cancel_order(self, user_id: str, phone: str, order_id: str) -> bool:
         """Verify users account in NewGas"""
         response: Response = self.send_request_to_newgas(
             url=f"{settings.order_service_base_url}/{order_id}/cancel_order",
@@ -345,7 +399,7 @@ class NewgasService:
                 "cancellation_reason_title": "Other",
                 "cancellation_reason_comment": "-",
             },
-            headers=self.get_headers(kwargs),
+            headers=self.get_headers(user_id, phone),
         )
         self.handle_response(response=response, success=status.HTTP_200_OK)
         return True
@@ -363,12 +417,13 @@ class NewgasService:
         # return response.json()
         return {"id": str(uuid.uuid4())}
 
-    def verify_payment_phone(self, **kwargs) -> bool:
+    def verify_payment_phone(self, user_id: str, phone: str) -> bool:
         """Verify users account in NewGas"""
         response: Response = self.send_request_to_newgas(
-            url=f"{settings.order_service_base_url}/remcash/validate_phone_number?phone_number={kwargs.get('phone')}",  # noqa
+            url=f"{settings.order_service_base_url}/remcash/validate_phone_number",
             method="get",
-            headers=self.get_headers(kwargs),
+            params={"phone_number": phone},
+            headers=self.get_headers(user_id, phone),
         )
         self.handle_response(response=response, success=status.HTTP_200_OK)
         return response.json()
@@ -428,12 +483,12 @@ class NewgasService:
             "refresh_token": data.get("refresh_token"),
         }
 
-    def get_headers(self, obj_data: dict) -> dict:
+    def get_headers(self, user_id: str, phone: str) -> dict:
         token = self.keycloak_auth_service.get_access_token(
-            cache_key=obj_data.get("user_id"),
+            cache_key=user_id,
             access_func=self.get_token,
             refresh_func=self.refresh_token,
-            phone=obj_data.get("phone"),
+            phone=phone,
         )
         headers = {
             "Authorization": f"Bearer {token}",
@@ -452,6 +507,7 @@ class NewgasService:
         headers: Optional[dict] = None,
         json: Optional[dict] = None,
         data: Optional[dict] = None,
+        params: Optional[dict] = None,
     ) -> Response:
         """
         Sends a request to the newgas server.
@@ -480,7 +536,8 @@ class NewgasService:
                 url=url,
                 headers=headers,
                 json=self.remove_none_fields(json) if json else json,
-                data=data,
+                params=self.remove_none_fields(params) if params else params,
+                data=self.remove_none_fields(data) if data else data,
             )
         except exceptions.RequestException as exc:
             raise AppException.InternalServerException(
@@ -511,3 +568,9 @@ class NewgasService:
                 error_code=f"NG-RS-E{response.status_code}",
             )
         return response
+
+    def list_of_dict_to_set(self, data: List[dict]) -> set:
+        return set(tuple(sorted(d.items())) for d in data)
+
+    def set_to_list_of_dict(self, data: set) -> list:
+        return [dict(d) for d in data]

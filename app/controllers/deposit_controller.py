@@ -30,38 +30,58 @@ class DepositController:
         options = ["cash deposit", "cylinder deposit"]
         return header, options
 
-    def cash(self, user_id: str, phone: str):
+    def cash_cylinders(self, user_id: str, phone: str):
         header = "cash deposit is the monetary value paid for the cylinder. select your preferred cylinder size"  # noqa
         (
             newgas_cylinders,
             data_fields,
-        ) = self.newgas_service.get_cash_deposit_cylinders(user_id=user_id, phone=phone)
+        ) = self.newgas_service.get_newgas_cylinders(user_id=user_id, phone=phone)
         return header, newgas_cylinders, data_fields
 
-    def cylinder(self, user_id: str, phone: str):
+    def cash_cylinder_cost_details(
+        self, user_id: str, phone: str, newgas_cylinder: dict
+    ):
+        cost_details, _ = self.newgas_service.order_cost_details(
+            user_id=user_id, phone=phone, newgas_cylinder=newgas_cylinder.get("id")
+        )
+        return {**newgas_cylinder, **cost_details}
+
+    def exchange_cylinders(self, user_id: str, phone: str):
         header = "Select your preferred cylinder size to use as deposit"
         (
             newgas_cylinders,
             data_fields,
-        ) = self.newgas_service.get_cylinder_deposit_cylinders(
-            user_id=user_id, phone=phone
-        )
+        ) = self.newgas_service.get_deposit_cylinders(user_id=user_id, phone=phone)
         return header, newgas_cylinders, data_fields
 
-    def confirm(self, data: dict):
-        deposit_cost_details, data_fields = self.newgas_service.order_cost_details(
-            cylinder=data.get("cylinder_id"),
-            type_=data.get("order_type"),
-            user_id=data.get("user_id"),
-            phone=data.get("phone"),
+    def exchange_cylinder_cost_details(
+        self, user_id: str, phone: str, newgas_cylinder: dict, exchange_cylinder: dict
+    ):
+        cost_details, _ = self.newgas_service.order_cost_details(
+            user_id=user_id,
+            phone=phone,
+            newgas_cylinder=newgas_cylinder.get("id"),
+            exchange_cylinder=exchange_cylinder.get("id"),
+            order_type="exchange",
         )
-        dep_cost = Decimal(deposit_cost_details.get("deposit_cost"))
-        gas_cost = Decimal(deposit_cost_details.get("gas_cost"))
-        delivery_cost = Decimal(data.get("delivery_cost"))
+        return {**newgas_cylinder, **cost_details}
+
+    def customer_cylinders(self, user_id: str, phone: str):
+        (
+            newgas_cylinders,
+            data_fields,
+        ) = self.newgas_service.get_customer_deposits(user_id=user_id, phone=phone)
+        return newgas_cylinders, data_fields
+
+    def summary(self, newgas_cylinder: dict, delivery: dict):
+        dep_cost = Decimal(newgas_cylinder.get("deposit_cost"))
+        payable_amount = Decimal(newgas_cylinder.get("payable_amount"))
+        gas_cost = Decimal(newgas_cylinder.get("gas_cost"))
+        delivery_cost = Decimal(delivery.get("cost"))
         header = [
-            f"Deposit Cost: {data.get('label')} | GHS {dep_cost}",
+            f"Deposit Cost: {newgas_cylinder.get('label')} | GHS {dep_cost}",
             f"Gas Cost: GHS {gas_cost}",
             f"Delivery Charge: GHS {delivery_cost}",
-            f"Total Cost: GHS {sum((dep_cost, gas_cost, delivery_cost))}",
+            f"Total Cost: GHS {round(sum((payable_amount, delivery_cost)), 2)}",
         ]
         return header, ["confirm order"]

@@ -102,26 +102,23 @@ class BaseMenuController:
 
     # noinspection PyMethodMayBeStatic
     def dynamic_menu_option(
-        self,
-        header: Union[str, list],
-        options: List[Union[dict, str]],
-        mapped_fields: list = None,
+        self, header: Union[str, list], options: List[Union[dict, str]] = None
     ):
-        menu, mapper = {"header": header}, {}
-        mapped_fields = mapped_fields or []
+        menu = {"header": header}
         if options:
             for index, option in enumerate(options):
                 if isinstance(option, dict):
                     menu[str(index + 1)] = option.get("label").title()
-                    mapper[str(index + 1)] = {
-                        key: option.get(key) for key in mapped_fields
-                    }
                 else:
                     menu[str(index + 1)] = option.title()
-        # else:
-        #     menu["info"] = "data not found"
         menu["0"] = "Back"
-        return menu, mapper
+        return menu
+
+    def option_mapper(self, data: List[dict], data_fields: list):
+        mapper = {}
+        for index, value in enumerate(data):
+            mapper[str(index + 1)] = {key: value.get(key) for key in data_fields}
+        return mapper
 
     # noinspection PyMethodMayBeStatic
     def ussd_proceed(

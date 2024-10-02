@@ -14,7 +14,7 @@ class PaymentController(BaseMenuController):
     def payment_gateway(self, session: dict, **kwargs):
         session_id = session.get("id")
         self.set_handler(session_id=session_id, method="payment_gateway_option")
-        menu_text, mapper = self.dynamic_menu_option(
+        menu_text = self.dynamic_menu_option(
             header="please choose payment option",
             options=["pay on delivery"],
         )
