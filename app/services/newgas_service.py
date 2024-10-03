@@ -52,7 +52,6 @@ class NewgasService:
 
     def refresh_token(self, refresh_token: str) -> Dict[str, str]:
         """Refresh the access token using a refresh token"""
-
         response: Response = self.send_request_to_newgas(
             url=f"{settings.auth_service_base_url}/customer/refresh_token",
             method="post",
@@ -162,6 +161,7 @@ class NewgasService:
                 }
                 data_fields = list(data.keys())
                 cylinder_data[material].append(data)
+        print("this is the exchange cylinders ", cylinder_data)
         return self.sort_cylinder_by_size(cylinder_data), data_fields
 
     def get_customer_deposits(self, **kwargs) -> tuple:
@@ -179,24 +179,34 @@ class NewgasService:
         # )
         # raise AppException.BadRequestException("ewlrq")
         response_data = [
+            # {
+            #     "customer_deposit_token_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+            #     "id": "6777ab20-dbea-4177-b169-30b669bc62b0",
+            #     "style_description": "string",
+            #     "style_size": "3",
+            #     "material_type": "composite",
+            #     "measuring_unit": "kg",
+            #     "gas_cost": 45.66,
+            #     "deposit": 15,
+            # },
             {
                 "customer_deposit_token_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-                "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+                "id": "a60e20db-1c94-4825-9c8b-822d2a4008ed",
+                "style_description": "string",
+                "style_size": "6",
+                "material_type": "steel",
+                "measuring_unit": "kg",
+                "gas_cost": 34.66,
+                "deposit": 30,
+            },
+            {
+                "customer_deposit_token_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+                "id": "963d6b1f-9ae5-43c9-8fe0-0d283f91211a",
                 "style_description": "string",
                 "style_size": "3",
                 "material_type": "steel",
                 "measuring_unit": "kg",
-                "gas_cost": 45.66,
-                "deposit": 15,
-            },
-            {
-                "customer_deposit_token_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-                "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-                "style_description": "string",
-                "style_size": "12",
-                "material_type": "composite",
-                "measuring_unit": "kg",
-                "gas_cost": 45.66,
+                "gas_cost": 34.66,
                 "deposit": 30,
             },
         ]
@@ -353,6 +363,7 @@ class NewgasService:
             "preferred_delivery_date": str(datetime.now()),
             "preferred_delivery_slot": data.get("delivery_option", {}).get("id"),
         }
+        print("this is the order data ", data)
         response: Response = self.send_request_to_newgas(
             url=f"{settings.order_service_base_url}/ussd/combined_order",
             method="post",
@@ -375,6 +386,25 @@ class NewgasService:
         response: Response = self.send_request_to_newgas(
             url=f"{settings.order_service_base_url}/order/{order_id}/receipt/details",
             method="get",
+            headers=self.get_headers(user_id, phone),
+        )
+        self.handle_response(response=response, success=status.HTTP_200_OK)
+        response_data = response.json()
+        none_value = "111111"
+        return {
+            "order_id": response_data.get("order_id"),
+            "reference": response_data.get("order_unique_number") or none_value,
+            "status": response_data.get("order_status") or none_value,
+            "transaction_id": response_data.get("transaction_id") or none_value,
+            "pin": response_data.get("order_otp") or none_value,
+            "eta": response_data.get("eta") or none_value,
+        }
+
+    def confirm_order(self, user_id: str, phone: str, order_id: str) -> dict:
+        """Verify users account in NewGas"""
+        response: Response = self.send_request_to_newgas(
+            url=f"{settings.order_service_base_url}/{order_id}/confirm_order_with_receipt",
+            method="patch",
             headers=self.get_headers(user_id, phone),
         )
         self.handle_response(response=response, success=status.HTTP_200_OK)

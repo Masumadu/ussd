@@ -1,14 +1,21 @@
 from app.services import NewgasService, RedisService
 
 from .base_menu_controller import BaseMenuController
+from .order_controller import OrderController
 
 
 class PaymentController(BaseMenuController):
     """Serves deposit callbacks"""
 
-    def __init__(self, redis_service: RedisService, newgas_service: NewgasService):
+    def __init__(
+        self,
+        redis_service: RedisService,
+        newgas_service: NewgasService,
+        order_controller: OrderController,
+    ):
         self.redis_service = redis_service
         self.newgas_service = newgas_service
+        self.order_controller = order_controller
         super().__init__(redis_service)
 
     def payment_gateway(self, session: dict, **kwargs):
@@ -24,7 +31,7 @@ class PaymentController(BaseMenuController):
         selected_option = session.get("current_input")
         session_id = session.get("id")
         if selected_option == "1":
-            return self._pay_on_delivery(session_id)
+            return self._pay_on_delivery(session)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
         else:
@@ -80,15 +87,58 @@ class PaymentController(BaseMenuController):
             session_id=session_id, prompt="_pay_from_account_balance"
         )
 
-    def _pay_on_delivery(self, session_id):
+    def _pay_on_delivery(self, session: dict):
+        confirmed_order = self.create_order(session)
         menu_text = {
             "header": [
                 "Order Placed, Thank You !\n",
-                "Order ID:123456",
-                "Transaction ID: T1234567",
-                "Order Status: Confirmed",
-                "Pin: 1234",
-                "Estimated delivery: Wed 05, 12 PM",
+                f"Order ID: {confirmed_order.get('order_id')}",
+                f"Transaction ID: {confirmed_order.get('transaction_id')}",
+                f"Order Status: {confirmed_order.get('status')}",
+                f"Pin: {confirmed_order.get('pin')}",
+                f"Estimated delivery: {confirmed_order.get('eta')}",
             ]
         }
-        return self.ussd_end(session_id=session_id, menu=menu_text)
+        return self.ussd_end(session_id=session.get("id"), menu=menu_text)
+
+    def create_order(self, session: dict):
+        newgas_data = session.get("newgas")
+        newgas_order = self.newgas_service.place_order(
+            data=newgas_data,
+            user_id=newgas_data.get("user_id"),
+            phone=newgas_data.get("phone"),
+        )
+        session = self.newgas_data(session.get("id"), {"order": newgas_order})
+        order_log = self.order_controller.log_order(
+            data={
+                "user_id": session.get("user_id"),
+                "type": newgas_data.get("order_type"),
+                "payable_amount": newgas_order.get("payable_amount"),
+                "newgas_order": newgas_order.get("order_id"),
+            }
+        )
+        self.order_controller.log_order_item(
+            data={
+                "user_id": session.get("user_id"),
+                "order_id": order_log.id,
+                "cylinder_id": newgas_order.get("cylinder_id"),
+                "material_type": newgas_data.get("newgas_cylinder").get("material"),
+                "measuring_unit": newgas_data.get("newgas_cylinder").get("unit"),
+                "weight": newgas_data.get("newgas_cylinder").get("size"),
+                "quantity": newgas_data.get("quantity"),
+            }
+        )
+        self.order_controller.log_order_delivery(
+            data={
+                "user_id": session.get("user_id"),
+                "order_id": order_log.id,
+                "type": newgas_data.get("delivery").get("type"),
+                "time_slot": newgas_data.get("delivery_option", {}).get("label"),
+                "newgas_order_delivery": newgas_order.get("delivery_id"),
+            }
+        )
+        return self.newgas_service.confirm_order(
+            user_id=newgas_data.get("user_id"),
+            phone=newgas_data.get("phone"),
+            order_id=newgas_order.get("order_id"),
+        )

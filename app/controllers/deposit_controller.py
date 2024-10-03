@@ -73,6 +73,7 @@ class DepositController:
         ) = self.newgas_service.get_customer_deposits(user_id=user_id, phone=phone)
         return newgas_cylinders, data_fields
 
+    # noinspection PyMethodMayBeStatic
     def summary(self, newgas_cylinder: dict, delivery: dict):
         dep_cost = Decimal(newgas_cylinder.get("deposit_cost"))
         payable_amount = Decimal(newgas_cylinder.get("payable_amount"))
