@@ -2,11 +2,12 @@ from fastapi import status
 from fastapi.responses import JSONResponse
 
 
-def exception_message(error: str, message: str):
+def exception_message(error: str, message: str, error_code: str = None):
     """
     Exception message returned by the application when an error occurs
     :param error: the type error type
     :param message: the error message
+    :param error_code: the error code
     """
     return {"error": error, "error_message": message}
 

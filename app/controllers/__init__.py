@@ -6,6 +6,7 @@ from .deposit_controller import DepositController
 from .mtn_ussd_controller import MtnUssdController
 from .order_controller import OrderController
 from .payment_controller import PaymentController
+from .purchase_controller import PurchaseController
 from .refill_controller import RefillController
 from .registered_user_controller import RegisteredUserController
 from .subscription_controller import SubscriptionController

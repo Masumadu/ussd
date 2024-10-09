@@ -126,7 +126,13 @@ class KeycloakAuthService(AuthServiceInterface):
         )
         return response.json()
 
-    def get_access_token(self, cache_key: str, func: Callable, **func_args) -> str:
+    def get_access_token(
+        self,
+        cache_key: str,
+        access_func: Callable,
+        refresh_func: Callable,
+        **kwargs,
+    ) -> str:
         """
         Login as a client into Keycloak and retrieve access token.
         """
@@ -134,7 +140,7 @@ class KeycloakAuthService(AuthServiceInterface):
         token_data: str = self.redis_service.get(cache_key)
         if not token_data:
             # request for new token data
-            token_data: dict = func(**func_args)
+            token_data: dict = access_func(**kwargs)
         else:
             # deserialize the token data
             token_data: dict = json.loads(token_data)
@@ -143,11 +149,12 @@ class KeycloakAuthService(AuthServiceInterface):
                 return token_data.get("access_token")
             else:
                 try:
-                    token_data: dict = self.refresh_token(
-                        token_data.get("refresh_token")
-                    )
+                    # token_data: dict = self.refresh_token(
+                    #     token_data.get("refresh_token")
+                    # )
+                    token_data: dict = refresh_func(token_data.get("refresh_token"))
                 except AppException.BadRequestException:
-                    token_data: dict = func(**func_args)
+                    token_data: dict = access_func(**kwargs)
         # cache token data on redis
         self.redis_service.set(cache_key, json.dumps(token_data), 900)
         return token_data.get("access_token")
@@ -165,7 +172,8 @@ class KeycloakAuthService(AuthServiceInterface):
     def get_headers(self) -> dict:
         access_token = self.get_access_token(
             cache_key=CLIENT_SECRET,
-            func=self.get_token,
+            access_func=self.get_token,
+            refresh_func=self.refresh_token,
         )
         print(access_token)
         return {
@@ -210,6 +218,7 @@ class KeycloakAuthService(AuthServiceInterface):
             if response.status_code >= 300:
                 raise AppException.InternalServerException(
                     error_message=f"KeycloakError({response.json()})",
+                    error_code=f"NG-KCRS-E{response.status_code}",
                     context=get_error_context(
                         module=__name__,
                         method=inspect.currentframe().f_code.co_name,
@@ -222,6 +231,7 @@ class KeycloakAuthService(AuthServiceInterface):
         except exceptions.RequestException as exc:
             raise AppException.InternalServerException(
                 error_message=f"KeycloakError({exc})",
+                error_code="NG-KCRQ-E500",
                 context=get_error_context(
                     exc_class=get_full_class_name(exc),
                     module=__name__,

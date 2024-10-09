@@ -21,11 +21,13 @@ class SessionHandler(RedisService):
     ):
         session = self.get(session_id)
         logger.info(f"users session {session}")
-        phone = internation_format(phone)
+        local, international = validate_phone(phone)
+        print("this is the number ", local, international)
         if not session:
             session = {
                 "id": session_id,
-                "phone": phone,
+                "phone_local": local,
+                "phone": international,
                 "current_input": user_input,
                 **kwargs,
             }
@@ -113,7 +115,7 @@ class AirtelTigoSessionHandler(SessionHandler):
             )
 
 
-def internation_format(phone_number: str):
+def validate_phone(phone_number: str):
     # reminder: split regex into local and international format
     split_regex = RegularExpressionEnum.phone_number.value.split("|")
     # reminder: check if phone number is in local format
@@ -122,7 +124,6 @@ def internation_format(phone_number: str):
     international_format = re.fullmatch("|".join(split_regex[2:]), phone_number)
     if not local_format and not international_format:
         raise AppException.ValidationException("invalid phone number format")
-    # reminder: convert local format to international format
-    if local_format:
-        phone_number = re.sub(r"^0", "233", phone_number)
-    return phone_number
+    international = re.sub(r"(^0)|(^233)", "+233", phone_number)
+    local = re.sub(r"^\+?233", "0", phone_number)
+    return local, international

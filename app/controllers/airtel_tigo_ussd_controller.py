@@ -24,6 +24,7 @@ class AirtelTigoUssdController(BaseMenuController):
         )
 
     def start(self, session_id: str, user: Union[UserModel, None]):
+        """Serves the menu for the ussd flow"""
         if not user:
             return self.unregistered_user(session_id=session_id)
         elif not user.is_kyc_completed:
@@ -31,20 +32,20 @@ class AirtelTigoUssdController(BaseMenuController):
         return self.registered_user(session_id=session_id, user=user)
 
     def unregistered_user(self, session_id: str):
-        """serves the home menu for unregistered users"""
+        """serves the base menu for unregistered users"""
         return self.unregistered_user_controller.start(
             session_id=session_id, telco_ussd_service=self.telco_ussd_service
         )
 
     def unverified_user(self, session_id: str):
-        """serves the home menu fore registered but unverified users"""
+        """serves the base menu fore registered but unverified users"""
         self.set_handler(session_id=session_id, method="_review")
         return self.unregistered_user_controller.start(
             session_id=session_id, telco_ussd_service=self.telco_ussd_service
         )
 
     def registered_user(self, session_id: str, user: UserModel):
-        """serves the home menu for registered users"""
+        """serves the base menu for registered users"""
         return self.registered_user_controller.start(
             session_id=session_id, telco_ussd_service=self.telco_ussd_service, user=user
         )
