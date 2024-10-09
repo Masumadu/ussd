@@ -74,13 +74,33 @@ class DepositController:
         return newgas_cylinders, data_fields
 
     # noinspection PyMethodMayBeStatic
-    def summary(self, newgas_cylinder: dict, delivery: dict):
+    def cash_summary(self, newgas_cylinder: dict, delivery: dict):
         dep_cost = Decimal(newgas_cylinder.get("deposit_cost"))
         payable_amount = Decimal(newgas_cylinder.get("payable_amount"))
         gas_cost = Decimal(newgas_cylinder.get("gas_cost"))
         delivery_cost = Decimal(delivery.get("cost"))
         header = [
-            f"Deposit Cost: {newgas_cylinder.get('label')} | GHS {dep_cost}",
+            f"Deposit Cylinder: {newgas_cylinder.get('label')} | GHS {dep_cost}",
+            f"Gas Cost: GHS {gas_cost}",
+            f"Delivery Charge: GHS {delivery_cost}",
+            f"Total Cost: GHS {round(sum((payable_amount, delivery_cost)), 2)}",
+        ]
+        return header, ["confirm order"]
+
+    # noinspection PyMethodMayBeStatic
+    def exchange_summary(
+        self, exchange_cylinder: dict, newgas_cylinder: dict, delivery: dict
+    ):
+        exchange_cost = newgas_cylinder.get("exchange_deposit_cost")
+        newgas_cost = newgas_cylinder.get("original_deposit_cost")
+        top_up = Decimal(newgas_cylinder.get("deposit_cost"))
+        payable_amount = Decimal(newgas_cylinder.get("payable_amount"))
+        gas_cost = Decimal(newgas_cylinder.get("gas_cost"))
+        delivery_cost = Decimal(delivery.get("cost"))
+        header = [
+            f"Deposit Cylinder: {exchange_cylinder.get('label')} | GHS {exchange_cost}",
+            f"NewGas Cylinder: {newgas_cylinder.get('label')} | GHS {newgas_cost}",
+            f"Top Up: GHS {top_up}",
             f"Gas Cost: GHS {gas_cost}",
             f"Delivery Charge: GHS {delivery_cost}",
             f"Total Cost: GHS {round(sum((payable_amount, delivery_cost)), 2)}",

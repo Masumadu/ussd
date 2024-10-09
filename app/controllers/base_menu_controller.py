@@ -39,33 +39,15 @@ class BaseMenuController:
 
     # noinspection PyMethodMayBeStatic
     def unregistered_user_menu(self) -> dict:
-        """serves the home menu unregistered users"""
+        """returns menu for unregistered users"""
         return {
             "header": ["Welcome to NewGas", "Simply follow the prompt to get started"],
             "1": "Registration",
         }
 
     # noinspection PyMethodMayBeStatic
-    # def registered_user_menu(self, session_id: str) -> dict:
-    #     """serves the home menu for registered users"""
-    #     if self.get_user_data(session_id=session_id).deposit:
-    #         return {
-    #             "header": "Welcome to NewGas,",
-    #             "1": "Refill",
-    #             "2": "Order Status",
-    #             "3": "Account Balance",
-    #             "4": "Upgrade",
-    #             "5": "Contact Customer Care",
-    #         }
-    #     return {
-    #         "header": "Welcome to NewGas,",
-    #         "1": "Make Deposit",
-    #         "2": "Order Status",
-    #         "3": "Account Balance",
-    #         "4": "Contact Customer Care",
-    #     }
     def registered_user_menu(self, session_id: str) -> dict:
-        """serves the home menu for registered users"""
+        """returns the menu for registered users"""
         return {
             "header": "Welcome to NewGas,",
             "1": "Place Order",
@@ -76,13 +58,14 @@ class BaseMenuController:
 
     # noinspection PyMethodMayBeStatic
     def unverified_user_menu(self) -> dict:
-        """serves the home menu for registered but unverified users"""
+        """returns the menu for registered but unverified users"""
         return {
             "header": "Your onboarding is currently under process and our onboarding Agent will contact you shortly. Kindly contact customer service (020040090) if you don't receive a response within next 24 hours."  # noqa
         }
 
     # noinspection PyMethodMayBeStatic
     def format_menu(self, menu: dict):
+        """format the ussd menu for displaying"""
         menu_text = ""
         for key, value in menu.items():
             if key == "header":
@@ -104,6 +87,7 @@ class BaseMenuController:
     def dynamic_menu_option(
         self, header: Union[str, list], options: List[Union[dict, str]] = None
     ):
+        """generate the menu for dynamic options"""
         menu = {"header": header}
         if options:
             for index, option in enumerate(options):
@@ -115,6 +99,7 @@ class BaseMenuController:
         return menu
 
     def option_mapper(self, data: List[dict], data_fields: list):
+        """maps the ussd options to their respective data"""
         mapper = {}
         for index, value in enumerate(data):
             mapper[str(index + 1)] = {key: value.get(key) for key in data_fields}
@@ -141,7 +126,7 @@ class BaseMenuController:
         return self.telco_ussd_service.end(menu=self.format_menu(menu), session=session)
 
     def ussd_error(self, session_id: str, err_code: str):
-        """ends the ussd flow"""
+        """shows an error and ends the ussd flow"""
         session = self.get_session(session_id)
         self.redis_service.delete(session_id)
         return self.telco_ussd_service.end(
@@ -157,7 +142,7 @@ class BaseMenuController:
         prompt: str,
         msg: str = "invalid input, please try again.",
     ):
-        """returns the previous prompt"""
+        """retry current prompt upon invalid user input"""
         prompt, session = self.replay_prompt(session_id=session_id, prompt=prompt)
         if session.get("replay").get(prompt) > 2:
             return self.ussd_end(
@@ -176,7 +161,7 @@ class BaseMenuController:
         return getattr(self, prompt)()
 
     def execute(self, session_id: str, **kwargs):
-        """returns the next prompt"""
+        """returns the next menu"""
         session = self.get_session(session_id=session_id)
         return getattr(self, session.get("handler"))(session=session, **kwargs)
 
@@ -191,7 +176,7 @@ class BaseMenuController:
         return json.loads(self.redis_service.get(session_id))
 
     def set_handler(self, session_id: str, method: str):
-        """set the handler to process the prompt"""
+        """set the handler to process the user next request"""
         return self.update_session(session_id=session_id, obj_in={"handler": method})
 
     def update_session(self, session_id: str, obj_in: dict):
@@ -203,7 +188,7 @@ class BaseMenuController:
         return session
 
     def newgas_data(self, session_id: str, obj_in: dict):
-        """update the user session parameters"""
+        """update the user newgas data"""
         session = self.get_session(session_id)
         new_data = {"newgas": {**session.get("newgas"), **obj_in}}
         return self.update_session(session_id, new_data)
@@ -230,7 +215,7 @@ class BaseMenuController:
         return self.update_session(session_id, {"retry_prompt": prompt})
 
     def replay_prompt(self, session_id: str, prompt: str = None, reset: bool = False):
-        """show the immediate prompt"""
+        """reshow the prompt to the user"""
         session = self.get_session(session_id)
         if reset:
             replay = {}

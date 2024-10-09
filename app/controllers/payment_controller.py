@@ -92,7 +92,7 @@ class PaymentController(BaseMenuController):
         menu_text = {
             "header": [
                 "Order Placed, Thank You !\n",
-                f"Order ID: {confirmed_order.get('order_id')}",
+                f"Order ID: {confirmed_order.get('reference')}",
                 f"Transaction ID: {confirmed_order.get('transaction_id')}",
                 f"Order Status: {confirmed_order.get('status')}",
                 f"Pin: {confirmed_order.get('pin')}",
@@ -103,11 +103,13 @@ class PaymentController(BaseMenuController):
 
     def create_order(self, session: dict):
         newgas_data = session.get("newgas")
+        print("now playing order")
         newgas_order = self.newgas_service.place_order(
             data=newgas_data,
             user_id=newgas_data.get("user_id"),
             phone=newgas_data.get("phone"),
         )
+        print("order is placed ", newgas_order)
         session = self.newgas_data(session.get("id"), {"order": newgas_order})
         order_log = self.order_controller.log_order(
             data={
@@ -117,6 +119,7 @@ class PaymentController(BaseMenuController):
                 "newgas_order": newgas_order.get("order_id"),
             }
         )
+        print("order is logged")
         self.order_controller.log_order_item(
             data={
                 "user_id": session.get("user_id"),
@@ -128,6 +131,7 @@ class PaymentController(BaseMenuController):
                 "quantity": newgas_data.get("quantity"),
             }
         )
+        print("order item is logged")
         self.order_controller.log_order_delivery(
             data={
                 "user_id": session.get("user_id"),

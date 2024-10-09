@@ -1,5 +1,4 @@
 import inspect
-import uuid
 from collections import defaultdict
 from datetime import datetime
 from operator import itemgetter
@@ -31,8 +30,7 @@ class NewgasService:
         self.keycloak_auth_service = keycloak_auth_service
 
     def get_token(self, phone: str) -> Dict[str, str]:
-        """Get token from NewGas"""
-
+        """Get user access token from NewGas"""
         response: Response = self.send_request_to_newgas(
             url=f"{settings.auth_service_base_url}/ussd/login_ussd",
             method="post",
@@ -51,7 +49,7 @@ class NewgasService:
         }
 
     def refresh_token(self, refresh_token: str) -> Dict[str, str]:
-        """Refresh the access token using a refresh token"""
+        """Refresh the user's access token"""
         response: Response = self.send_request_to_newgas(
             url=f"{settings.auth_service_base_url}/customer/refresh_token",
             method="post",
@@ -78,7 +76,7 @@ class NewgasService:
         return response.json()
 
     def get_customer_address(self, phone: str) -> tuple:
-        """Verify users account in NewGas"""
+        """Retrieve users account address in NewGas"""
         addresses, data_fields = [], []
         customer_data = self.get_customer_data(phone)
         customer_addresses = customer_data.get("addresses", [])
@@ -111,7 +109,7 @@ class NewgasService:
         return response.json()
 
     def get_newgas_cylinders(self, user_id: str, phone: str) -> tuple:
-        """Verify users account in NewGas"""
+        """Retrieve NewGas branded cylinders"""
         cylinder_data, data_fields = defaultdict(list), []
         response: Response = self.send_request_to_newgas(
             url=f"{settings.product_service_base_url}/productstyles/productstyles_cylinders/",  # noqa
@@ -120,7 +118,6 @@ class NewgasService:
             headers=self.get_headers(user_id, phone),
         )
         self.handle_response(response=response, success=status.HTTP_200_OK)
-
         for key, value in response.json().items():
             material: str = value.get("product_style_material")
             size: str = value.get("product_weight")
@@ -138,7 +135,7 @@ class NewgasService:
         return self.sort_cylinder_by_size(cylinder_data), data_fields
 
     def get_deposit_cylinders(self, user_id: str, phone: str) -> tuple:
-        """Verify users account in NewGas"""
+        """Retrieve unbranded cylinders from NewGas system"""
         cylinder_data, data_fields = defaultdict(list), []
         response: Response = self.send_request_to_newgas(
             url=f"{settings.product_service_base_url}/exchangeproductstyles/exchangeproductstyles_cylinders/",  # noqa
@@ -161,7 +158,6 @@ class NewgasService:
                 }
                 data_fields = list(data.keys())
                 cylinder_data[material].append(data)
-        print("this is the exchange cylinders ", cylinder_data)
         return self.sort_cylinder_by_size(cylinder_data), data_fields
 
     def get_customer_deposits(self, **kwargs) -> tuple:
@@ -225,16 +221,12 @@ class NewgasService:
             }
             data_fields = list(data.keys())
             customer_deposits[material].append(data)
-        # print("this is the cylinder data ", self.sort_cylinder_by_size(cylinder_data))
         return self.sort_cylinder_by_size(customer_deposits), data_fields
 
     def get_refill_cylinders(self, customer_deposits: list, **kwargs) -> tuple:
-        """Verify users account in NewGas"""
+        """Retrieve NewGas branded cylinder user is qualified to refill"""
         refill_cylinders = defaultdict(list)
-        # customer_deposits, _ = self.get_customer_deposits(**kwargs)
-        pprint(customer_deposits)
         newgas_cylinders, data_fields = self.get_newgas_cylinders(**kwargs)
-        pprint(newgas_cylinders)
         for deposit in customer_deposits:
             dep_material = deposit.get("material").lower()
             dep_size = int(deposit.get("size"))
@@ -251,11 +243,8 @@ class NewgasService:
 
     def get_upgrade_cylinders(self, customer_deposits: list, **kwargs) -> tuple:
         """Verify users account in NewGas"""
-        refill_cylinders = defaultdict(list)
-        # customer_deposits, _ = self.get_customer_deposits(**kwargs)
-        pprint(customer_deposits)
+        upgrade_cylinders = defaultdict(list)
         newgas_cylinders, data_fields = self.get_newgas_cylinders(**kwargs)
-        pprint(newgas_cylinders)
         for deposit in customer_deposits:
             dep_material = deposit.get("material").lower()
             dep_size = int(deposit.get("size"))
@@ -266,10 +255,9 @@ class NewgasService:
                     cylinder["gas_cost"] = deposit.get("gas_cost")
                     cylinder["deposit_cost"] = deposit.get("deposit_cost")
                     data_fields = list(cylinder.keys())
-                    if cylinder not in refill_cylinders.get(dep_material, []):
-                        refill_cylinders[dep_material].append(cylinder)
-        pprint(refill_cylinders)
-        return self.sort_cylinder_by_size(refill_cylinders), data_fields
+                    if cylinder not in upgrade_cylinders.get(dep_material, []):
+                        upgrade_cylinders[dep_material].append(cylinder)
+        return self.sort_cylinder_by_size(upgrade_cylinders), data_fields
 
     # noinspection PyMethodMayBeStatic
     def sort_cylinder_by_size(self, cylinders: dict):
@@ -280,7 +268,7 @@ class NewgasService:
         return sorted_cylinders
 
     def get_delivery_type(self, user_id: str, phone: str) -> tuple:
-        """Verify users account in NewGas"""
+        """Retrieve delivery type from NewGas system"""
         delivery_types, data_fields = [], []
         response: Response = self.send_request_to_newgas(
             url=f"{settings.order_service_base_url}/delivery_type",
@@ -303,7 +291,7 @@ class NewgasService:
         return delivery_types, data_fields
 
     def get_regular_delivery_time_slots(self, user_id: str, phone: str) -> tuple:
-        """Verify users account in NewGas"""
+        """Retrieve time slots from NewGas system"""
         time_slots, data_fields = [], []
         response: Response = self.send_request_to_newgas(
             url=f"{settings.location_service_base_url}/timeslots",
@@ -332,7 +320,7 @@ class NewgasService:
         exchange_cylinder: str = None,
         order_type: str = "new",
     ) -> tuple:
-        """Verify users account in NewGas"""
+        """Calculate user's order cost from NewGas system"""
         response: Response = self.send_request_to_newgas(
             url=f"{settings.product_service_base_url}/customers/cost_details_by_product_style/",
             method="get",
@@ -348,7 +336,7 @@ class NewgasService:
         return response_data, list(response_data.keys())
 
     def place_order(self, user_id: str, phone: str, data: dict) -> dict:
-        """Verify users account in NewGas"""
+        """Place user's order in NewGas system"""
         data = {
             "customer_id": user_id,
             "customer_phone": phone,
@@ -363,7 +351,6 @@ class NewgasService:
             "preferred_delivery_date": str(datetime.now()),
             "preferred_delivery_slot": data.get("delivery_option", {}).get("id"),
         }
-        print("this is the order data ", data)
         response: Response = self.send_request_to_newgas(
             url=f"{settings.order_service_base_url}/ussd/combined_order",
             method="post",
@@ -382,7 +369,7 @@ class NewgasService:
         }
 
     def get_order_details(self, user_id: str, phone: str, order_id: str) -> dict:
-        """Verify users account in NewGas"""
+        """Retrieve user's order details from NewGas system"""
         response: Response = self.send_request_to_newgas(
             url=f"{settings.order_service_base_url}/order/{order_id}/receipt/details",
             method="get",
@@ -401,7 +388,8 @@ class NewgasService:
         }
 
     def confirm_order(self, user_id: str, phone: str, order_id: str) -> dict:
-        """Verify users account in NewGas"""
+        """Confirm user's order in NewGas system"""
+        print("this is the order id ", order_id)
         response: Response = self.send_request_to_newgas(
             url=f"{settings.order_service_base_url}/{order_id}/confirm_order_with_receipt",
             method="patch",
@@ -409,18 +397,114 @@ class NewgasService:
         )
         self.handle_response(response=response, success=status.HTTP_200_OK)
         response_data = response.json()
-        none_value = "111111"
+        receipt_data = response_data.get("order_receipt_details", {})
+        # res = {
+        #     "confirm_order": {
+        #         "cancellation_reason_title": null,
+        #         "cancellation_reason_comment": null,
+        #         "is_active": null,
+        #         "is_deleted": false,
+        #         "ng_id": null,
+        #         "invoice_url": null,
+        #         "cart_type": "product",
+        #         "deleted_by": null,
+        #         "id": "4f8f8018-ae55-4534-93f3-c10c97637586",
+        #         "order_type": null,
+        #         "deleted_at": null,
+        #         "cancelled_by": null,
+        #         "updated_by": null,
+        #         "order_status": "confirmed",
+        #         "order_unique_number": "101905",
+        #         "updated_at": "2024-10-09T08:40:44.381671+00:00",
+        #         "created_by": null,
+        #         "customer_id": "cec411ea-e84c-49ac-b6a6-efb32dcba398",
+        #         "created_at": "2024-10-09T08:40:43.996922+00:00"
+        #     },
+        #     "order_receipt_details": {
+        #         "phone": "+233246687540",
+        #         "first_name": "CHRISTIANK",
+        #         "last_name": "SOWADA",
+        #         "address": {
+        #             "id": "81d5f8c0-7ca6-479d-9346-750eaf01d0b4",
+        #             "address_code": "GA4541507",
+        #             "longitude": "-0.178966752935517",
+        #             "latitude": "5.64751342331471",
+        #             "region": "Greater Accra",
+        #             "district": "Ayawaso West",
+        #             "area": "UNIVERSITY OF GHANA-LEGON",
+        #             "street": "J.J. Rawlings Avenue",
+        #             "post_code": "GA454",
+        #             "is_active": true,
+        #             "source": null,
+        #             "created_by": null,
+        #             "deleted_by": null,
+        #             "updated_by": null,
+        #             "created_at": "2024-01-30T10:09:39.285436+00:00",
+        #             "updated_at": "2024-01-30T10:09:39.285436+00:00",
+        #             "deleted_at": null,
+        #             "is_deleted": false
+        #         },
+        #         "from": "Greater Accra",
+        #         "seller_name": "Newgas",
+        #         "seller_address": "House No. 8, 2nd Rangoon Close Cantonments, Accra",
+        #         "seller_phone": "+233 302 567 888",
+        #         "order_status": "confirmed",
+        #         "order_created_date": "2024-10-09",
+        #         "order_created_time": "08:40 AM",
+        #         "order_id": "4f8f8018-ae55-4534-93f3-c10c97637586",
+        #         "order_unique_number": "101905",
+        #         "transaction_id": null,
+        #         "order_items_data": [
+        #             {
+        #                 "style_name": "3KG cylinder",
+        #                 "quantity": 1,
+        #                 "deposit": 50,
+        #                 "gas_cost": 28.5,
+        #                 "total_cost": 78.5,
+        #                 "order_type": "ab585c89-524b-4173-914e-122dc5cd1eff",
+        #                 "material_type": "Steel"
+        #             }
+        #         ],
+        #         "delivery_charge": 0,
+        #         "total_payable_amount": 78.5,
+        #         "invoice_number": "INV-1874",
+        #         "transaction_data": {
+        #             "payable_amount": 78.5,
+        #             "is_active": true,
+        #             "order_id": "4f8f8018-ae55-4534-93f3-c10c97637586",
+        #             "paid_amount": 0,
+        #             "deleted_at": null,
+        #             "id": "290125fc-78c0-4126-a88d-fa28d2846353",
+        #             "refund_breakdown": null,
+        #             "is_deleted": false,
+        #             "invoice_number": "INV-1874",
+        #             "refund_amount": 0,
+        #             "created_by": null,
+        #             "transaction_id": null,
+        #             "refund_destination": null,
+        #             "updated_by": null,
+        #             "transaction_meta": null,
+        #             "created_at": "2024-10-09T08:40:43.996922+00:00",
+        #             "deleted_by": null,
+        #             "transaction_type": "cash_on_delivery",
+        #             "updated_at": "2024-10-09T08:40:43.996922+00:00",
+        #             "payment_status": "pending",
+        #             "failure_reason": null
+        #         },
+        #         "order_otp": "6690"
+        #     }
+        # }
         return {
-            "order_id": response_data.get("order_id"),
-            "reference": response_data.get("order_unique_number") or none_value,
-            "status": response_data.get("order_status") or none_value,
-            "transaction_id": response_data.get("transaction_id") or none_value,
-            "pin": response_data.get("order_otp") or none_value,
-            "eta": response_data.get("eta") or none_value,
+            "order_id": receipt_data.get("order_id"),
+            "reference": receipt_data.get("order_unique_number"),
+            "status": receipt_data.get("order_status"),
+            "transaction_id": receipt_data.get("transaction_id"),
+            "pin": receipt_data.get("order_otp"),
+            "eta": response_data.get("eta"),
         }
 
     def cancel_order(self, user_id: str, phone: str, order_id: str) -> bool:
-        """Verify users account in NewGas"""
+        """Cancel user's order in NewGas system"""
         response: Response = self.send_request_to_newgas(
             url=f"{settings.order_service_base_url}/{order_id}/cancel_order",
             method="patch",
@@ -433,85 +517,6 @@ class NewgasService:
         )
         self.handle_response(response=response, success=status.HTTP_200_OK)
         return True
-
-    def customer_depos(self, obj_data: dict) -> dict:
-        """Verify users account in NewGas"""
-        # response: Response = self.send_request_to_newgas(
-        #     url=f"{USER_DETAIL_URL}/{obj_data.get('phone')}", method="get",
-        # )
-        # self.handle_response(
-        #     response=response,
-        #     success=status.HTTP_200_OK,
-        #     failure=[status.HTTP_404_NOT_FOUND]
-        # )
-        # return response.json()
-        return {"id": str(uuid.uuid4())}
-
-    def verify_payment_phone(self, user_id: str, phone: str) -> bool:
-        """Verify users account in NewGas"""
-        response: Response = self.send_request_to_newgas(
-            url=f"{settings.order_service_base_url}/remcash/validate_phone_number",
-            method="get",
-            params={"phone_number": phone},
-            headers=self.get_headers(user_id, phone),
-        )
-        self.handle_response(response=response, success=status.HTTP_200_OK)
-        return response.json()
-
-    def create_cash_deposit_order(self, data: dict) -> Dict[str, str]:
-        """
-        Refresh the access token using a refresh token.
-
-        :return: A dictionary containing the token and refresh token.
-        :rtype: dict[str, str]
-        :raises AssertionError: If the refresh token is missing.
-        """
-
-        response: Response = self.send_request_to_newgas(
-            method="post", url="url", data=data
-        )
-        data: Dict[str, str] = response.json()
-        return {
-            "access_token": data.get("access_token"),
-            "refresh_token": data.get("refresh_token"),
-        }
-
-    def create_refill_order(self, data: dict) -> Dict[str, str]:
-        """Refresh the access token using a refresh token"""
-
-        response: Response = self.send_request_to_newgas(
-            method="post", url="url", data=data
-        )
-        data: Dict[str, str] = response.json()
-        return {
-            "access_token": data.get("access_token"),
-            "refresh_token": data.get("refresh_token"),
-        }
-
-    def user_upgrade(self, obj_data: dict) -> dict:
-        """Verify users account in NewGas"""
-        response: Response = self.send_request_to_newgas(
-            url=f"{'USER_DETAIL_URL'}/{obj_data.get('phone')}",
-            method="get",
-        )
-        self.handle_response(
-            response=response,
-            success=status.HTTP_200_OK,
-            failure=[status.HTTP_404_NOT_FOUND],
-        )
-        return response.json()
-
-    def upgrade_user_deposit(self, data: dict) -> Dict[str, str]:
-        """Refresh the access token using a refresh token"""
-
-        response: Response = self.send_request_to_newgas(
-            method="post", url="url", data=data
-        )
-        data: Dict[str, str] = response.json()
-        return {
-            "access_token": data.get("access_token"),
-            "refresh_token": data.get("refresh_token"),
-        }
 
     def get_headers(self, user_id: str, phone: str) -> dict:
         token = self.keycloak_auth_service.get_access_token(
@@ -593,8 +598,12 @@ class NewgasService:
                 error_message=f"NewGasRequestError{response.status_code, response.json()}"
             )
         elif response.status_code != success:
+            try:
+                response_data = response.json()
+            except Exception:
+                response_data = response.text
             raise AppException.InternalServerException(
-                error_message=f"NewGasRequestError{response.status_code, response.json()}",
+                error_message=f"NewGasRequestError{response.status_code, response_data}",
                 error_code=f"NG-RS-E{response.status_code}",
             )
         return response
