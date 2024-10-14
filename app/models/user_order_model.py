@@ -14,4 +14,3 @@ class UserOrderModel(Base, BaseModel):
     type = sa.Column(sa.String)
     payable_amount = sa.Column(sa.Numeric)
     newgas_order = sa.Column(sa.String, index=True)
-    is_current = sa.Column(sa.Boolean, default=True)

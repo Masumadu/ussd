@@ -9,7 +9,7 @@ from .base_menu_controller import BaseMenuController
 
 
 class UnregisteredUserController(BaseMenuController):
-    """Serves registration callbacks"""
+    """Serves the menu for unregistered users flow"""
 
     def __init__(
         self,
@@ -25,80 +25,76 @@ class UnregisteredUserController(BaseMenuController):
         super().__init__(redis_service)
 
     def start(self, session_id: str, telco_ussd_service):
+        """Serves the appropriate menu"""
         self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
         self.init_flow(session=session, handler=session.get("handler"))
         return self.execute(session_id=session_id)
 
     def _home(self, session: dict, **kwargs):
+        """Serves the home menu"""
         self.set_handler(method="_home_option", session_id=session.get("id"))
         return self.ussd_proceed(
             menu=self.unregistered_user_menu(), session_id=session.get("id"), **kwargs
         )
 
     def _home_option(self, session: dict):
+        """Handles input on the home menu"""
         selected_option = session.get("current_input")
         if selected_option == "1":
             return self._get_name(session=session)
         return self.ussd_retry(session_id=session.get("id"), prompt="_home")
 
     def _get_name(self, session: dict):
+        """Serves the menu for name"""
         self.set_handler(session_id=session.get("id"), method="_get_name_option")
-        return self.ussd_proceed(
-            menu={"header": ["Enter Name:"]}, session_id=session.get("id")
-        )
+        menu_text = self.dynamic_menu_option(header=["enter name:"])
+        return self.ussd_proceed(menu=menu_text, session_id=session.get("id"))
 
     def _get_name_option(self, session: dict):
+        """Handles the input on the name menu"""
         user_input: str = session.get("current_input")
         session_id = session.get("id")
         if not re.match(RegularExpressionEnum.name.value, user_input.strip()):
-            return self.ussd_end(
-                session_id=session_id,
-                menu={
-                    "header": [
-                        "Format of name entered is invalid.\nPlease check and try again"
-                    ]
-                },
+            menu_text = self.dynamic_menu_option(
+                header=[
+                    "Format of name entered is invalid.\nPlease check and try again"
+                ]
             )
+            return self.ussd_end(session_id=session_id, menu=menu_text)
         session["name"] = user_input
         self.update_session(session_id, session)
         return self._get_address(session=session)
 
     def _get_address(self, session: dict):
+        """Serves the menu for address"""
         self.set_handler(session_id=session.get("id"), method="_get_address_option")
-        return self.ussd_proceed(
-            menu={"header": "Enter your digital address/location:"},
-            session_id=session.get("id"),
+        menu_text = self.dynamic_menu_option(
+            header="enter your digital address/location:"
         )
+        return self.ussd_proceed(menu=menu_text, session_id=session.get("id"))
 
     def _get_address_option(self, session: dict, **kwargs):
+        """Handles the input on the address menu"""
         user_input: str = session.get("current_input")
         session_id = session.get("id")
-        if not re.match(RegularExpressionEnum.gp_address.value, user_input.strip()):
-            return self.ussd_end(
-                session_id=session_id,
-                menu={
-                    "header": [
-                        "Format of address entered is invalid.\nPlease check and try again"
-                    ]
-                },
-            )
         session["address"] = user_input
         self.update_session(session_id, session)
         return self._register_user(session=session)
 
     def _register_user(self, session: dict):
         self._create_lead(session)
-        menu_text = {
-            "header": [
+        menu_text = self.dynamic_menu_option(
+            header=[
                 "Registration is initiated!",
                 "Onboarding is under process.",
                 "Our customer care will reach out to you to finalize the process.Thank You!!",
             ]
-        }
+        )
         return self.ussd_end(session_id=session.get("id"), menu=menu_text)
 
     def _create_lead(self, session: dict) -> UserModel:
+        """Handles ussd callbacks to NewGas to capture user data"""
         newgas_lead = self.newgas_service.create_lead(
             obj_data={
                 "name": session.get("name"),
@@ -119,12 +115,13 @@ class UnregisteredUserController(BaseMenuController):
         return user
 
     def _review(self, session: dict, **kwargs):
-        menu_text = {
-            "header": [
+        """Serves the menu for unverified users"""
+        menu_text = self.dynamic_menu_option(
+            header=[
                 "Your onboarding is currently under process and",
                 "our onboarding Agent will contact you shortly.",
                 "Kindly contact customer service (020040090) if",
                 "you don't receive a response within next 24 hours.",
             ]
-        }
+        )
         return self.ussd_end(session_id=session.get("id"), menu=menu_text)

@@ -21,12 +21,10 @@ from app.controllers import (
 from app.repositories import (
     SubscriptionRepository,
     UserAddressRepository,
-    UserDepositRepository,
     UserOrderDeliveryRepository,
     UserOrderItemRepository,
     UserOrderRepository,
     UserRepository,
-    UserUpgradeRepository,
 )
 from app.schema import MtnUssdInboundSchema
 from app.services import (
@@ -71,14 +69,12 @@ obj_graph = pinject.new_object_graph(
         TelecelUssdService,
         AirtelTigoUssdController,
         AirtelTigoUssdService,
-        UserDepositRepository,
         UserAddressRepository,
         SubscriptionRepository,
         NewgasService,
         UserOrderRepository,
         UserOrderItemRepository,
         UserOrderDeliveryRepository,
-        UserUpgradeRepository,
         KeycloakAuthService,
         PurchaseController,
     ],

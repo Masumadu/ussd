@@ -36,6 +36,7 @@ class UpgradeController:
             newgas_cylinder=newgas_cylinder.get("id"),
             exchange_cylinder=exchange_cylinder.get("id"),
             order_type="refill",
+            deposit_amount=exchange_cylinder.get("token_amount"),
         )
         return {**newgas_cylinder, **cost_details}
 

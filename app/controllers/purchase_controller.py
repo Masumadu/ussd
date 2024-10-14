@@ -9,7 +9,7 @@ from .upgrade_controller import UpgradeController
 
 
 class PurchaseController(PaymentController):
-    """Serves order callbacks"""
+    """Serves the menu for new order flow"""
 
     def __init__(
         self,
@@ -29,12 +29,14 @@ class PurchaseController(PaymentController):
         super().__init__(redis_service, newgas_service, order_controller)
 
     def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
+        """Serves the appropriate menu for new order flow"""
         self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
         self.init_flow(session=session, handler=session.get("handler"))
         return self.execute(session_id=session_id)
 
     def base_menu(self, session: dict, **kwargs):
+        """Serves the base menu for back operations"""
         session["base_option"] = None
         session = self.update_session(session_id=session.get("id"), obj_in=session)
         return self.ussd_proceed(
@@ -43,14 +45,15 @@ class PurchaseController(PaymentController):
         )
 
     def _home(self, session: dict, **kwargs):
+        """Serves the home menu for back operations"""
         session_id = session.get("id")
         self.stack_prompt(session_id=session_id, prompt="base_menu")
         self.set_handler(session_id=session_id, method="_home_option")
-        pending_deposit = self.deposit_controller.pending_order(
-            user_id=session.get("user_id"), phone=session.get("phone")
+        pending_deposit = self.order_controller.get_active_order(
+            user_id=session.get("newgas").get("user_id"), phone=session.get("phone")
         )
         self.update_session(
-            session_id=session_id, obj_in={"pending_order": pending_deposit}
+            session_id=session_id, obj_in={"active_order": pending_deposit}
         )
         menu_text = self.dynamic_menu_option(
             header="select your preferred order",
@@ -59,6 +62,7 @@ class PurchaseController(PaymentController):
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _home_option(self, session: dict):
+        """Handles the input on the home menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         if selected_option == "1":
@@ -75,11 +79,12 @@ class PurchaseController(PaymentController):
         return self.ussd_retry(session_id=session_id, prompt="_home")
 
     def _delivery_address(self, session: dict, **kwargs):
+        """Serves the menu for delivery addresses"""
         session_id = session.get("id")
         self.stack_prompt(session_id=session_id, prompt="_home")
         self.set_handler(session_id=session_id, method="_delivery_address_option")
         customer_addresses, data_fields = self.newgas_service.get_customer_address(
-            session.get("phone")
+            phone=session.get("newgas").get("phone")
         )
         menu_text = self.dynamic_menu_option(
             header="select your preferred delivery location", options=customer_addresses
@@ -89,6 +94,7 @@ class PurchaseController(PaymentController):
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _delivery_address_option(self, session: dict):
+        """Handles the input on the delivery address menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         mapper = session.get("delivery_address_mapper")
@@ -106,7 +112,8 @@ class PurchaseController(PaymentController):
         return self.ussd_retry(session_id=session_id, prompt="_delivery_address")
 
     def _deposit(self, session: dict, **kwargs):
-        if not session.get("pending_orders"):
+        """Serves the menu for deposit"""
+        if not session.get("active_order"):
             self.stack_prompt(session_id=session.get("id"), prompt="_delivery_address")
             self.set_handler(session_id=session.get("id"), method="_deposit_option")
             header, options = self.deposit_controller.home()
@@ -118,6 +125,7 @@ class PurchaseController(PaymentController):
         return self.ussd_proceed(menu=menu_text, session_id=session.get("id"), **kwargs)
 
     def _deposit_option(self, session: dict):
+        """Handles the input on the deposit menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         if selected_option == "1":
@@ -131,11 +139,13 @@ class PurchaseController(PaymentController):
         return self.ussd_retry(session_id=session_id, prompt="_deposit")
 
     def _cash_deposit(self, session: dict, **kwargs):
+        """Serves the menu for cash deposit"""
         session_id = session.get("id")
         self.stack_prompt(session_id=session_id, prompt="_deposit")
         self.set_handler(session_id=session_id, method="_cash_deposit_option")
         header, options, data_fields = self.deposit_controller.cash_cylinders(
-            user_id=session.get("newgas").get("user_id"), phone=session.get("phone")
+            user_id=session.get("newgas").get("user_id"),
+            phone=session.get("newgas").get("phone"),
         )
         menu_text = self.dynamic_menu_option(header=header, options=options)
         mapper = self.option_mapper(data=options, data_fields=data_fields)
@@ -143,6 +153,7 @@ class PurchaseController(PaymentController):
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _cash_deposit_option(self, session: dict):
+        """Handles the input on the cash deposit menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         mapper = session.get("cash_cylinder")
@@ -150,7 +161,7 @@ class PurchaseController(PaymentController):
             self.stack_prompt(session_id, prompt="_cash_deposit")
             newgas_cylinder = self.deposit_controller.cash_cylinder_cost_details(
                 user_id=session.get("newgas").get("user_id"),
-                phone=session.get("phone"),
+                phone=session.get("newgas").get("phone"),
                 newgas_cylinder=mapper.get(selected_option),
             )
             self.newgas_data(session_id, {"newgas_cylinder": newgas_cylinder})
@@ -160,11 +171,13 @@ class PurchaseController(PaymentController):
         return self.ussd_retry(session_id=session_id, prompt="_cash_deposit")
 
     def _cylinder_deposit(self, session: dict, **kwargs):
+        """Serves the menu for cylinder deposit"""
         session_id = session.get("id")
         self.stack_prompt(session_id=session_id, prompt="_deposit")
         self.set_handler(session_id=session_id, method="_cylinder_deposit_option")
         header, options, data_fields = self.deposit_controller.exchange_cylinders(
-            user_id=session.get("newgas").get("user_id"), phone=session.get("phone")
+            user_id=session.get("newgas").get("user_id"),
+            phone=session.get("newgas").get("phone"),
         )
         menu_text = self.dynamic_menu_option(header=header, options=options)
         mapper = self.option_mapper(data=options, data_fields=data_fields)
@@ -172,6 +185,7 @@ class PurchaseController(PaymentController):
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _cylinder_deposit_option(self, session: dict):
+        """Handles the input on the cylinder deposit menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         mapper = session.get("exchange_cylinder")
@@ -185,11 +199,13 @@ class PurchaseController(PaymentController):
         return self.ussd_retry(session_id=session_id, prompt="_cylinder_deposit")
 
     def _cylinder_exchange(self, session: dict, **kwargs):
+        """Serves the menu for NewGas cylinders"""
         session_id = session.get("id")
         self.stack_prompt(session_id=session_id, prompt="_cylinder_deposit")
         self.set_handler(session_id=session_id, method="_cylinder_exchange_option")
         _, options, data_fields = self.deposit_controller.cash_cylinders(
-            user_id=session.get("newgas").get("user_id"), phone=session.get("phone")
+            user_id=session.get("newgas").get("user_id"),
+            phone=session.get("newgas").get("phone"),
         )
         menu_text = self.dynamic_menu_option(
             header="select your preferred cylinder size", options=options
@@ -199,6 +215,7 @@ class PurchaseController(PaymentController):
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _cylinder_exchange_option(self, session: dict):
+        """Handles the input on the NewGas cylinder menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         mapper = session.get("newgas_cylinder")
@@ -206,7 +223,7 @@ class PurchaseController(PaymentController):
             self.stack_prompt(session_id, prompt="_cylinder_exchange")
             newgas_cylinder = self.deposit_controller.exchange_cylinder_cost_details(
                 user_id=session.get("newgas").get("user_id"),
-                phone=session.get("phone"),
+                phone=session.get("newgas").get("phone"),
                 newgas_cylinder=mapper.get(selected_option),
                 exchange_cylinder=session.get("newgas").get("exchange_cylinder"),
             )
@@ -218,14 +235,15 @@ class PurchaseController(PaymentController):
             return self.ussd_retry(session_id=session_id, prompt="_cylinder_exchange")
 
     def _refill(self, session: dict, **kwargs):
+        """Serves the base menu for refill"""
         session_id = session.get("id")
-        if not session.get("pending_orders"):
+        if not session.get("active_order"):
             self.newgas_data(session_id, {"order_type": "refill"})
             self.stack_prompt(session_id=session_id, prompt="_delivery_address")
             (
                 customer_deposit,
                 deposit_fields,
-            ) = self.newgas_service.get_customer_deposits(
+            ) = self.deposit_controller.deposit_cylinders(
                 user_id=session.get("newgas").get("user_id"),
                 phone=session.get("newgas").get("phone"),
                 address_id=session.get("newgas").get("address").get("id"),
@@ -237,7 +255,7 @@ class PurchaseController(PaymentController):
                         phone=session.get("newgas").get("phone"),
                         deposits=customer_deposit,
                     )
-                    self.update_session(
+                    session = self.newgas_data(
                         session.get("id"), {"exchange_cylinder": customer_deposit[0]}
                     )
                     if len(refill_cylinders) == 1:
@@ -248,13 +266,13 @@ class PurchaseController(PaymentController):
                         )
                 else:
                     menu_text = self._multiple_deposits_refill(
-                        session,
+                        session=session,
                         deposits=customer_deposit,
                         deposit_fields=deposit_fields,
                     )
             else:
                 menu_text = self.dynamic_menu_option(
-                    header="deposit cylinders not found. kindly make a deposit"
+                    header="deposit not found. kindly make a deposit"
                 )
         else:
             menu_text = self.dynamic_menu_option(
@@ -265,6 +283,7 @@ class PurchaseController(PaymentController):
     def _multiple_deposits_refill(
         self, session: dict, deposits: list, deposit_fields: list
     ):
+        """Serves the menu for multiple deposit refill"""
         self.set_handler(
             session_id=session.get("id"), method="_refill_deposit_cylinders"
         )
@@ -277,12 +296,13 @@ class PurchaseController(PaymentController):
         return menu_text
 
     def _single_refill(self, session: dict, refill: dict):
+        """Serves the menu for single refill option"""
         self.set_handler(
             session_id=session.get("id"), method="_refill_confirmation_option"
         )
         newgas_cylinder = self.refill_controller.refill_cylinder_cost_details(
             user_id=session.get("newgas").get("user_id"),
-            phone=session.get("phone"),
+            phone=session.get("newgas").get("phone"),
             newgas_cylinder=refill,
             exchange_cylinder=session.get("newgas").get("exchange_cylinder"),
         )
@@ -294,6 +314,7 @@ class PurchaseController(PaymentController):
     def _multiple_refill(
         self, session: dict, refill_cylinders: list, data_fields: list
     ):
+        """Serves the menu for multiple refill options"""
         self.set_handler(session_id=session.get("id"), method="_refill_option")
         menu_text = self.dynamic_menu_option(
             header="please select the size to refill",
@@ -304,6 +325,7 @@ class PurchaseController(PaymentController):
         return menu_text
 
     def _refill_option(self, session: dict):
+        """Handles the input on the multiple refill menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         mapper = session.get("refill_cylinder_mapper")
@@ -311,7 +333,7 @@ class PurchaseController(PaymentController):
             self.stack_prompt(session_id, prompt="_refill")
             newgas_cylinder = self.refill_controller.refill_cylinder_cost_details(
                 user_id=session.get("newgas").get("user_id"),
-                phone=session.get("phone"),
+                phone=session.get("newgas").get("phone"),
                 newgas_cylinder=mapper.get(selected_option),
                 exchange_cylinder=session.get("newgas").get("exchange_cylinder"),
             )
@@ -322,6 +344,7 @@ class PurchaseController(PaymentController):
         return self.ussd_retry(session_id=session_id, prompt="_refill")
 
     def _refill_deposit_cylinders(self, session: dict):
+        """Handles the input on the multiple deposit menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         mapper = session.get("refill_deposit_mapper")
@@ -336,6 +359,7 @@ class PurchaseController(PaymentController):
         return self.ussd_retry(session_id=session_id, prompt="_refill")
 
     def _refill_deposit(self, session, **kwargs):
+        """Serves the menu for refill"""
         session_id = session.get("id")
         refill_deposit = session.get("newgas").get("exchange_cylinder")
         refill_cylinders, data_fields = self.refill_controller.refill(
@@ -351,22 +375,18 @@ class PurchaseController(PaymentController):
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _refill_confirmation(self, session, **kwargs):
+        """Serves the menu for confirming refill"""
         session_id = session.get("id")
         self.set_handler(session_id=session_id, method="_refill_confirmation_option")
         newgas_data = session.get("newgas")
         header, options = self.refill_controller.confirm(
-            data={
-                "gas_cost": newgas_data.get("newgas_cylinder").get("gas_cost"),
-                "label": newgas_data.get("newgas_cylinder").get("label"),
-            }
+            newgas_cylinder=newgas_data.get("newgas_cylinder")
         )
         menu_text = self.dynamic_menu_option(header=header, options=options)
-        self.newgas_data(
-            session_id, {"exchange_cylinder": newgas_data.get("newgas_cylinder")}
-        )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _refill_confirmation_option(self, session: dict):
+        """Handles the input on the refill confirmation menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         if selected_option == "1":
@@ -377,13 +397,14 @@ class PurchaseController(PaymentController):
         return self.ussd_retry(session_id=session_id, prompt="_refill_confirmation")
 
     def _upgrade(self, session: dict, **kwargs):
+        """Serves the menu for upgrade"""
         session_id = session.get("id")
-        if not session.get("pending_orders"):
+        if not session.get("active_order"):
             self.newgas_data(session_id, {"order_type": "refill"})
             (
                 customer_deposit,
                 deposit_fields,
-            ) = self.newgas_service.get_customer_deposits(
+            ) = self.deposit_controller.deposit_cylinders(
                 user_id=session.get("newgas").get("user_id"),
                 phone=session.get("newgas").get("phone"),
                 address_id=session.get("newgas").get("address").get("id"),
@@ -391,19 +412,24 @@ class PurchaseController(PaymentController):
             if customer_deposit:
                 self.stack_prompt(session_id=session_id, prompt="_delivery_address")
                 if len(customer_deposit) == 1:
+                    deposit = customer_deposit[0]
                     upgrade_cylinders, data_fields = self.upgrade_controller.upgrade(
                         user_id=session.get("newgas").get("user_id"),
                         phone=session.get("newgas").get("phone"),
                         deposits=customer_deposit,
                     )
                     session = self.newgas_data(
-                        session.get("id"), {"exchange_cylinder": customer_deposit[0]}
+                        session.get("id"), {"exchange_cylinder": deposit}
                     )
                     if len(upgrade_cylinders) == 1:
                         menu_text = self._single_upgrade(session, upgrade_cylinders[0])
-                    else:
+                    elif len(upgrade_cylinders) > 1:
                         menu_text = self._multiple_upgrade(
                             session, upgrade_cylinders, data_fields
+                        )
+                    else:
+                        menu_text = self.dynamic_menu_option(
+                            header=f"{deposit.get('label')} is the highest level for {deposit.get('material')}. You cannot upgrade further"  # noqa
                         )
                 else:
                     menu_text = self._multiple_deposits_upgrade(
@@ -413,7 +439,7 @@ class PurchaseController(PaymentController):
                     )
             else:
                 menu_text = self.dynamic_menu_option(
-                    header="deposit cylinders not found. kindly make a deposit"
+                    header="deposit not found. kindly make a deposit"
                 )
         else:
             menu_text = self.dynamic_menu_option(
@@ -424,6 +450,7 @@ class PurchaseController(PaymentController):
     def _multiple_deposits_upgrade(
         self, session: dict, deposits: list, deposit_fields: list
     ):
+        """Serves the menu for multiple deposit upgrade"""
         self.set_handler(
             session_id=session.get("id"), method="_upgrade_deposit_cylinders"
         )
@@ -436,6 +463,7 @@ class PurchaseController(PaymentController):
         return menu_text
 
     def _single_upgrade(self, session: dict, upgrade: dict):
+        """Serves the menu for single upgrade option"""
         self.set_handler(
             session_id=session.get("id"), method="_upgrade_confirmation_option"
         )
@@ -456,6 +484,7 @@ class PurchaseController(PaymentController):
     def _multiple_upgrade(
         self, session: dict, upgrade_cylinders: list, data_fields: list
     ):
+        """Serves the menu for multiple upgrade options"""
         self.set_handler(session_id=session.get("id"), method="_upgrade_option")
         menu_text = self.dynamic_menu_option(
             header="please select the size to upgrade",
@@ -466,6 +495,7 @@ class PurchaseController(PaymentController):
         return menu_text
 
     def _upgrade_option(self, session: dict):
+        """Handles the input on the multiple upgrade menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         mapper = session.get("upgrade_cylinder_mapper")
@@ -484,6 +514,7 @@ class PurchaseController(PaymentController):
         return self.ussd_retry(session_id=session_id, prompt="_upgrade")
 
     def _upgrade_deposit_cylinders(self, session: dict):
+        """Handles the input on the multiple deposit menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         mapper = session.get("upgrade_deposit_mapper")
@@ -498,6 +529,7 @@ class PurchaseController(PaymentController):
         return self.ussd_retry(session_id=session_id, prompt="_refill")
 
     def _upgrade_deposit(self, session, **kwargs):
+        """Serves the menu for upgrade"""
         session_id = session.get("id")
         upgrade_cylinders, data_fields = self.upgrade_controller.upgrade(
             user_id=session.get("newgas").get("user_id"),
@@ -512,6 +544,7 @@ class PurchaseController(PaymentController):
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _upgrade_confirmation(self, session, **kwargs):
+        """Serves the menu for confirming upgrade"""
         session_id = session.get("id")
         self.set_handler(session_id=session_id, method="_upgrade_confirmation_option")
         newgas_data = session.get("newgas")
@@ -523,6 +556,7 @@ class PurchaseController(PaymentController):
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _upgrade_confirmation_option(self, session: dict):
+        """Handles the input on the upgrade confirmation menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         if selected_option == "1":
@@ -533,6 +567,7 @@ class PurchaseController(PaymentController):
         return self.ussd_retry(session_id=session_id, prompt="_refill_confirmation")
 
     def _delivery_type(self, session: dict, **kwargs):
+        """Serves the menu for delivery type"""
         session_id = session.get("id")
         self.set_handler(session_id=session_id, method="_delivery_type_option")
         delivery_types, data_fields = self.newgas_service.get_delivery_type(
@@ -546,6 +581,7 @@ class PurchaseController(PaymentController):
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _delivery_type_option(self, session: dict):
+        """Handles the input on the delivery type menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         mapper = session.get("delivery_type_mapper")
@@ -565,6 +601,7 @@ class PurchaseController(PaymentController):
             return self.ussd_retry(session_id=session_id, prompt="deposit_delivery")
 
     def _regular_delivery(self, session: dict, **kwargs):
+        """Serves the menu for regular delivery"""
         session_id = session.get("id")
         self.stack_prompt(session_id=session_id, prompt="_delivery_type")
         self.set_handler(session_id=session_id, method="_regular_delivery_option")
@@ -580,6 +617,7 @@ class PurchaseController(PaymentController):
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _regular_delivery_option(self, session: dict):
+        """Handles the input on the regular delivery menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         mapper = session.get("regular_delivery_mapper")
@@ -594,6 +632,7 @@ class PurchaseController(PaymentController):
         return self.ussd_retry(session_id=session_id, prompt="_regular_delivery")
 
     def _express_delivery(self, session: dict, **kwargs):
+        """Serves the menu for express delivery"""
         session_id = session.get("id")
         self.stack_prompt(session_id=session_id, prompt="_delivery_type")
         self.set_handler(session_id=session_id, method="_express_delivery_option")
@@ -603,6 +642,7 @@ class PurchaseController(PaymentController):
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _express_delivery_option(self, session: dict):
+        """Handles the input on the express delivery menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         if selected_option == "1":
@@ -613,6 +653,7 @@ class PurchaseController(PaymentController):
         return self.ussd_retry(session_id=session_id, prompt="_express_delivery")
 
     def _order_summary(self, session, **kwargs):
+        """Serves the menu for order summary"""
         session_id = session.get("id")
         self.set_handler(session_id=session_id, method="_order_summary_option")
         newgas_data = session.get("newgas")
@@ -625,6 +666,7 @@ class PurchaseController(PaymentController):
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _deposit_order_summary(self, newgas_data: dict):
+        """Summarizes a deposit order"""
         if newgas_data.get("exchange_cylinder"):
             header, options = self.deposit_controller.exchange_summary(
                 newgas_cylinder=newgas_data.get("newgas_cylinder"),
@@ -639,6 +681,7 @@ class PurchaseController(PaymentController):
         return self.dynamic_menu_option(header=header, options=options)
 
     def _refill_order_summary(self, newgas_data: dict):
+        """Summarizes a refill order"""
         header, options = self.refill_controller.summary(
             newgas_cylinder=newgas_data.get("newgas_cylinder"),
             delivery=newgas_data.get("delivery"),
@@ -646,6 +689,7 @@ class PurchaseController(PaymentController):
         return self.dynamic_menu_option(header=header, options=options)
 
     def _upgrade_order_summary(self, newgas_data: dict):
+        """Summarizes an upgrade order"""
         header, options = self.upgrade_controller.summary(
             newgas_cylinder=newgas_data.get("newgas_cylinder"),
             delivery=newgas_data.get("delivery"),
@@ -653,6 +697,7 @@ class PurchaseController(PaymentController):
         return self.dynamic_menu_option(header=header, options=options)
 
     def _order_summary_option(self, session: dict):
+        """Handles the input on the order summary menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         if selected_option == "1":

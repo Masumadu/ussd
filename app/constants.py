@@ -7,4 +7,8 @@ ENV_ERROR = "invalid environment: {}"
 LOG_HEADER = f"{APPLICATION_NAME}_log"
 
 
-ORDER_TYPE = {"new": "cash_deposit", "exchange": "cylinder_deposit", "refill": "refill"}
+ORDER_TYPE = {
+    "new": "cash_deposit",
+    "exchange": "cylinder_deposit",
+    "refill": "refill",
+}

@@ -2,11 +2,12 @@ import json
 from typing import List, Union
 
 from app.core.service_interfaces import UssdServiceInterface
-from app.models import UserModel
 from app.services import RedisService
 
 
 class BaseMenuController:
+    """Handles the basic operations for successful ussd flow"""
+
     def __init__(
         self,
         redis_service: RedisService,
@@ -16,11 +17,11 @@ class BaseMenuController:
         self.telco_ussd_service = telco_ussd_service
 
     def start(self, **kwargs):
-        """start the ussd flow"""
+        """serves the appropriate menu"""
         raise NotImplementedError
 
     def base_menu(self, **kwargs):
-        """returns the base menu"""
+        """serves the base menu"""
         raise NotImplementedError
 
     def init_flow(self, session: dict, handler) -> None:
@@ -32,36 +33,41 @@ class BaseMenuController:
                     "current_input": None,
                     "handler": handler or "_home",
                     "service_prompts": [],
-                    "newgas": {},
+                    "newgas": session.get("newgas", {}),
                 },
             )
         return None
 
     # noinspection PyMethodMayBeStatic
     def unregistered_user_menu(self) -> dict:
-        """returns menu for unregistered users"""
-        return {
-            "header": ["Welcome to NewGas", "Simply follow the prompt to get started"],
-            "1": "Registration",
-        }
+        """serves menu for unregistered users"""
+        return self.dynamic_menu_option(
+            header=["welcome to newgas", "simply follow the prompt to get started"],
+            options=["registration"],
+            back=False,
+        )
 
     # noinspection PyMethodMayBeStatic
     def registered_user_menu(self, session_id: str) -> dict:
-        """returns the menu for registered users"""
-        return {
-            "header": "Welcome to NewGas,",
-            "1": "Place Order",
-            "2": "Order Status",
-            "3": "Account Balance",
-            "4": "Contact Customer Care",
-        }
+        """serves the menu for registered users"""
+        return self.dynamic_menu_option(
+            header="welcome to newgas",
+            options=[
+                "place order",
+                "order status",
+                "account balance",
+                "contact customer care",
+            ],
+            back=False,
+        )
 
     # noinspection PyMethodMayBeStatic
     def unverified_user_menu(self) -> dict:
-        """returns the menu for registered but unverified users"""
-        return {
-            "header": "Your onboarding is currently under process and our onboarding Agent will contact you shortly. Kindly contact customer service (020040090) if you don't receive a response within next 24 hours."  # noqa
-        }
+        """serves the menu for registered but unverified users"""
+        return self.dynamic_menu_option(
+            header="your onboarding is being processed, and our agent will contact you soon. If you do not hear back within the next 24 hours, kindly reach out to customer service at (020040090)",  # noqa
+            back=False,
+        )
 
     # noinspection PyMethodMayBeStatic
     def format_menu(self, menu: dict):
@@ -85,7 +91,10 @@ class BaseMenuController:
 
     # noinspection PyMethodMayBeStatic
     def dynamic_menu_option(
-        self, header: Union[str, list], options: List[Union[dict, str]] = None
+        self,
+        header: Union[str, list],
+        options: List[Union[dict, str]] = None,
+        back: bool = True,
     ):
         """generate the menu for dynamic options"""
         menu = {"header": header}
@@ -95,7 +104,8 @@ class BaseMenuController:
                     menu[str(index + 1)] = option.get("label").title()
                 else:
                     menu[str(index + 1)] = option.title()
-        menu["0"] = "Back"
+        if back:
+            menu["0"] = "Back"
         return menu
 
     def option_mapper(self, data: List[dict], data_fields: list):
@@ -127,49 +137,39 @@ class BaseMenuController:
 
     def ussd_error(self, session_id: str, err_code: str):
         """shows an error and ends the ussd flow"""
-        session = self.get_session(session_id)
-        self.redis_service.delete(session_id)
-        return self.telco_ussd_service.end(
-            menu=self.format_menu(
-                {"info": f"internal service error {err_code}, please try again."}
-            ),
-            session=session,
+        menu_text = self.dynamic_menu_option(
+            header=f"internal service error {err_code}, please try again.", back=False
         )
+        return self.ussd_end(menu=menu_text, session_id=session_id)
 
     def ussd_retry(
         self,
         session_id: str,
         prompt: str,
-        msg: str = "invalid input, please try again.",
+        msg: str = "input is invalid, please try again.",
     ):
-        """retry current prompt upon invalid user input"""
+        """retry current menu upon invalid user input"""
         prompt, session = self.replay_prompt(session_id=session_id, prompt=prompt)
         if session.get("replay").get(prompt) > 2:
             return self.ussd_end(
-                menu={
-                    "header": "the maximum number of allowed retries has been exceeded"
-                },
+                menu=self.dynamic_menu_option(
+                    header="you have exceeded the maximum number of retries."
+                ),
                 session_id=session_id,
             )
         return getattr(self, prompt)(session=session, retry=True, retry_msg=msg)
 
     def ussd_back(self, session_id: str, **kwargs):
-        """returns the previous prompt"""
+        """returns the previous menu"""
         prompt = self.pop_prompt(session_id=session_id)
         if kwargs:
             return getattr(self, prompt)(**kwargs)
         return getattr(self, prompt)()
 
     def execute(self, session_id: str, **kwargs):
-        """returns the next menu"""
+        """returns the appropriate menu"""
         session = self.get_session(session_id=session_id)
         return getattr(self, session.get("handler"))(session=session, **kwargs)
-
-    # noinspection PyMethodMayBeStatic
-    def get_user_data(self, session_id: str) -> UserModel:
-        """return user data"""
-        session = self.get_session(session_id)
-        return UserModel.query_by_phone(phone=session.get("phone"))
 
     def get_session(self, session_id: str):
         """returns the user session"""
@@ -188,13 +188,13 @@ class BaseMenuController:
         return session
 
     def newgas_data(self, session_id: str, obj_in: dict):
-        """update the user newgas data"""
+        """update the user session newgas data"""
         session = self.get_session(session_id)
         new_data = {"newgas": {**session.get("newgas"), **obj_in}}
         return self.update_session(session_id, new_data)
 
     def stack_prompt(self, session_id: str, prompt: str):
-        """stack the prompts shown to the user"""
+        """stack the menu shown to the user"""
         session = self.get_session(session_id)
         service_prompts = session.get("service_prompts")
         if prompt not in service_prompts:
@@ -203,19 +203,15 @@ class BaseMenuController:
         return session
 
     def pop_prompt(self, session_id: str):
-        """show the immediate prompt"""
+        """show the immediate menu"""
         session = self.get_session(session_id)
         service_prompts = session.get("service_prompts")
         prompt = service_prompts.pop(-1)
         self.redis_service.set(session_id, json.dumps(session))
         return prompt
 
-    def retry_prompt(self, session_id: str, prompt: str):
-        """stack the prompts shown to the user"""
-        return self.update_session(session_id, {"retry_prompt": prompt})
-
     def replay_prompt(self, session_id: str, prompt: str = None, reset: bool = False):
-        """reshow the prompt to the user"""
+        """redisplay the current menu shown to the user"""
         session = self.get_session(session_id)
         if reset:
             replay = {}

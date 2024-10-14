@@ -1,5 +1,4 @@
 import json
-import re
 from xml.etree.ElementTree import ParseError
 
 from fastapi import Request
@@ -7,12 +6,13 @@ from fastapi.logger import logger
 from pydantic import ValidationError
 
 from app.core.exceptions import AppException
-from app.enums import RegularExpressionEnum
 from app.schema import (
     AirtelTigoUssdInboundSchema,
     TelecelUssdInboundSchema,
 )
 from app.services import RedisService
+
+from .validator import validate_phone
 
 
 class SessionHandler(RedisService):
@@ -113,17 +113,3 @@ class AirtelTigoSessionHandler(SessionHandler):
             raise AppException.ValidationException(
                 error_message=f"ValidationError({exc})"
             )
-
-
-def validate_phone(phone_number: str):
-    # reminder: split regex into local and international format
-    split_regex = RegularExpressionEnum.phone_number.value.split("|")
-    # reminder: check if phone number is in local format
-    local_format = re.fullmatch("|".join(split_regex[:2]), phone_number)
-    # reminder: check if phone number is in international format
-    international_format = re.fullmatch("|".join(split_regex[2:]), phone_number)
-    if not local_format and not international_format:
-        raise AppException.ValidationException("invalid phone number format")
-    international = re.sub(r"(^0)|(^233)", "+233", phone_number)
-    local = re.sub(r"^\+?233", "0", phone_number)
-    return local, international

@@ -6,7 +6,7 @@ from .base_menu_controller import BaseMenuController
 
 
 class AccountController(BaseMenuController):
-    """Serves account callbacks"""
+    """Serves the menu for account flow"""
 
     def __init__(self, user_repository: UserRepository, redis_service: RedisService):
         self.user_repository = user_repository
@@ -14,7 +14,7 @@ class AccountController(BaseMenuController):
         super().__init__(redis_service)
 
     def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
-        """Serves the menu for user account"""
+        """Serves the appropriate menu for account flow"""
         self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
         self.init_flow(session=session, handler=session.get("handler"))
@@ -33,14 +33,13 @@ class AccountController(BaseMenuController):
         """Serves the home menu"""
         self.stack_prompt(session_id=session.get("id"), prompt="base_menu")
         self.set_handler(session_id=session.get("id"), method="_home_option")
-        menu_text = {
-            "header": [
+        menu_text = self.dynamic_menu_option(
+            header=[
                 "Account Balance:",
                 "Deposit Cost: 6KG Steel | GHS 100",
                 "Gas Cost: GHS 100",
-            ],
-            "0": "Back",
-        }
+            ]
+        )
         return self.ussd_proceed(menu=menu_text, session_id=session.get("id"), **kwargs)
 
     def _home_option(self, session: dict, **kwargs):

@@ -1,6 +1,5 @@
 from app.core.service_interfaces import UssdServiceInterface
 from app.models import UserModel
-from app.repositories import UserDepositRepository
 from app.services import NewgasService, RedisService
 
 from .account_controller import AccountController
@@ -14,6 +13,8 @@ from .upgrade_controller import UpgradeController
 
 
 class RegisteredUserController(BaseMenuController):
+    """Serves the menu for registered users flow"""
+
     def __init__(
         self,
         redis_service: RedisService,
@@ -23,7 +24,6 @@ class RegisteredUserController(BaseMenuController):
         customer_care_controller: CustomerCareController,
         refill_controller: RefillController,
         upgrade_controller: UpgradeController,
-        user_deposit_repository: UserDepositRepository,
         newgas_service: NewgasService,
         purchase_controller: PurchaseController,
     ):
@@ -34,7 +34,6 @@ class RegisteredUserController(BaseMenuController):
         self.customer_care_controller = customer_care_controller
         self.refill_controller = refill_controller
         self.upgrade_controller = upgrade_controller
-        self.user_deposit_repository = user_deposit_repository
         self.newgas_service = newgas_service
         self.purchase_controller = purchase_controller
         super().__init__(redis_service)
@@ -42,6 +41,7 @@ class RegisteredUserController(BaseMenuController):
     def start(
         self, session_id: str, telco_ussd_service: UssdServiceInterface, user: UserModel
     ):
+        """Serves the appropriate menu"""
         session = self.update_session(
             session_id=session_id, obj_in={"user_id": str(user.id)}
         )
@@ -53,9 +53,8 @@ class RegisteredUserController(BaseMenuController):
         return self.execute(session_id=session_id)
 
     def _home(self, session: dict, **kwargs):
-        # set the method to handle the user subsequent request
+        """Serves the home menu"""
         self.set_handler(method="_home_option", session_id=session.get("id"))
-        # return the registered menu option to the user
         return self.ussd_proceed(
             menu=self.registered_user_menu(session_id=session.get("id")),
             session_id=session.get("id"),
@@ -63,6 +62,7 @@ class RegisteredUserController(BaseMenuController):
         )
 
     def _home_option(self, session: dict, **kwargs):
+        """Handles the input on the home menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         session["handler"] = None
@@ -74,6 +74,7 @@ class RegisteredUserController(BaseMenuController):
         )
 
     def menu_option(self, session_id: str, option: str):
+        """Serves the base menu for registered users"""
         menus = {
             "1": self.purchase_controller.start,
             "2": self.order_controller.start,
@@ -89,6 +90,7 @@ class RegisteredUserController(BaseMenuController):
         )
 
     def execute(self, session_id: str, **kwargs):
+        """Returns the appropriate menu"""
         session = self.get_session(session_id=session_id)
         if session.get("base_option"):
             return self.menu_option(

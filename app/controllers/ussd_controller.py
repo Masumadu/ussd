@@ -13,6 +13,8 @@ from .telecel_ussd_controller import TelecelUssdController
 
 
 class UssdController:
+    """Serves the menu for account flow"""
+
     def __init__(
         self,
         redis_service: RedisService,
@@ -34,11 +36,10 @@ class UssdController:
         self.africa_talking_controller = africa_talking_controller
 
     def user_account(self, phone: str):
+        """Verifies users availability in NewGas"""
         try:
-            # check if user is registered with newgas application
             newgas_user = self.newgas_service.get_customer_data(phone)
             try:
-                # update the registered user data into local storage
                 user = self.user_repository.update(
                     filter_params={"phone": phone},
                     obj_in={
@@ -50,7 +51,6 @@ class UssdController:
                     },
                 )
             except AppException.NotFoundException:
-                # create a new record for the registered user
                 user = self.user_repository.create(
                     obj_in={
                         "name": f"{newgas_user.get('first_name')} {newgas_user.get('last_name')}",  # noqa
@@ -63,10 +63,10 @@ class UssdController:
                 )
             return user
         except AppException.BadRequestException:
-            # user is not registered with newgas
             return None
 
     def africa_talking(self, session_id: str, phone: str):
+        """Handles ussd calls from africa talking users"""
         try:
             return self.africa_talking_controller.start(
                 session_id=session_id, user=self.user_account(phone)
@@ -75,6 +75,7 @@ class UssdController:
             return self.raise_exc(exc, self.africa_talking_controller, session_id)
 
     def mtn(self, session_id: str, phone: str):
+        """Handles ussd calls from mtn users"""
         try:
             return self.mtn_ussd_controller.start(
                 session_id=session_id, user=self.user_account(phone)
@@ -83,6 +84,7 @@ class UssdController:
             return self.raise_exc(exc, self.mtn_ussd_controller, session_id)
 
     def telecel(self, session_id: str, phone: str):
+        """Handles ussd calls from telecel users"""
         try:
             return self.telecel_ussd_controller.start(
                 session_id=session_id, user=self.user_account(phone)
@@ -91,6 +93,7 @@ class UssdController:
             return self.raise_exc(exc, self.telecel_ussd_controller, session_id)
 
     def airtel_tigo(self, session_id: str, phone: str):
+        """Handles ussd calls from airtel tigo users"""
         try:
             return self.airtel_tigo_ussd_controller.start(
                 session_id=session_id, user=self.user_account(phone)
@@ -100,5 +103,6 @@ class UssdController:
 
     # noinspection PyMethodMayBeStatic
     def raise_exc(self, exc, controller, session_id):
+        """Handles any exception raised by the application"""
         logger.critical(f"{exc}")
         return controller.ussd_error(session_id, exc.error_code)

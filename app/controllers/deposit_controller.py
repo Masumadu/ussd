@@ -1,12 +1,13 @@
 from decimal import Decimal
 
+from app.core.exceptions import AppException
 from app.services import NewgasService, RedisService
 
 from .order_controller import OrderController
 
 
 class DepositController:
-    """Serves deposit callbacks"""
+    """Serves the menu for deposit flow"""
 
     def __init__(
         self,
@@ -18,19 +19,15 @@ class DepositController:
         self.newgas_service = newgas_service
         self.order_controller = order_controller
 
-    def pending_order(self, user_id: str, phone: str) -> bool:
-        active_order, _ = self.order_controller.get_active_order(
-            user_id=user_id, phone=phone
-        )
-        return active_order
-
     # noinspection PyMethodMayBeStatic
     def home(self):
+        """Serves the home menu"""
         header = "select your preferred deposit"
         options = ["cash deposit", "cylinder deposit"]
         return header, options
 
     def cash_cylinders(self, user_id: str, phone: str):
+        """Serves the menu for cash deposit"""
         header = "cash deposit is the monetary value paid for the cylinder. select your preferred cylinder size"  # noqa
         (
             newgas_cylinders,
@@ -41,13 +38,15 @@ class DepositController:
     def cash_cylinder_cost_details(
         self, user_id: str, phone: str, newgas_cylinder: dict
     ):
+        """Handles ussd calls to NewGas for cash deposit pricing"""
         cost_details, _ = self.newgas_service.order_cost_details(
             user_id=user_id, phone=phone, newgas_cylinder=newgas_cylinder.get("id")
         )
         return {**newgas_cylinder, **cost_details}
 
     def exchange_cylinders(self, user_id: str, phone: str):
-        header = "Select your preferred cylinder size to use as deposit"
+        """Serves the menu for cylinder deposit"""
+        header = "select your preferred cylinder size to use as deposit"
         (
             newgas_cylinders,
             data_fields,
@@ -57,6 +56,7 @@ class DepositController:
     def exchange_cylinder_cost_details(
         self, user_id: str, phone: str, newgas_cylinder: dict, exchange_cylinder: dict
     ):
+        """Handles ussd calls to NewGas for cylinder deposit pricing"""
         cost_details, _ = self.newgas_service.order_cost_details(
             user_id=user_id,
             phone=phone,
@@ -66,15 +66,18 @@ class DepositController:
         )
         return {**newgas_cylinder, **cost_details}
 
-    def customer_cylinders(self, user_id: str, phone: str):
-        (
-            newgas_cylinders,
-            data_fields,
-        ) = self.newgas_service.get_customer_deposits(user_id=user_id, phone=phone)
-        return newgas_cylinders, data_fields
+    def deposit_cylinders(self, user_id: str, phone: str, address_id):
+        """Handles ussd calls to NewGas for customer deposits"""
+        try:
+            return self.newgas_service.get_customer_deposits(
+                user_id=user_id, phone=phone, address_id=address_id
+            )
+        except AppException.BadRequestException:
+            return [], []
 
     # noinspection PyMethodMayBeStatic
     def cash_summary(self, newgas_cylinder: dict, delivery: dict):
+        """Serves the menu for cash deposit summary"""
         dep_cost = Decimal(newgas_cylinder.get("deposit_cost"))
         payable_amount = Decimal(newgas_cylinder.get("payable_amount"))
         gas_cost = Decimal(newgas_cylinder.get("gas_cost"))
@@ -91,6 +94,7 @@ class DepositController:
     def exchange_summary(
         self, exchange_cylinder: dict, newgas_cylinder: dict, delivery: dict
     ):
+        """Serves the menu for cylinder deposit summary"""
         exchange_cost = newgas_cylinder.get("exchange_deposit_cost")
         newgas_cost = newgas_cylinder.get("original_deposit_cost")
         top_up = Decimal(newgas_cylinder.get("deposit_cost"))

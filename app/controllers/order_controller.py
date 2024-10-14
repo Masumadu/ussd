@@ -13,7 +13,7 @@ from .base_menu_controller import BaseMenuController
 
 
 class OrderController(BaseMenuController):
-    """Serves order callbacks"""
+    """Serves the menu for order flow"""
 
     def __init__(
         self,
@@ -33,12 +33,14 @@ class OrderController(BaseMenuController):
         super().__init__(redis_service)
 
     def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
+        """Serves the appropriate menu for the ussd flow"""
         self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
         self.init_flow(session=session, handler=session.get("handler"))
         return self.execute(session_id=session_id)
 
     def base_menu(self, session: dict, **kwargs):
+        """Serves the base menu for back operations"""
         session["base_option"] = None
         self.update_session(session_id=session.get("id"), obj_in=session)
         return self.ussd_proceed(
@@ -47,17 +49,16 @@ class OrderController(BaseMenuController):
         )
 
     def _home(self, session: dict, **kwargs):
+        """Serves the home menu"""
         self.stack_prompt(session_id=session.get("id"), prompt="base_menu")
         self.set_handler(session_id=session.get("id"), method="_home_option")
-        menu_text = {
-            "header": "Select an option:",
-            "1": "Track Status",
-            "2": "Cancel",
-            "0": "Back",
-        }
+        menu_text = self.dynamic_menu_option(
+            header="select an option", options=["track status", "cancel"]
+        )
         return self.ussd_proceed(menu=menu_text, session_id=session.get("id"), **kwargs)
 
     def _home_option(self, session: dict):
+        """Handles user's input on the home menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         if selected_option == "1":
@@ -65,32 +66,23 @@ class OrderController(BaseMenuController):
         elif selected_option == "2":
             return self._cancel(session=session)
         elif selected_option == "0":
-            self.set_handler(session_id=session_id, method="_home")
             return self.ussd_back(session_id=session_id, session=session)
         return self.ussd_retry(session_id=session_id, prompt="_home")
 
-    def get_active_order(self, user_id: str, phone: str, **kwargs):
+    def get_active_order(self, user_id: str, phone: str):
+        """Handles ussd callback to NewGas for user's active order"""
         try:
-            order = self.user_order_repository.find(
-                {"user_id": user_id, "is_current": True, **kwargs}
-            )
-            newgas_order = self.newgas_service.get_order_details(
-                order_id=str(order.newgas_order), user_id=user_id, phone=phone
-            )
-            if newgas_order.get("status") == "delivered":
-                order = self.user_order_repository.update_by_id(
-                    obj_id=order.id, obj_in={"is_current": False}
-                )
-            return order.is_current, newgas_order
-        except AppException.NotFoundException:
-            return None, None
+            return self.newgas_service.active_order(user_id, phone)
+        except AppException.BadRequestException:
+            return False
 
     def _track_status(self, session: dict, **kwargs):
+        """Serves the menu for tracking order"""
         session_id = session.get("id")
-        is_active, newgas_order = self.get_active_order(
-            session.get("user_id"), session.get("phone")
+        newgas_order = self.get_active_order(
+            user_id=session.get("newgas").get("user_id"), phone=session.get("phone")
         )
-        if is_active:
+        if newgas_order:
             self.stack_prompt(session_id=session_id, prompt="_home")
             self.set_handler(session_id=session_id, method="_track_status_option")
             menu_text = {
@@ -104,70 +96,60 @@ class OrderController(BaseMenuController):
                 ]
             }
             return self.ussd_end(session_id=session_id, menu=menu_text)
-        menu_text = {"header": "You don't have any pending order", "0": "Back"}
+        menu_text = self.dynamic_menu_option(header="you have no pending order.")
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _track_status_option(self, session: dict):
-        selected_option = session.get("current_input")
+        """Handles user's input for on the track status menu"""
         session_id = session.get("id")
-        if selected_option == "0":
+        if session.get("current_input") == "0":
             return self.ussd_back(session_id=session_id, session=session)
-        else:
-            return self.ussd_retry(session_id=session_id, prompt="_track_status")
+        return self.ussd_retry(session_id=session_id, prompt="_track_status")
 
     def _cancel(self, session: dict, **kwargs):
+        """Serves the menu for canceling order"""
         session_id = session.get("id")
-        is_active, newgas_order = self.get_active_order(
-            session.get("user_id"), session.get("phone")
+        newgas_order = self.get_active_order(
+            user_id=session.get("newgas").get("user_id"), phone=session.get("phone")
         )
-        if is_active:
+        if newgas_order:
             self.stack_prompt(session_id=session_id, prompt="_home")
             self.set_handler(session_id=session_id, method="_cancel_option")
-            menu_text = {
-                "header": "Are you sure you want to cancel this order?",
-                "1": "Yes, cancel",
-                "0": "Back",
-            }
+            menu_text = self.dynamic_menu_option(
+                header="are you sure you want to cancel this order?",
+                options=["yes, cancel"],
+            )
             self.newgas_data(session_id, {"order_id": newgas_order.get("order_id")})
         else:
-            menu_text = {"header": "You don't have any pending order", "0": "Back"}
+            menu_text = self.dynamic_menu_option(header="you have no pending order.")
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _cancel_option(self, session: dict, **kwargs):
+        """Handles user's input on the cancel order menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         if selected_option == "1":
             return self._cancel_confirmation(session=session)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
-        else:
-            return self.ussd_retry(session_id=session_id, prompt="_cancel")
+        return self.ussd_retry(session_id=session_id, prompt="_cancel")
 
     def _cancel_confirmation(self, session):
+        """Handles ussd calls to NewGas for order cancellation"""
         session_id = session.get("id")
-        newgas_order = (session.get("newgas").get("order_id"),)
+        newgas_order = session.get("newgas").get("order_id")
         self.newgas_service.cancel_order(
-            order_id=session.get("newgas").get("order_id"),
-            user_id=session.get("user_id"),
+            order_id=newgas_order,
+            user_id=session.get("newgas").get("user_id"),
             phone=session.get("phone"),
         )
-        self.user_order_repository.update(
-            filter_params={"newgas_order": newgas_order}, obj_in={"is_current": False}
+        menu_text = self.dynamic_menu_option(
+            header="your order has been successfully canceled."
         )
-        menu_text = {
-            "header": [
-                "Order cancelled successfully\n"
-                "Your refund amount minus the delivery",
-                "fee has been credited to your Newgas",
-                "account for future use.",
-            ]
-        }
         return self.ussd_end(session_id=session_id, menu=menu_text)
 
-    def get_order(self, filter: dict):
-        return self.user_order_repository.find(filter)
-
     def log_order(self, data):
+        """Keeps a history of users orders"""
         return self.user_order_repository.create(
             obj_in={
                 "user_id": data.get("user_id"),
@@ -178,19 +160,21 @@ class OrderController(BaseMenuController):
         )
 
     def log_order_item(self, data):
+        """Keeps a history of users order items"""
         self.user_order_item_repository.create(
             obj_in={
                 "user_id": data.get("user_id"),
                 "order_id": data.get("order_id"),
-                "cylinder_id": data.get("cylinder_id"),
+                "cylinder_id": data.get("cylinder"),
                 "material_type": data.get("material"),
-                "measuring_unit": data.get("cylinder"),
+                "measuring_unit": data.get("unit"),
                 "weight": data.get("size"),
                 "quantity": data.get("quantity"),
             }
         )
 
     def log_order_delivery(self, data):
+        """Keeps a history of users order delivery addresses"""
         return self.user_order_delivery_repository.create(
             obj_in={
                 "user_id": data.get("user_id"),

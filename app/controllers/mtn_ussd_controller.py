@@ -9,6 +9,8 @@ from .unregistered_user_controller import UnregisteredUserController
 
 
 class MtnUssdController(BaseMenuController):
+    """Handles ussd callbacks from mtn users"""
+
     def __init__(
         self,
         redis_service: RedisService,
@@ -24,6 +26,7 @@ class MtnUssdController(BaseMenuController):
         )
 
     def start(self, session_id: str, user: Union[UserModel, None]):
+        """Serves the appropriate menu for the ussd flow"""
         if not user:
             return self.unregistered_user(session_id=session_id)
         elif not user.is_kyc_completed:
@@ -31,20 +34,20 @@ class MtnUssdController(BaseMenuController):
         return self.registered_user(session_id=session_id, user=user)
 
     def unregistered_user(self, session_id: str):
-        """serves the home menu for unregistered users"""
+        """serves the menu for unregistered users"""
         return self.unregistered_user_controller.start(
             session_id=session_id, telco_ussd_service=self.telco_ussd_service
         )
 
     def unverified_user(self, session_id: str):
-        """serves the home menu fore registered but unverified users"""
+        """serves the menu for registered but unverified users"""
         self.set_handler(session_id=session_id, method="_review")
         return self.unregistered_user_controller.start(
             session_id=session_id, telco_ussd_service=self.telco_ussd_service
         )
 
     def registered_user(self, session_id: str, user: UserModel):
-        """serves the home menu for registered users"""
+        """serves the menu for registered users"""
         return self.registered_user_controller.start(
             session_id=session_id, telco_ussd_service=self.telco_ussd_service, user=user
         )
