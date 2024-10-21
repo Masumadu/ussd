@@ -23,8 +23,8 @@ class PaymentController(BaseMenuController):
         session_id = session.get("id")
         self.set_handler(session_id=session_id, method="payment_gateway_option")
         menu_text = self.dynamic_menu_option(
-            header="please select a payment option",
-            options=["pay on delivery"],
+            header="Please select an option",
+            options=["Pay on Delivery"],
         )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 

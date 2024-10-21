@@ -70,7 +70,7 @@ class UnregisteredUserController(BaseMenuController):
         """Serves the menu for address"""
         self.set_handler(session_id=session.get("id"), method="_get_address_option")
         menu_text = self.dynamic_menu_option(
-            header="enter your digital address/location:"
+            header="Enter your digital address/location:"
         )
         return self.ussd_proceed(menu=menu_text, session_id=session.get("id"))
 
@@ -120,7 +120,7 @@ class UnregisteredUserController(BaseMenuController):
             header=[
                 "Your onboarding is currently under process and",
                 "our onboarding Agent will contact you shortly.",
-                "Kindly contact customer service (020040090) if",
+                "Kindly contact customer service (+233556070809) if",
                 "you don't receive a response within next 24 hours.",
             ]
         )

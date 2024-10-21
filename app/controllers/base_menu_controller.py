@@ -42,8 +42,8 @@ class BaseMenuController:
     def unregistered_user_menu(self) -> dict:
         """serves menu for unregistered users"""
         return self.dynamic_menu_option(
-            header=["welcome to newgas", "simply follow the prompt to get started"],
-            options=["registration"],
+            header=["Welcome to NewGas", "Please select an option to get started"],
+            options=["Registration"],
             back=False,
         )
 
@@ -51,12 +51,12 @@ class BaseMenuController:
     def registered_user_menu(self, session_id: str) -> dict:
         """serves the menu for registered users"""
         return self.dynamic_menu_option(
-            header="welcome to newgas",
+            header=["Welcome to NewGas"],
             options=[
-                "place order",
-                "order status",
-                "account balance",
-                "contact customer care",
+                "Place Order",
+                "Order Status",
+                "Account Balance",
+                "Contact Us",
             ],
             back=False,
         )
@@ -65,7 +65,7 @@ class BaseMenuController:
     def unverified_user_menu(self) -> dict:
         """serves the menu for registered but unverified users"""
         return self.dynamic_menu_option(
-            header="your onboarding is being processed, and our agent will contact you soon. If you do not hear back within the next 24 hours, kindly reach out to customer service at (020040090)",  # noqa
+            header="Your onboarding is being processed, and our agent will contact you soon. If you do not hear back within the next 24 hours, kindly reach out to customer service at (+233556070809)",  # noqa
             back=False,
         )
 
@@ -82,7 +82,7 @@ class BaseMenuController:
                         else:
                             menu_text += f"{data}\n"
                 else:
-                    menu_text += f"{value}\n\n".title()
+                    menu_text += f"{value}\n\n"
             elif key == "info":
                 menu_text += f"{value}\n\n"
             else:
@@ -138,7 +138,8 @@ class BaseMenuController:
     def ussd_error(self, session_id: str, err_code: str):
         """shows an error and ends the ussd flow"""
         menu_text = self.dynamic_menu_option(
-            header=f"internal service error {err_code}, please try again.", back=False
+            header=f"An internal error {err_code} has occurred, please try again.",
+            back=False,
         )
         return self.ussd_end(menu=menu_text, session_id=session_id)
 
@@ -146,15 +147,13 @@ class BaseMenuController:
         self,
         session_id: str,
         prompt: str,
-        msg: str = "input is invalid, please try again.",
+        msg: str = "Invalid input, please try again.",
     ):
         """retry current menu upon invalid user input"""
         prompt, session = self.replay_prompt(session_id=session_id, prompt=prompt)
         if session.get("replay").get(prompt) > 2:
             return self.ussd_end(
-                menu=self.dynamic_menu_option(
-                    header="you have exceeded the maximum number of retries."
-                ),
+                menu=self.dynamic_menu_option(header="Maximum retries exceeded"),
                 session_id=session_id,
             )
         return getattr(self, prompt)(session=session, retry=True, retry_msg=msg)

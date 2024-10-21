@@ -25,8 +25,7 @@ class CustomerCareController(BaseMenuController):
         menu_text = self.dynamic_menu_option(
             header=[
                 "Thank you for contacting customer care\n",
-                "Kindly reach us on any of the numbers",
-                "0200000000/0500000000",
+                "Kindly reach us on +233556070809",
             ]
         )
         return self.ussd_end(session_id=session.get("id"), menu=menu_text)

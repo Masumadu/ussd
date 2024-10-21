@@ -51,7 +51,7 @@ class RefillController:
             f"Gas Cost: GHS {newgas_cylinder.get('gas_cost')}",
             f"Total Cost: GHS {newgas_cylinder.get('gas_cost')}",
         ]
-        return header, ["confirm refill"]
+        return header, ["Confirm Refill"]
 
     # noinspection PyMethodMayBeStatic
     def summary(self, newgas_cylinder: dict, delivery: dict):
@@ -64,4 +64,4 @@ class RefillController:
             f"Delivery Charge: GHS {delivery.get('cost')}",
             f"Total Cost: GHS {round(sum((gas_cost, delivery_cost)), 2)}",
         ]
-        return header, ["confirm order"]
+        return header, ["Confirm Order"]

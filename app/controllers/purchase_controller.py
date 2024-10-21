@@ -56,8 +56,8 @@ class PurchaseController(PaymentController):
             session_id=session_id, obj_in={"active_order": pending_deposit}
         )
         menu_text = self.dynamic_menu_option(
-            header="select your preferred order",
-            options=["make deposit", "refill", "upgrade"],
+            header="Select your preferred order",
+            options=["Make Deposit", "Refill", "Upgrade"],
         )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
@@ -87,7 +87,7 @@ class PurchaseController(PaymentController):
             phone=session.get("newgas").get("phone")
         )
         menu_text = self.dynamic_menu_option(
-            header="select your preferred delivery location", options=customer_addresses
+            header="Select your preferred delivery location", options=customer_addresses
         )
         mapper = self.option_mapper(data=customer_addresses, data_fields=data_fields)
         self.update_session(session_id, {"delivery_address_mapper": mapper})
@@ -120,7 +120,7 @@ class PurchaseController(PaymentController):
             menu_text = self.dynamic_menu_option(header=header, options=options)
         else:
             menu_text = self.dynamic_menu_option(
-                header="your current order is still pending"
+                header="Your current order is still pending"
             )
         return self.ussd_proceed(menu=menu_text, session_id=session.get("id"), **kwargs)
 
@@ -208,7 +208,7 @@ class PurchaseController(PaymentController):
             phone=session.get("newgas").get("phone"),
         )
         menu_text = self.dynamic_menu_option(
-            header="select your preferred cylinder size", options=options
+            header="Select your preferred cylinder size", options=options
         )
         mapper = self.option_mapper(data=options, data_fields=data_fields)
         self.update_session(session_id, {"newgas_cylinder": mapper})
@@ -272,11 +272,11 @@ class PurchaseController(PaymentController):
                     )
             else:
                 menu_text = self.dynamic_menu_option(
-                    header="deposit not found. kindly make a deposit"
+                    header="Deposit not found. Kindly make a deposit"
                 )
         else:
             menu_text = self.dynamic_menu_option(
-                header="your current order is still pending"
+                header="Your current order is still pending"
             )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
@@ -288,7 +288,7 @@ class PurchaseController(PaymentController):
             session_id=session.get("id"), method="_refill_deposit_cylinders"
         )
         menu_text = self.dynamic_menu_option(
-            header="please select against which deposit to refill",
+            header="Please select which deposit to refill",
             options=deposits,
         )
         mapper = self.option_mapper(data=deposits, data_fields=deposit_fields)
@@ -317,7 +317,7 @@ class PurchaseController(PaymentController):
         """Serves the menu for multiple refill options"""
         self.set_handler(session_id=session.get("id"), method="_refill_option")
         menu_text = self.dynamic_menu_option(
-            header="please select the size to refill",
+            header="Please select the size to refill",
             options=refill_cylinders,
         )
         mapper = self.option_mapper(data=refill_cylinders, data_fields=data_fields)
@@ -439,11 +439,11 @@ class PurchaseController(PaymentController):
                     )
             else:
                 menu_text = self.dynamic_menu_option(
-                    header="deposit not found. kindly make a deposit"
+                    header="Deposit not found. Kindly make a deposit"
                 )
         else:
             menu_text = self.dynamic_menu_option(
-                header="your current order is still pending"
+                header="Your current order is still pending"
             )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
@@ -455,7 +455,7 @@ class PurchaseController(PaymentController):
             session_id=session.get("id"), method="_upgrade_deposit_cylinders"
         )
         menu_text = self.dynamic_menu_option(
-            header="please select against which deposit to upgrade",
+            header="Please select which deposit to upgrade",
             options=deposits,
         )
         mapper = self.option_mapper(data=deposits, data_fields=deposit_fields)
@@ -487,7 +487,7 @@ class PurchaseController(PaymentController):
         """Serves the menu for multiple upgrade options"""
         self.set_handler(session_id=session.get("id"), method="_upgrade_option")
         menu_text = self.dynamic_menu_option(
-            header="please select the size to upgrade",
+            header="Please select the size to upgrade",
             options=upgrade_cylinders,
         )
         mapper = self.option_mapper(data=upgrade_cylinders, data_fields=data_fields)
@@ -574,7 +574,7 @@ class PurchaseController(PaymentController):
             user_id=session.get("newgas").get("user_id"), phone=session.get("phone")
         )
         menu_text = self.dynamic_menu_option(
-            header="chose your preferred delivery option", options=delivery_types
+            header="Chose your preferred delivery option", options=delivery_types
         )
         mapper = self.option_mapper(data=delivery_types, data_fields=data_fields)
         self.update_session(session_id, {"delivery_type_mapper": mapper})
@@ -609,7 +609,7 @@ class PurchaseController(PaymentController):
             user_id=session.get("newgas").get("user_id"), phone=session.get("phone")
         )
         menu_text = self.dynamic_menu_option(
-            header="order will be delivered within the next 24 hours. please select your preferred time slot.",  # noqa
+            header="Your order will be delivered within the next 24 hours. Please select your preferred time slot",  # noqa
             options=time_slots,
         )
         mapper = self.option_mapper(data=time_slots, data_fields=data_fields)

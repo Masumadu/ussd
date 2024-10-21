@@ -22,13 +22,13 @@ class DepositController:
     # noinspection PyMethodMayBeStatic
     def home(self):
         """Serves the home menu"""
-        header = "select your preferred deposit"
-        options = ["cash deposit", "cylinder deposit"]
+        header = "Select your preferred deposit"
+        options = ["Cash Deposit", "Cylinder Deposit"]
         return header, options
 
     def cash_cylinders(self, user_id: str, phone: str):
         """Serves the menu for cash deposit"""
-        header = "cash deposit is the monetary value paid for the cylinder. select your preferred cylinder size"  # noqa
+        header = "Cash Deposit is the monetary value paid for the cylinder. Select your preferred cylinder size"  # noqa
         (
             newgas_cylinders,
             data_fields,
@@ -46,7 +46,7 @@ class DepositController:
 
     def exchange_cylinders(self, user_id: str, phone: str):
         """Serves the menu for cylinder deposit"""
-        header = "select your preferred cylinder size to use as deposit"
+        header = "Select your preferred cylinder size to use as deposit"
         (
             newgas_cylinders,
             data_fields,
@@ -88,7 +88,7 @@ class DepositController:
             f"Delivery Charge: GHS {delivery_cost}",
             f"Total Cost: GHS {round(sum((payable_amount, delivery_cost)), 2)}",
         ]
-        return header, ["confirm order"]
+        return header, ["Confirm Order"]
 
     # noinspection PyMethodMayBeStatic
     def exchange_summary(
@@ -109,4 +109,4 @@ class DepositController:
             f"Delivery Charge: GHS {delivery_cost}",
             f"Total Cost: GHS {round(sum((payable_amount, delivery_cost)), 2)}",
         ]
-        return header, ["confirm order"]
+        return header, ["Confirm Order"]

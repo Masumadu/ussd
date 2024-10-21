@@ -53,7 +53,7 @@ class OrderController(BaseMenuController):
         self.stack_prompt(session_id=session.get("id"), prompt="base_menu")
         self.set_handler(session_id=session.get("id"), method="_home_option")
         menu_text = self.dynamic_menu_option(
-            header="select an option", options=["track status", "cancel"]
+            header="Select an option", options=["Track Status", "Cancel"]
         )
         return self.ussd_proceed(menu=menu_text, session_id=session.get("id"), **kwargs)
 
@@ -96,7 +96,7 @@ class OrderController(BaseMenuController):
                 ]
             }
             return self.ussd_end(session_id=session_id, menu=menu_text)
-        menu_text = self.dynamic_menu_option(header="you have no pending order.")
+        menu_text = self.dynamic_menu_option(header="You have no pending order.")
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _track_status_option(self, session: dict):
@@ -116,12 +116,12 @@ class OrderController(BaseMenuController):
             self.stack_prompt(session_id=session_id, prompt="_home")
             self.set_handler(session_id=session_id, method="_cancel_option")
             menu_text = self.dynamic_menu_option(
-                header="are you sure you want to cancel this order?",
-                options=["yes, cancel"],
+                header="Are you sure you want to cancel this order?",
+                options=["Yes, Cancel"],
             )
             self.newgas_data(session_id, {"order_id": newgas_order.get("order_id")})
         else:
-            menu_text = self.dynamic_menu_option(header="you have no pending order.")
+            menu_text = self.dynamic_menu_option(header="You have no pending order.")
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _cancel_option(self, session: dict, **kwargs):
@@ -144,7 +144,7 @@ class OrderController(BaseMenuController):
             phone=session.get("phone"),
         )
         menu_text = self.dynamic_menu_option(
-            header="your order has been successfully canceled."
+            header="Your order has been successfully canceled."
         )
         return self.ussd_end(session_id=session_id, menu=menu_text)
 

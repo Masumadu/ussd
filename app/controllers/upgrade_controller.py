@@ -51,7 +51,7 @@ class UpgradeController:
             f"Gas Cost: GHS {upgrade.get('gas_cost')}",
             f"Total Cost: GHS {round(sum((up_cost, gas_cost)), 2)}",
         ]
-        return header, ["confirm upgrade"]
+        return header, ["Confirm Upgrade"]
 
     # noinspection PyMethodMayBeStatic
     def summary(self, newgas_cylinder: dict, delivery: dict):
@@ -65,4 +65,4 @@ class UpgradeController:
             f"Delivery Charge: GHS {delivery_cost}",
             f"Total Cost: GHS {sum((gas_cost, dep_cost, delivery_cost))}",
         ]
-        return header, ["confirm order"]
+        return header, ["Confirm Order"]
