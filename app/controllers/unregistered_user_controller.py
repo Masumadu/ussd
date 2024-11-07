@@ -48,7 +48,9 @@ class UnregisteredUserController(BaseMenuController):
     def _get_name(self, session: dict):
         """Serves the menu for name"""
         self.set_handler(session_id=session.get("id"), method="_get_name_option")
-        menu_text = self.dynamic_menu_option(header=["enter name:"])
+        menu_text = self.dynamic_menu_option(
+            header=["Enter your fullname:"], back=False
+        )
         return self.ussd_proceed(menu=menu_text, session_id=session.get("id"))
 
     def _get_name_option(self, session: dict):
@@ -58,8 +60,10 @@ class UnregisteredUserController(BaseMenuController):
         if not re.match(RegularExpressionEnum.name.value, user_input.strip()):
             menu_text = self.dynamic_menu_option(
                 header=[
-                    "Format of name entered is invalid.\nPlease check and try again"
-                ]
+                    "Format of name entered is invalid",
+                    "Please check and try again",
+                ],
+                back=False,
             )
             return self.ussd_end(session_id=session_id, menu=menu_text)
         session["name"] = user_input
@@ -70,7 +74,7 @@ class UnregisteredUserController(BaseMenuController):
         """Serves the menu for address"""
         self.set_handler(session_id=session.get("id"), method="_get_address_option")
         menu_text = self.dynamic_menu_option(
-            header="Enter your digital address/location:"
+            header="Enter your digital address/location:", back=False
         )
         return self.ussd_proceed(menu=menu_text, session_id=session.get("id"))
 
@@ -88,8 +92,9 @@ class UnregisteredUserController(BaseMenuController):
             header=[
                 "Registration is initiated!",
                 "Onboarding is under process.",
-                "Our customer care will reach out to you to finalize the process.Thank You!!",
-            ]
+                "Our customer care will reach out to you to finalize the process.Thank You!!",  # noqa
+            ],
+            back=False,
         )
         return self.ussd_end(session_id=session.get("id"), menu=menu_text)
 
@@ -116,12 +121,5 @@ class UnregisteredUserController(BaseMenuController):
 
     def _review(self, session: dict, **kwargs):
         """Serves the menu for unverified users"""
-        menu_text = self.dynamic_menu_option(
-            header=[
-                "Your onboarding is currently under process and",
-                "our onboarding Agent will contact you shortly.",
-                "Kindly contact customer service (+233556070809) if",
-                "you don't receive a response within next 24 hours.",
-            ]
-        )
+        menu_text = self.unverified_user_menu()
         return self.ussd_end(session_id=session.get("id"), menu=menu_text)

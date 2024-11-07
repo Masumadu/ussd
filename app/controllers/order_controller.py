@@ -85,16 +85,17 @@ class OrderController(BaseMenuController):
         if newgas_order:
             self.stack_prompt(session_id=session_id, prompt="_home")
             self.set_handler(session_id=session_id, method="_track_status_option")
-            menu_text = {
-                "header": [
-                    "Thank you for your order !\n",
+            menu_text = self.dynamic_menu_option(
+                header=[
+                    "Thank you for your order!\n",
                     f"Order ID: {newgas_order.get('reference')}",
                     f"Transaction ID: {newgas_order.get('transaction_id')}",
                     f"Order Status: {newgas_order.get('status')}",
                     f"Pin: {newgas_order.get('pin')}",
                     f"Estimated delivery: {newgas_order.get('eta')}",
-                ]
-            }
+                ],
+                back=False,
+            )
             return self.ussd_end(session_id=session_id, menu=menu_text)
         menu_text = self.dynamic_menu_option(header="You have no pending order.")
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)

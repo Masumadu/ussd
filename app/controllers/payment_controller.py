@@ -50,7 +50,8 @@ class PaymentController(BaseMenuController):
                 f"Order Status: {confirmed_order.get('status')}",
                 f"Pin: {confirmed_order.get('pin')}",
                 f"Estimated delivery: {confirmed_order.get('eta')}",
-            ]
+            ],
+            back=False,
         )
         return self.ussd_end(session_id=session.get("id"), menu=menu_text)
 

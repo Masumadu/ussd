@@ -78,8 +78,7 @@ class RegisteredUserController(BaseMenuController):
         menus = {
             "1": self.purchase_controller.start,
             "2": self.order_controller.start,
-            "3": self.account_controller.start,
-            "4": self.customer_care_controller.start,
+            "3": self.customer_care_controller.start,
         }
         selected_menu = menus.get(option)
         if not selected_menu:

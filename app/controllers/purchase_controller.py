@@ -531,16 +531,22 @@ class PurchaseController(PaymentController):
     def _upgrade_deposit(self, session, **kwargs):
         """Serves the menu for upgrade"""
         session_id = session.get("id")
+        deposit = session.get("newgas").get("exchange_cylinder")
         upgrade_cylinders, data_fields = self.upgrade_controller.upgrade(
             user_id=session.get("newgas").get("user_id"),
             phone=session.get("newgas").get("phone"),
-            deposits=[session.get("newgas").get("exchange_cylinder")],
+            deposits=[deposit],
         )
         if len(upgrade_cylinders) == 1:
             menu_text = self._single_upgrade(session, upgrade_cylinders[0])
-        else:
+        elif len(upgrade_cylinders) > 1:
             self.set_handler(session_id=session_id, method="_upgrade_option")
             menu_text = self._multiple_upgrade(session, upgrade_cylinders, data_fields)
+        else:
+            menu_text = self.dynamic_menu_option(
+                header=f"{deposit.get('label')} is the highest level for {deposit.get('material')}. You cannot upgrade further"  # noqa
+            )
+
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _upgrade_confirmation(self, session, **kwargs):

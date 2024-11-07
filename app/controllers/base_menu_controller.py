@@ -52,12 +52,7 @@ class BaseMenuController:
         """serves the menu for registered users"""
         return self.dynamic_menu_option(
             header=["Welcome to NewGas"],
-            options=[
-                "Place Order",
-                "Order Status",
-                "Account Balance",
-                "Contact Us",
-            ],
+            options=["Place Order", "Order Status", "Contact Us"],
             back=False,
         )
 
@@ -65,7 +60,12 @@ class BaseMenuController:
     def unverified_user_menu(self) -> dict:
         """serves the menu for registered but unverified users"""
         return self.dynamic_menu_option(
-            header="Your onboarding is being processed, and our agent will contact you soon. If you do not hear back within the next 24 hours, kindly reach out to customer service at (+233556070809)",  # noqa
+            header=[
+                "Your onboarding is underway and an agent will reach",
+                "out shortly. Kindly contact our customer care",
+                "(+233556070809) if there's no response within the",
+                "next 24 hours",
+            ],
             back=False,
         )
 
