@@ -94,7 +94,7 @@ def log_config():
                 "mailhost": (settings.mail_server, settings.mail_server_port),
                 "fromaddr": f"{settings.default_mail_sender} <{settings.default_mail_sender_address}>",  # noqa
                 "toaddrs": settings.maintainer_mail_address.split("|"),
-                "subject": f"{settings.log_header}[{settings.app_config}_{datetime.utcnow().date()}]",  # noqa
+                "subject": f"{settings.log_header}[{settings.app_env}_{datetime.utcnow().date()}]",  # noqa
                 "credentials": (
                     settings.default_mail_sender_address,
                     settings.default_mail_sender_password,

@@ -4,7 +4,7 @@ PRODUCTION_ENVIRONMENT = "production"
 DEVELOPMENT_ENVIRONMENT = "development"
 UAT = "uat"
 ENV_ERROR = "invalid environment: {}"
-LOG_HEADER = f"{APPLICATION_NAME}_log"
+LOG_HEADER = f"{APPLICATION_NAME} Log"
 
 
 ORDER_TYPE = {

@@ -18,6 +18,7 @@ from app.controllers import (
     UpgradeController,
     UssdController,
 )
+from app.providers import RedisGenericProvider, RedisSentinelProvider
 from app.repositories import (
     SubscriptionRepository,
     UserAddressRepository,
@@ -53,6 +54,8 @@ obj_graph = pinject.new_object_graph(
         UssdController,
         UserRepository,
         RedisService,
+        RedisSentinelProvider,
+        RedisGenericProvider,
         AfricaTalkingService,
         AfricaTalkingController,
         UnregisteredUserController,

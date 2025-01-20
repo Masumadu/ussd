@@ -1,11 +1,13 @@
 import json
 from xml.etree.ElementTree import ParseError
 
+import pinject
 from fastapi import Request
 from fastapi.logger import logger
 from pydantic import ValidationError
 
 from app.core.exceptions import AppException
+from app.providers import RedisGenericProvider, RedisSentinelProvider
 from app.schema import (
     AirtelTigoUssdInboundSchema,
     TelecelUssdInboundSchema,
@@ -14,15 +16,21 @@ from app.services import RedisService
 
 from .validator import validate_phone
 
+obj_graph = pinject.new_object_graph(
+    modules=None,
+    classes=[RedisService, RedisGenericProvider, RedisSentinelProvider],
+)
+redis_instance: RedisService = obj_graph.provide(RedisService)
 
-class SessionHandler(RedisService):
+
+class SessionHandler:
+    # noinspection PyMethodMayBeStatic
     def user_session(
         self, request: Request, session_id: str, phone: str, user_input: str, **kwargs
     ):
-        session = self.get(session_id)
+        session = redis_instance.get(session_id)
         logger.info(f"users session {session}")
         local, international = validate_phone(phone)
-        print("this is the number ", local, international)
         if not session:
             session = {
                 "id": session_id,
@@ -34,7 +42,7 @@ class SessionHandler(RedisService):
         else:
             session = json.loads(session)
             session["current_input"] = user_input
-        self.set(session_id, json.dumps(session))
+        redis_instance.set(session_id, json.dumps(session))
         request.state.session_id = session_id
         request.state.phone = phone
         return request

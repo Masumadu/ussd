@@ -149,9 +149,6 @@ class KeycloakAuthService(AuthServiceInterface):
                 return token_data.get("access_token")
             else:
                 try:
-                    # token_data: dict = self.refresh_token(
-                    #     token_data.get("refresh_token")
-                    # )
                     token_data: dict = refresh_func(token_data.get("refresh_token"))
                 except AppException.BadRequestException:
                     token_data: dict = access_func(**kwargs)
@@ -175,7 +172,6 @@ class KeycloakAuthService(AuthServiceInterface):
             access_func=self.get_token,
             refresh_func=self.refresh_token,
         )
-        print(access_token)
         return {
             "Authorization": f"Bearer {access_token}",
             "Content-Type": "application/json",

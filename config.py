@@ -8,46 +8,49 @@ from app import constants
 
 
 class BaseConfig(BaseSettings):
-    # reminder: general application settings
-    app_config: str = constants.DEVELOPMENT_ENVIRONMENT
+    # General Application Settings
+    app_env: str = constants.DEVELOPMENT_ENVIRONMENT
     app_name: str = constants.APPLICATION_NAME
     log_header: str = constants.LOG_HEADER
     cors_origins: str = "*"
     app_root: str = str(Path(__file__).parent)
     maintainer_mail_address: str = ""
-    # reminder: jwt config
-    jwt_algorithms: list = ["HS256", "RS256"]
-    jwt_public_key: str = ""
-    # reminder: postgres database config
+    # Postgres Database Configuration
     db_host: str = ""
     db_user: str = ""
     db_password: str = ""
     db_name: str = ""
     db_port: str = ""
     db_ssl: bool = True
-    # reminder: redis server config
+    db_connection_pool: bool = True
+    # Redis Server Configuration
     redis_server: str = ""
     redis_port: str = ""
     redis_password: str = ""
-    # MAIL CONFIGURATION
+    redis_sentinel: str = ""
+    redis_sentinel_master: str = ""
+    redis_sentinel_timeout: float = 0.1
+    # Mail Server Configuration
     mail_server: str = ""
     mail_server_port: str = ""
     default_mail_sender: str = ""
     default_mail_sender_address: str = ""
     default_mail_sender_password: str = ""
-    # MTN CONFIGURATION
+    # Mtn Integration
     mtn_ussd_base_url: str = ""
     mtn_ussd_app_key: str = ""
-    # NEWGAS SERVICES
+    # NewGas Services Integration
     auth_service_base_url: str = ""
     location_service_base_url: str = ""
     order_service_base_url: str = ""
     product_service_base_url: str = ""
-    # KEYCLOAK CONFIGURATION
+    # Keycloak Server Configuration
     keycloak_client_id: str = ""
     keycloak_client_secret: str = ""
     keycloak_uri: str = ""
     keycloak_realm: str = ""
+    jwt_algorithms: list = ["HS256", "RS256"]
+    jwt_public_key: str = ""
 
     @property
     def SQLALCHEMY_DATABASE_URI(self):  # noqa
@@ -104,7 +107,7 @@ def get_settings():
         constants.PRODUCTION_ENVIRONMENT: ProductionConfig,
         constants.TESTING_ENVIRONMENT: TestingConfig,
     }
-    return config_cls_dict[os.getenv("APP_CONFIG")]()
+    return config_cls_dict[os.getenv("APP_ENV")]()
 
 
 settings = get_settings()
