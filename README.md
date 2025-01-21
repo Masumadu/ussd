@@ -157,7 +157,7 @@ Interactions with the user can be managed using the received sessionId and a lev
         return response
 ```
 
-Before serving the menu, check if the incoming phone number request belongs to a registered user(sort of a login). If they are registered, they can access the menu, otherwise, they should first register.
+Before serving the menu, check if the incoming phone number request belongs to a registered user(sort of a login). If they are registered, they can access the menu, otherwise, they should first register,
 
 `app/ussd/views.py`
 ```python
