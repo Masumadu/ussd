@@ -44,48 +44,40 @@ class RequestFormatter(logging.Formatter):
         return super().format(record)
 
 
+class MaxLogMessagesFilter(logging.Filter):
+    def __init__(self, max_log_messages=1):
+        self.max_log_messages = max_log_messages
+        self.current_log_messages = 0
+        super().__init__()
+
+    def filter(self, record):
+        # Return False if the maximum number of log messages is reached
+        if self.current_log_messages >= self.max_log_messages:
+            return False
+        self.current_log_messages += 1
+        return True
+
+
 def log_config():
     return {
         "version": 1,
         "disable_existing_loggers": False,
         "loggers": {
             "root": {
-                "level": "INFO",
-                "handlers": ["console_handler"],
-            },
-            "gunicorn.error": {
-                "handlers": ["console_handler"],
-                "propagate": False,
-            },
-            "gunicorn.access": {
-                "handlers": ["console_handler"],
-                "propagate": False,
+                "level": "DEBUG",
+                "handlers": [
+                    "console_handler",
+                    "error_file_handler",
+                    "mail_handler",
+                ],
             },
         },
         "handlers": {
             "console_handler": {
-                "level": "INFO",
+                "level": "ERROR",
                 "class": "logging.StreamHandler",
                 "formatter": "error_formatter",
                 "stream": "ext://sys.stdout",
-            },
-            "error_file_handler": {
-                "class": "logging.handlers.TimedRotatingFileHandler",
-                "formatter": "error_formatter",
-                "level": "ERROR",
-                "filename": f"{settings.app_root}/logs/gunicorn.error.log",
-                "when": "D",
-                "interval": 30,
-                "backupCount": 1,
-            },
-            "access_file_handler": {
-                "class": "logging.handlers.TimedRotatingFileHandler",
-                "formatter": "access_formatter",
-                "level": "INFO",
-                "filename": f"{settings.app_root}/logs/gunicorn.access.log",
-                "when": "D",
-                "interval": 30,
-                "backupCount": 1,
             },
             "mail_handler": {
                 "()": "app.core.log.MailHandler",
@@ -101,13 +93,40 @@ def log_config():
                 ),
                 "secure": (),
             },
+            "error_file_handler": {
+                "class": "logging.handlers.TimedRotatingFileHandler",
+                "formatter": "error_formatter",
+                "level": "ERROR",
+                "filename": f"{settings.app_root}/logs/gunicorn.error.log",
+                "when": "D",
+                "interval": 30,
+                "backupCount": 1,
+            },
+            "access_file_handler": {
+                "class": "logging.handlers.TimedRotatingFileHandler",
+                "formatter": "access_formatter",
+                "filename": f"{settings.app_root}/logs/gunicorn.access.log",
+                "when": "D",
+                "interval": 30,
+                "backupCount": 1,
+            },
         },
         "formatters": {
-            "access_formatter": {"format": "%(message)s"},
+            "access_formatter": {
+                "format": "%(message)s",
+            },
             "error_formatter": {
                 "()": "app.core.log.RequestFormatter",
-                "format": "--- Logging %(levelname)s at %(asctime)s --- \n%(message)s\n",
+                "format": """
+                \n--- Logging %(levelname)s at %(asctime)s --- \n%(message)s
+                """,
                 "datefmt": "%Y-%m-%d %H:%M:%S",
             },
+        },
+        "filters": {
+            "limit_logs": {
+                "()": "app.core.log.MaxLogMessagesFilter",
+                "max_log_messages": 10,
+            }
         },
     }

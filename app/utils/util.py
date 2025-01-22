@@ -1,13 +1,11 @@
 import json
 from xml.etree.ElementTree import ParseError
 
-import pinject
 from fastapi import Request
 from fastapi.logger import logger
 from pydantic import ValidationError
 
 from app.core.exceptions import AppException
-from app.providers import RedisGenericProvider, RedisSentinelProvider
 from app.schema import (
     AirtelTigoUssdInboundSchema,
     TelecelUssdInboundSchema,
@@ -16,11 +14,7 @@ from app.services import RedisService
 
 from .validator import validate_phone
 
-obj_graph = pinject.new_object_graph(
-    modules=None,
-    classes=[RedisService, RedisGenericProvider, RedisSentinelProvider],
-)
-redis_instance: RedisService = obj_graph.provide(RedisService)
+redis_instance: RedisService = RedisService()
 
 
 class SessionHandler:
@@ -29,7 +23,7 @@ class SessionHandler:
         self, request: Request, session_id: str, phone: str, user_input: str, **kwargs
     ):
         session = redis_instance.get(session_id)
-        logger.info(f"users session {session}")
+        logger.error(f"users session {session}")
         local, international = validate_phone(phone)
         if not session:
             session = {
@@ -51,7 +45,7 @@ class SessionHandler:
 class AfricaTalkingSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         form = await request.form()
-        logger.info(f"africa-talking users request {form}")
+        logger.error(f"africa-talking users request {form}")
         session_id = form.get("sessionId")
         phone_number = form.get("phoneNumber")
         text = form.get("text")
@@ -68,7 +62,7 @@ class AfricaTalkingSessionHandler(SessionHandler):
 class MtnSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         request_data = await request.json()
-        logger.info(f"mtn users request {request_data}")
+        logger.error(f"mtn users request {request_data}")
         phone_number = request_data.get("msisdn")
         session_id = request_data.get("sessionId")
         text = request_data.get("ussdString")
@@ -81,7 +75,7 @@ class TelecelSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         try:
             request_data = await request.body()
-            logger.info(f"telecel raw data: {request_data}")
+            logger.error(f"telecel raw data: {request_data}")
             request_data = TelecelUssdInboundSchema.from_xml(request_data).dict()
             logger.info(f"telecel cleaned data: {request_data}")
             phone_number = request_data.get("msisdn")
@@ -103,7 +97,7 @@ class AirtelTigoSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         try:
             request_data = await request.body()
-            logger.info(f"airtel tigo raw data: {request_data}")
+            logger.error(f"airtel tigo raw data: {request_data}")
             request_data = AirtelTigoUssdInboundSchema.from_xml(request_data).dict()
             logger.info(f"airtel tigo cleaned data: {request_data}")
             phone_number = request_data.get("msisdn")

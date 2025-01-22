@@ -86,7 +86,7 @@ class NewgasService:
                 "street": address.get("street"),
                 "area": address.get("area"),
                 "district": address.get("district"),
-                "label": f"{address.get('address_code')} {address.get('area')}",
+                "label": f"{address.get('area')} ({address.get('address_code')})",
             }
             data_fields = list(data.keys())
             addresses.append(data)

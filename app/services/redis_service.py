@@ -8,15 +8,11 @@ from config import settings
 
 
 class RedisService(CacheServiceInterface):
-    def __init__(
-        self,
-        redis_sentinel_provider: RedisSentinelProvider,
-        redis_generic_provider: RedisGenericProvider,
-    ):
+    def __init__(self):
         if settings.redis_sentinel:
-            self.redis = redis_sentinel_provider
+            self.redis = RedisSentinelProvider()
         else:
-            self.redis = redis_generic_provider
+            self.redis = RedisGenericProvider()
 
     def set(self, name: str, value: str, ex: int = None):
         try:
