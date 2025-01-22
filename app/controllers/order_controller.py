@@ -37,6 +37,12 @@ class OrderController(BaseMenuController):
         self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
         self.init_flow(session=session, handler=session.get("handler"))
+        pending_order = self.get_active_order(
+            user_id=session.get("newgas").get("user_id"), phone=session.get("phone")
+        )
+        self.update_session(
+            session_id=session_id, obj_in={"active_order": pending_order}
+        )
         return self.execute(session_id=session_id)
 
     def base_menu(self, session: dict, **kwargs):
@@ -79,9 +85,7 @@ class OrderController(BaseMenuController):
     def _track_status(self, session: dict, **kwargs):
         """Serves the menu for tracking order"""
         session_id = session.get("id")
-        newgas_order = self.get_active_order(
-            user_id=session.get("newgas").get("user_id"), phone=session.get("phone")
-        )
+        newgas_order = session.get("active_order")
         if newgas_order:
             self.stack_prompt(session_id=session_id, prompt="_home")
             self.set_handler(session_id=session_id, method="_track_status_option")
@@ -110,9 +114,7 @@ class OrderController(BaseMenuController):
     def _cancel(self, session: dict, **kwargs):
         """Serves the menu for canceling order"""
         session_id = session.get("id")
-        newgas_order = self.get_active_order(
-            user_id=session.get("newgas").get("user_id"), phone=session.get("phone")
-        )
+        newgas_order = session.get("active_order")
         if newgas_order:
             self.stack_prompt(session_id=session_id, prompt="_home")
             self.set_handler(session_id=session_id, method="_cancel_option")
@@ -145,7 +147,7 @@ class OrderController(BaseMenuController):
             phone=session.get("phone"),
         )
         menu_text = self.dynamic_menu_option(
-            header="Your order has been successfully canceled."
+            header="Your order has been successfully canceled.", back=False
         )
         return self.ussd_end(session_id=session_id, menu=menu_text)
 

@@ -1,5 +1,3 @@
-from decimal import Decimal
-
 from app.core.exceptions import AppException
 from app.services import NewgasService, RedisService
 
@@ -56,12 +54,12 @@ class RefillController:
     # noinspection PyMethodMayBeStatic
     def summary(self, newgas_cylinder: dict, delivery: dict):
         """Serves the menu for refill summary"""
-        gas_cost = Decimal(newgas_cylinder.get("gas_cost"))
-        delivery_cost = Decimal(delivery.get("cost"))
+        gas_cost = newgas_cylinder.get("gas_cost")
+        delivery_cost = delivery.get("cost")
         header = [
             f"Cylinder Size: {newgas_cylinder.get('label')}",
-            f"Gas Cost: GHS {newgas_cylinder.get('gas_cost')}",
-            f"Delivery Charge: GHS {delivery.get('cost')}",
-            f"Total Cost: GHS {round(sum((gas_cost, delivery_cost)), 2)}",
+            f"Gas Cost: GHS {gas_cost}",
+            f"Delivery Charge: GHS {delivery_cost}",
+            f"Total Cost: GHS {round(sum((float(gas_cost), float(delivery_cost))), 2)}",
         ]
         return header, ["Confirm Order"]

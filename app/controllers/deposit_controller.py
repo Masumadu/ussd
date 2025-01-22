@@ -1,5 +1,3 @@
-from decimal import Decimal
-
 from app.core.exceptions import AppException
 from app.services import NewgasService, RedisService
 
@@ -78,15 +76,15 @@ class DepositController:
     # noinspection PyMethodMayBeStatic
     def cash_summary(self, newgas_cylinder: dict, delivery: dict):
         """Serves the menu for cash deposit summary"""
-        dep_cost = Decimal(newgas_cylinder.get("deposit_cost"))
-        payable_amount = Decimal(newgas_cylinder.get("payable_amount"))
-        gas_cost = Decimal(newgas_cylinder.get("gas_cost"))
-        delivery_cost = Decimal(delivery.get("cost"))
+        dep_cost = newgas_cylinder.get("deposit_cost")
+        payable_amount = newgas_cylinder.get("payable_amount")
+        gas_cost = newgas_cylinder.get("gas_cost")
+        delivery_cost = delivery.get("cost")
         header = [
             f"Deposit Cylinder: {newgas_cylinder.get('label')} | GHS {dep_cost}",
             f"Gas Cost: GHS {gas_cost}",
             f"Delivery Charge: GHS {delivery_cost}",
-            f"Total Cost: GHS {round(sum((payable_amount, delivery_cost)), 2)}",
+            f"Total Cost: GHS {round(sum((float(payable_amount), float(delivery_cost))), 2)}",
         ]
         return header, ["Confirm Order"]
 
@@ -97,16 +95,16 @@ class DepositController:
         """Serves the menu for cylinder deposit summary"""
         exchange_cost = newgas_cylinder.get("exchange_deposit_cost")
         newgas_cost = newgas_cylinder.get("original_deposit_cost")
-        top_up = Decimal(newgas_cylinder.get("deposit_cost"))
-        payable_amount = Decimal(newgas_cylinder.get("payable_amount"))
-        gas_cost = Decimal(newgas_cylinder.get("gas_cost"))
-        delivery_cost = Decimal(delivery.get("cost"))
+        top_up = newgas_cylinder.get("deposit_cost")
+        payable_amount = newgas_cylinder.get("payable_amount")
+        gas_cost = newgas_cylinder.get("gas_cost")
+        delivery_cost = delivery.get("cost")
         header = [
             f"Deposit Cylinder: {exchange_cylinder.get('label')} | GHS {exchange_cost}",
             f"NewGas Cylinder: {newgas_cylinder.get('label')} | GHS {newgas_cost}",
             f"Top Up: GHS {top_up}",
             f"Gas Cost: GHS {gas_cost}",
             f"Delivery Charge: GHS {delivery_cost}",
-            f"Total Cost: GHS {round(sum((payable_amount, delivery_cost)), 2)}",
+            f"Total Cost: GHS {round(sum((float(payable_amount), float(delivery_cost))), 2)}",
         ]
         return header, ["Confirm Order"]

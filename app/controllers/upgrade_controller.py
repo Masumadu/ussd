@@ -1,5 +1,3 @@
-from decimal import Decimal
-
 from app.core.exceptions import AppException
 from app.repositories import UserRepository
 from app.services import NewgasService, RedisService
@@ -42,27 +40,27 @@ class UpgradeController:
 
     # noinspection PyMethodMayBeStatic
     def confirm(self, exchange: dict, upgrade: dict):
-        up_cost = Decimal(upgrade.get("deposit_cost"))
-        gas_cost = Decimal(upgrade.get("gas_cost"))
+        upgrade_cost = upgrade.get("deposit_cost")
+        gas_cost = upgrade.get("gas_cost")
         header = [
             f"Deposit: {exchange.get('label')} | GHS {upgrade.get('exchange_deposit_cost')}",
             f"Upgrade {upgrade.get('label')} | GHS {upgrade.get('original_deposit_cost')}",
-            f"Top Up: GHS {upgrade.get('deposit_cost')}",
-            f"Gas Cost: GHS {upgrade.get('gas_cost')}",
-            f"Total Cost: GHS {round(sum((up_cost, gas_cost)), 2)}",
+            f"Top Up: GHS {upgrade_cost}",
+            f"Gas Cost: GHS {gas_cost}",
+            f"Total Cost: GHS {round(sum((float(upgrade_cost), float(gas_cost))), 2)}",
         ]
         return header, ["Confirm Upgrade"]
 
     # noinspection PyMethodMayBeStatic
     def summary(self, newgas_cylinder: dict, delivery: dict):
-        gas_cost = Decimal(newgas_cylinder.get("gas_cost"))
-        delivery_cost = Decimal(delivery.get("cost"))
-        dep_cost = Decimal(newgas_cylinder.get("deposit_cost"))
+        gas_cost = newgas_cylinder.get("gas_cost")
+        delivery_cost = delivery.get("cost")
+        dep_cost = newgas_cylinder.get("deposit_cost")
         header = [
             f"Upgrade Size: {newgas_cylinder.get('label')}",
-            f"Top Up: {newgas_cylinder.get('deposit_cost')}",
+            f"Top Up: {dep_cost}",
             f"Gas Cost: GHS {gas_cost}",
             f"Delivery Charge: GHS {delivery_cost}",
-            f"Total Cost: GHS {sum((gas_cost, dep_cost, delivery_cost))}",
+            f"Total Cost: GHS {sum((float(gas_cost), float(dep_cost), float(delivery_cost)))}",
         ]
         return header, ["Confirm Order"]

@@ -33,6 +33,12 @@ class PurchaseController(PaymentController):
         self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
         self.init_flow(session=session, handler=session.get("handler"))
+        pending_order = self.order_controller.get_active_order(
+            user_id=session.get("newgas").get("user_id"), phone=session.get("phone")
+        )
+        self.update_session(
+            session_id=session_id, obj_in={"active_order": pending_order}
+        )
         return self.execute(session_id=session_id)
 
     def base_menu(self, session: dict, **kwargs):
@@ -49,16 +55,15 @@ class PurchaseController(PaymentController):
         session_id = session.get("id")
         self.stack_prompt(session_id=session_id, prompt="base_menu")
         self.set_handler(session_id=session_id, method="_home_option")
-        pending_deposit = self.order_controller.get_active_order(
-            user_id=session.get("newgas").get("user_id"), phone=session.get("phone")
-        )
-        self.update_session(
-            session_id=session_id, obj_in={"active_order": pending_deposit}
-        )
-        menu_text = self.dynamic_menu_option(
-            header="Select your preferred order",
-            options=["Make Deposit", "Refill", "Upgrade"],
-        )
+        if not session.get("active_order"):
+            menu_text = self.dynamic_menu_option(
+                header="Select your preferred order",
+                options=["Make Deposit", "Refill", "Upgrade"],
+            )
+        else:
+            menu_text = self.dynamic_menu_option(
+                header="Your current order is still pending"
+            )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _home_option(self, session: dict):
@@ -113,15 +118,10 @@ class PurchaseController(PaymentController):
 
     def _deposit(self, session: dict, **kwargs):
         """Serves the menu for deposit"""
-        if not session.get("active_order"):
-            self.stack_prompt(session_id=session.get("id"), prompt="_delivery_address")
-            self.set_handler(session_id=session.get("id"), method="_deposit_option")
-            header, options = self.deposit_controller.home()
-            menu_text = self.dynamic_menu_option(header=header, options=options)
-        else:
-            menu_text = self.dynamic_menu_option(
-                header="Your current order is still pending"
-            )
+        self.stack_prompt(session_id=session.get("id"), prompt="_delivery_address")
+        self.set_handler(session_id=session.get("id"), method="_deposit_option")
+        header, options = self.deposit_controller.home()
+        menu_text = self.dynamic_menu_option(header=header, options=options)
         return self.ussd_proceed(menu=menu_text, session_id=session.get("id"), **kwargs)
 
     def _deposit_option(self, session: dict):
@@ -237,46 +237,41 @@ class PurchaseController(PaymentController):
     def _refill(self, session: dict, **kwargs):
         """Serves the base menu for refill"""
         session_id = session.get("id")
-        if not session.get("active_order"):
-            self.newgas_data(session_id, {"order_type": "refill"})
-            self.stack_prompt(session_id=session_id, prompt="_delivery_address")
-            (
-                customer_deposit,
-                deposit_fields,
-            ) = self.deposit_controller.deposit_cylinders(
-                user_id=session.get("newgas").get("user_id"),
-                phone=session.get("newgas").get("phone"),
-                address_id=session.get("newgas").get("address").get("id"),
-            )
-            if customer_deposit:
-                if len(customer_deposit) == 1:
-                    refill_cylinders, data_fields = self.refill_controller.refill(
-                        user_id=session.get("newgas").get("user_id"),
-                        phone=session.get("newgas").get("phone"),
-                        deposits=customer_deposit,
-                    )
-                    session = self.newgas_data(
-                        session.get("id"), {"exchange_cylinder": customer_deposit[0]}
-                    )
-                    if len(refill_cylinders) == 1:
-                        menu_text = self._single_refill(session, refill_cylinders[0])
-                    else:
-                        menu_text = self._multiple_refill(
-                            session, refill_cylinders, data_fields
-                        )
+        self.newgas_data(session_id, {"order_type": "refill"})
+        self.stack_prompt(session_id=session_id, prompt="_delivery_address")
+        (
+            customer_deposit,
+            deposit_fields,
+        ) = self.deposit_controller.deposit_cylinders(
+            user_id=session.get("newgas").get("user_id"),
+            phone=session.get("newgas").get("phone"),
+            address_id=session.get("newgas").get("address").get("id"),
+        )
+        if customer_deposit:
+            if len(customer_deposit) == 1:
+                refill_cylinders, data_fields = self.refill_controller.refill(
+                    user_id=session.get("newgas").get("user_id"),
+                    phone=session.get("newgas").get("phone"),
+                    deposits=customer_deposit,
+                )
+                session = self.newgas_data(
+                    session.get("id"), {"exchange_cylinder": customer_deposit[0]}
+                )
+                if len(refill_cylinders) == 1:
+                    menu_text = self._single_refill(session, refill_cylinders[0])
                 else:
-                    menu_text = self._multiple_deposits_refill(
-                        session=session,
-                        deposits=customer_deposit,
-                        deposit_fields=deposit_fields,
+                    menu_text = self._multiple_refill(
+                        session, refill_cylinders, data_fields
                     )
             else:
-                menu_text = self.dynamic_menu_option(
-                    header="Deposit not found. Kindly make a deposit"
+                menu_text = self._multiple_deposits_refill(
+                    session=session,
+                    deposits=customer_deposit,
+                    deposit_fields=deposit_fields,
                 )
         else:
             menu_text = self.dynamic_menu_option(
-                header="Your current order is still pending"
+                header="Deposit not found. Kindly make a deposit"
             )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
@@ -399,51 +394,46 @@ class PurchaseController(PaymentController):
     def _upgrade(self, session: dict, **kwargs):
         """Serves the menu for upgrade"""
         session_id = session.get("id")
-        if not session.get("active_order"):
-            self.newgas_data(session_id, {"order_type": "refill"})
-            (
-                customer_deposit,
-                deposit_fields,
-            ) = self.deposit_controller.deposit_cylinders(
-                user_id=session.get("newgas").get("user_id"),
-                phone=session.get("newgas").get("phone"),
-                address_id=session.get("newgas").get("address").get("id"),
-            )
-            if customer_deposit:
-                self.stack_prompt(session_id=session_id, prompt="_delivery_address")
-                if len(customer_deposit) == 1:
-                    deposit = customer_deposit[0]
-                    upgrade_cylinders, data_fields = self.upgrade_controller.upgrade(
-                        user_id=session.get("newgas").get("user_id"),
-                        phone=session.get("newgas").get("phone"),
-                        deposits=customer_deposit,
+        self.newgas_data(session_id, {"order_type": "refill"})
+        (
+            customer_deposit,
+            deposit_fields,
+        ) = self.deposit_controller.deposit_cylinders(
+            user_id=session.get("newgas").get("user_id"),
+            phone=session.get("newgas").get("phone"),
+            address_id=session.get("newgas").get("address").get("id"),
+        )
+        if customer_deposit:
+            self.stack_prompt(session_id=session_id, prompt="_delivery_address")
+            if len(customer_deposit) == 1:
+                deposit = customer_deposit[0]
+                upgrade_cylinders, data_fields = self.upgrade_controller.upgrade(
+                    user_id=session.get("newgas").get("user_id"),
+                    phone=session.get("newgas").get("phone"),
+                    deposits=customer_deposit,
+                )
+                session = self.newgas_data(
+                    session.get("id"), {"exchange_cylinder": deposit}
+                )
+                if len(upgrade_cylinders) == 1:
+                    menu_text = self._single_upgrade(session, upgrade_cylinders[0])
+                elif len(upgrade_cylinders) > 1:
+                    menu_text = self._multiple_upgrade(
+                        session, upgrade_cylinders, data_fields
                     )
-                    session = self.newgas_data(
-                        session.get("id"), {"exchange_cylinder": deposit}
-                    )
-                    if len(upgrade_cylinders) == 1:
-                        menu_text = self._single_upgrade(session, upgrade_cylinders[0])
-                    elif len(upgrade_cylinders) > 1:
-                        menu_text = self._multiple_upgrade(
-                            session, upgrade_cylinders, data_fields
-                        )
-                    else:
-                        menu_text = self.dynamic_menu_option(
-                            header=f"{deposit.get('label')} is the highest level for {deposit.get('material')}. You cannot upgrade further"  # noqa
-                        )
                 else:
-                    menu_text = self._multiple_deposits_upgrade(
-                        session,
-                        deposits=customer_deposit,
-                        deposit_fields=deposit_fields,
+                    menu_text = self.dynamic_menu_option(
+                        header=f"{deposit.get('label')} is the highest level for {deposit.get('material')}. You cannot upgrade further"  # noqa
                     )
             else:
-                menu_text = self.dynamic_menu_option(
-                    header="Deposit not found. Kindly make a deposit"
+                menu_text = self._multiple_deposits_upgrade(
+                    session,
+                    deposits=customer_deposit,
+                    deposit_fields=deposit_fields,
                 )
         else:
             menu_text = self.dynamic_menu_option(
-                header="Your current order is still pending"
+                header="Deposit not found. Kindly make a deposit"
             )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
