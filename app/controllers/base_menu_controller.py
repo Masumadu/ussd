@@ -153,7 +153,9 @@ class BaseMenuController:
         prompt, session = self.replay_prompt(session_id=session_id, prompt=prompt)
         if session.get("replay").get(prompt) > 2:
             return self.ussd_end(
-                menu=self.dynamic_menu_option(header="Maximum retries exceeded"),
+                menu=self.dynamic_menu_option(
+                    header="Maximum retries exceeded", back=False
+                ),
                 session_id=session_id,
             )
         return getattr(self, prompt)(session=session, retry=True, retry_msg=msg)
