@@ -33,6 +33,7 @@ class RedisSentinelProvider(CacheServiceInterface):
         self.master_name = settings.redis_sentinel_master
         self.redis_conn = Sentinel(
             [tuple(sentinel.split(":")) for sentinel in self.sentinels],
+            sentinel_kwargs={"password": self.password},
             socket_timeout=settings.redis_sentinel_timeout,
         )
 

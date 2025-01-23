@@ -36,7 +36,9 @@ class NewgasService:
             json={"phone": phone},
             headers=self.keycloak_auth_service.get_headers(),
         )
+        print("in token ", response.text)
         self.handle_response(
+            caller="get_token",
             response=response,
             success=status.HTTP_200_OK,
             failure=[status.HTTP_400_BAD_REQUEST],
@@ -69,7 +71,9 @@ class NewgasService:
             method="get",
             headers=self.keycloak_auth_service.get_headers(),
         )
+        print("getting customer data ", response.text)
         self.handle_response(
+            caller="get_customer_data",
             response=response,
             success=status.HTTP_200_OK,
             failure=[status.HTTP_404_NOT_FOUND],
@@ -107,7 +111,9 @@ class NewgasService:
             },
             headers=self.keycloak_auth_service.get_headers(),
         )
-        self.handle_response(response=response, success=status.HTTP_201_CREATED)
+        self.handle_response(
+            caller="create_lead", response=response, success=status.HTTP_201_CREATED
+        )
         return response.json()
 
     def get_newgas_cylinders(self, user_id: str, phone: str) -> tuple:
@@ -119,7 +125,9 @@ class NewgasService:
             params={"is_active": True},
             headers=self.get_headers(user_id, phone),
         )
-        self.handle_response(response=response, success=status.HTTP_200_OK)
+        self.handle_response(
+            caller="get_newgas_cylinders", response=response, success=status.HTTP_200_OK
+        )
         print("this is the newgas cylinders ", response.json())
         for key, value in response.json().items():
             material: str = value.get("product_style_material")
@@ -146,7 +154,9 @@ class NewgasService:
             params={"is_active": True},
             headers=self.get_headers(user_id, phone),
         )
-        self.handle_response(response=response, success=status.HTTP_200_OK)
+        self.handle_response(
+            caller="get_deposit_cylinder", response=response, success=status.HTTP_200_OK
+        )
         print("this is the newgas unbranded cyliners ", response.json())
         for key, value in response.json().items():
             material: str = value.get("exchange_product_style_material")
@@ -173,6 +183,7 @@ class NewgasService:
             headers=self.get_headers(user_id, phone),
         )
         self.handle_response(
+            caller="get_customer_deposits",
             response=response,
             success=status.HTTP_200_OK,
             failure=[status.HTTP_404_NOT_FOUND],
@@ -244,7 +255,9 @@ class NewgasService:
             params={"is_active": True, "is_deleted": False},
             headers=self.get_headers(user_id, phone),
         )
-        self.handle_response(response=response, success=status.HTTP_200_OK)
+        self.handle_response(
+            caller="get_delivery_type", response=response, success=status.HTTP_200_OK
+        )
         print("this is the delivery type ", response.json())
         newgas_delivery_type = response.json().get("items", [])
         for delivery in newgas_delivery_type:
@@ -268,7 +281,11 @@ class NewgasService:
             params={"is_active": True, "is_deleted": False},
             headers=self.get_headers(user_id, phone),
         )
-        self.handle_response(response=response, success=status.HTTP_200_OK)
+        self.handle_response(
+            caller="get_regular_delivery_time_slots",
+            response=response,
+            success=status.HTTP_200_OK,
+        )
         print("this is regular delivery ", response.json())
         delivery_time_slots = response.json().get("items", [])
         for slot in delivery_time_slots:
@@ -305,7 +322,9 @@ class NewgasService:
                 }
             ),
         )
-        self.handle_response(response=response, success=status.HTTP_200_OK)
+        self.handle_response(
+            caller="order_cost_details", response=response, success=status.HTTP_200_OK
+        )
         print("this is the cost for the order ", response.json())
         response_data = response.json()
         return response_data, list(response_data.keys())
@@ -333,7 +352,9 @@ class NewgasService:
             headers=self.get_headers(user_id, phone),
             json=data,
         )
-        self.handle_response(response=response, success=status.HTTP_200_OK)
+        self.handle_response(
+            caller="place_order", response=response, success=status.HTTP_200_OK
+        )
         response_data = response.json()
         print("ussd order response ", response_data)
         return {
@@ -352,7 +373,9 @@ class NewgasService:
             method="get",
             headers=self.get_headers(user_id, phone),
         )
-        self.handle_response(response=response, success=status.HTTP_200_OK)
+        self.handle_response(
+            caller="get_order_details", response=response, success=status.HTTP_200_OK
+        )
         print("this is the order details ", response.json())
         response_data = response.json()
         return {
@@ -371,7 +394,9 @@ class NewgasService:
             method="patch",
             headers=self.get_headers(user_id, phone),
         )
-        self.handle_response(response=response, success=status.HTTP_200_OK)
+        self.handle_response(
+            caller="confirm_order", response=response, success=status.HTTP_200_OK
+        )
         print("this is the order confirmation ", response.json())
         response_data = response.json()
         receipt_data = response_data.get("order_receipt_details", {})
@@ -396,7 +421,9 @@ class NewgasService:
             },
             headers=self.get_headers(user_id, phone),
         )
-        self.handle_response(response=response, success=status.HTTP_200_OK)
+        self.handle_response(
+            caller="cancel_order", response=response, success=status.HTTP_200_OK
+        )
         print("this is the order cancellation ", response.json())
         return True
 
@@ -409,6 +436,7 @@ class NewgasService:
             headers=self.get_headers(user_id, phone),
         )
         self.handle_response(
+            caller="active_order",
             response=response,
             success=status.HTTP_200_OK,
             failure=[status.HTTP_404_NOT_FOUND],
@@ -495,13 +523,13 @@ class NewgasService:
             )
 
     def handle_response(
-        self, response: Response, success: int, failure: list = None
+        self, caller: str, response: Response, success: int, failure: list = None
     ) -> Response:
         """Check status code and raise appropriate exception"""
         failure = failure or []
         if response.status_code in failure:
             raise AppException.BadRequestException(
-                error_message=f"NewGasRequestError{response.status_code, response.json()}"
+                error_message=f"NewGasRequestError{caller, response.status_code, response.json()}"  # noqa
             )
         elif response.status_code != success:
             try:
@@ -509,7 +537,7 @@ class NewgasService:
             except Exception:
                 response_data = response.text
             raise AppException.InternalServerException(
-                error_message=f"NewGasRequestError{response.status_code, response_data}",
+                error_message=f"NewGasRequestError{caller, response.status_code, response_data}",  # noqa
                 error_code=f"NG-RS-E{response.status_code}",
             )
         return response
