@@ -1,10 +1,8 @@
 from fastapi import FastAPI
 
-from .endpoints import subscription_router, ussd_base_url, ussd_router
+from .endpoints import subscription_router, ussd_router
 
 
 def init_api_v1(app: FastAPI):
-    app.include_router(router=ussd_router, tags=["Ussd"], prefix=ussd_base_url)
-    app.include_router(
-        router=subscription_router, tags=["Subscription"], prefix=ussd_base_url
-    )
+    app.include_router(router=ussd_router, tags=["Ussd"])
+    app.include_router(router=subscription_router, tags=["Subscription"])

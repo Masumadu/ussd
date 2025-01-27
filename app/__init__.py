@@ -19,7 +19,6 @@ from app.services import MtnUssdService, RedisService
 from config import settings
 
 dictConfig(log_config())
-swagger_doc_prefix = "ussd"
 
 
 def create_app():
@@ -27,9 +26,6 @@ def create_app():
         title="NewGas Ussd Service",
         description="provides backend service for newgas ussd application",
         version="1.0.0",
-        docs_url=f"/{swagger_doc_prefix}",
-        swagger_ui_oauth2_redirect_url=f"/{swagger_doc_prefix}/docs/oauth2-redirect",
-        openapi_url=f"/{swagger_doc_prefix}/openapi.json",
     )
     register_middlewares(app)
     register_api_routers(app)
@@ -43,7 +39,7 @@ def register_api_routers(app: FastAPI):
 
     @app.get("/", include_in_schema=False)
     def index():
-        return RedirectResponse(f"/{swagger_doc_prefix}")
+        return RedirectResponse("/docs")
 
     return None
 

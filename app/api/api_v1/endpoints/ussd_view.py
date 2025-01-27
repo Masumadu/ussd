@@ -85,7 +85,6 @@ obj_graph = pinject.new_object_graph(
 ussd_controller: UssdController = obj_graph.provide(UssdController)
 
 ussd_router = APIRouter()
-ussd_base_url = "/ussd"
 
 
 @ussd_router.post("/africa-talking", include_in_schema=False)
