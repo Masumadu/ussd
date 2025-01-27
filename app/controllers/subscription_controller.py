@@ -20,13 +20,13 @@ class SubscriptionController:
                 "service_code": obj_data.get("service_code"),
                 "callback_url": obj_data.get("callback_url"),
                 "system_name": obj_data.get("system_name"),
-                "app_key": obj_data.get("app_key"),
+                "app_key": obj_data.get("provider_app_id"),
             }
         )
         return self.subscription_repository.create(
             obj_in={
                 "provider_name": obj_data.get("provider_name"),
-                "provider_app_id": obj_data.get("app_key"),
+                "provider_app_id": obj_data.get("provider_app_id"),
                 "provider_subscription_id": response.get("data").get("id"),
                 "callback_url": obj_data.get("callback_url"),
                 "system_name": obj_data.get("system_name"),
