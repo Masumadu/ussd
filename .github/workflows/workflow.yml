@@ -21,7 +21,7 @@ jobs:
       uses: docker/setup-buildx-action@v2
 
     - name: Docker Login to Registries
-      if: github.ref_name == 'develop'
+      if: github.ref_name == 'develop' || github.ref_name == 'master' || github.ref_name == 'release'
       run: |
         echo "Logging in Github Container Registry..."
         echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u ${{ secrets.DOCKER_USERNAME }} --password-stdin
