@@ -6,6 +6,7 @@ UAT_ENVIRONMENT = "uat"
 ENV_ERROR = "invalid environment: {}"
 LOG_HEADER = f"{APPLICATION_NAME} Log"
 
+MENU_PER_PROMPT = 5
 
 ORDER_TYPE = {
     "new": "cash_deposit",

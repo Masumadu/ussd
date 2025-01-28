@@ -1,6 +1,7 @@
 import json
 from typing import List, Union
 
+from app.constants import MENU_PER_PROMPT
 from app.core.service_interfaces import UssdServiceInterface
 from app.services import RedisService
 
@@ -108,6 +109,20 @@ class BaseMenuController:
             menu["0"] = "Back"
         return menu
 
+    # noinspection PyMethodMayBeStatic
+    def paginated_menu(self, session_id: str, menu: dict):
+        """generate the menu for dynamic options"""
+
+        menu = menu or {}
+        if len(menu) - 1 > MENU_PER_PROMPT:
+            paginated_menu = dict(list(menu.items())[:MENU_PER_PROMPT])
+            paginated_menu["#"] = "Next"
+            next_ = dict(list(menu.items())[MENU_PER_PROMPT:])
+            self.update_session(session_id=session_id, obj_in={"next": next_})
+            return paginated_menu
+        self.update_session(session_id=session_id, obj_in={"next": None})
+        return menu
+
     def option_mapper(self, data: List[dict], data_fields: list):
         """maps the ussd options to their respective data"""
         mapper = {}
@@ -166,6 +181,14 @@ class BaseMenuController:
         if kwargs:
             return getattr(self, prompt)(**kwargs)
         return getattr(self, prompt)()
+
+    def ussd_next(self, session_id: str, prompt: str):
+        """returns the previous menu"""
+        session = self.get_session(session_id=session_id)
+        next_menu = self.paginated_menu(session_id=session_id, menu=session.get("next"))
+        if next_menu:
+            return self.ussd_proceed(menu=next_menu, session_id=session.get("id"))
+        return self.ussd_retry(session_id=session_id, prompt=prompt)
 
     def execute(self, session_id: str, **kwargs):
         """returns the appropriate menu"""

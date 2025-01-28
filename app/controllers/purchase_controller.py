@@ -96,6 +96,7 @@ class PurchaseController(PaymentController):
         )
         mapper = self.option_mapper(data=customer_addresses, data_fields=data_fields)
         self.update_session(session_id, {"delivery_address_mapper": mapper})
+        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _delivery_address_option(self, session: dict):
@@ -114,15 +115,19 @@ class PurchaseController(PaymentController):
             return self._upgrade(session)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
+        elif selected_option == "#":
+            return self.ussd_next(session_id=session_id, prompt="_delivery_address")
         return self.ussd_retry(session_id=session_id, prompt="_delivery_address")
 
     def _deposit(self, session: dict, **kwargs):
         """Serves the menu for deposit"""
-        self.stack_prompt(session_id=session.get("id"), prompt="_delivery_address")
-        self.set_handler(session_id=session.get("id"), method="_deposit_option")
+        session_id = session.get("id")
+        self.stack_prompt(session_id=session_id, prompt="_delivery_address")
+        self.set_handler(session_id=session_id, method="_deposit_option")
         header, options = self.deposit_controller.home()
         menu_text = self.dynamic_menu_option(header=header, options=options)
-        return self.ussd_proceed(menu=menu_text, session_id=session.get("id"), **kwargs)
+        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
+        return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _deposit_option(self, session: dict):
         """Handles the input on the deposit menu"""
@@ -136,6 +141,8 @@ class PurchaseController(PaymentController):
             return self._cylinder_deposit(session=session)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
+        elif selected_option == "#":
+            return self.ussd_next(session_id=session_id, prompt="_deposit")
         return self.ussd_retry(session_id=session_id, prompt="_deposit")
 
     def _cash_deposit(self, session: dict, **kwargs):
@@ -150,6 +157,7 @@ class PurchaseController(PaymentController):
         menu_text = self.dynamic_menu_option(header=header, options=options)
         mapper = self.option_mapper(data=options, data_fields=data_fields)
         self.update_session(session_id, {"cash_cylinder": mapper})
+        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _cash_deposit_option(self, session: dict):
@@ -168,6 +176,8 @@ class PurchaseController(PaymentController):
             return self._delivery_type(session=session)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
+        elif selected_option == "#":
+            return self.ussd_next(session_id=session_id, prompt="_cash_deposit")
         return self.ussd_retry(session_id=session_id, prompt="_cash_deposit")
 
     def _cylinder_deposit(self, session: dict, **kwargs):
@@ -182,6 +192,7 @@ class PurchaseController(PaymentController):
         menu_text = self.dynamic_menu_option(header=header, options=options)
         mapper = self.option_mapper(data=options, data_fields=data_fields)
         self.update_session(session_id, {"exchange_cylinder": mapper})
+        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _cylinder_deposit_option(self, session: dict):
@@ -196,6 +207,8 @@ class PurchaseController(PaymentController):
             return self._cylinder_exchange(session)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
+        elif selected_option == "#":
+            return self.ussd_next(session_id=session_id, prompt="_cylinder_deposit")
         return self.ussd_retry(session_id=session_id, prompt="_cylinder_deposit")
 
     def _cylinder_exchange(self, session: dict, **kwargs):
@@ -212,6 +225,7 @@ class PurchaseController(PaymentController):
         )
         mapper = self.option_mapper(data=options, data_fields=data_fields)
         self.update_session(session_id, {"newgas_cylinder": mapper})
+        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _cylinder_exchange_option(self, session: dict):
@@ -231,6 +245,8 @@ class PurchaseController(PaymentController):
             return self._delivery_type(session=session)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
+        elif selected_option == "#":
+            return self.ussd_next(session_id=session_id, prompt="_cylinder_exchange")
         else:
             return self.ussd_retry(session_id=session_id, prompt="_cylinder_exchange")
 
@@ -273,6 +289,7 @@ class PurchaseController(PaymentController):
             menu_text = self.dynamic_menu_option(
                 header="Deposit not found. Kindly make a deposit"
             )
+        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _multiple_deposits_refill(
@@ -336,6 +353,8 @@ class PurchaseController(PaymentController):
             return self._refill_confirmation(session=session)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
+        elif selected_option == "#":
+            return self.ussd_next(session_id=session_id, prompt="_refill")
         return self.ussd_retry(session_id=session_id, prompt="_refill")
 
     def _refill_deposit_cylinders(self, session: dict):
@@ -351,6 +370,8 @@ class PurchaseController(PaymentController):
             return self._refill_deposit(session=session)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
+        elif selected_option == "#":
+            return self.ussd_next(session_id=session_id, prompt="_refill")
         return self.ussd_retry(session_id=session_id, prompt="_refill")
 
     def _refill_deposit(self, session, **kwargs):
@@ -367,6 +388,7 @@ class PurchaseController(PaymentController):
         else:
             self.set_handler(session_id=session_id, method="_refill_option")
             menu_text = self._multiple_refill(session, refill_cylinders, data_fields)
+        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _refill_confirmation(self, session, **kwargs):
@@ -435,6 +457,7 @@ class PurchaseController(PaymentController):
             menu_text = self.dynamic_menu_option(
                 header="Deposit not found. Kindly make a deposit"
             )
+        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _multiple_deposits_upgrade(
@@ -501,6 +524,8 @@ class PurchaseController(PaymentController):
             return self._upgrade_confirmation(session=session)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
+        elif selected_option == "#":
+            return self.ussd_next(session_id=session_id, prompt="_upgrade")
         return self.ussd_retry(session_id=session_id, prompt="_upgrade")
 
     def _upgrade_deposit_cylinders(self, session: dict):
@@ -516,7 +541,9 @@ class PurchaseController(PaymentController):
             return self._upgrade_deposit(session=session)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
-        return self.ussd_retry(session_id=session_id, prompt="_refill")
+        elif selected_option == "#":
+            return self.ussd_next(session_id=session_id, prompt="_upgrade")
+        return self.ussd_retry(session_id=session_id, prompt="_upgrade")
 
     def _upgrade_deposit(self, session, **kwargs):
         """Serves the menu for upgrade"""
@@ -536,7 +563,7 @@ class PurchaseController(PaymentController):
             menu_text = self.dynamic_menu_option(
                 header=f"{deposit.get('label')} is the highest level for {deposit.get('material')}. You cannot upgrade further"  # noqa
             )
-
+        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _upgrade_confirmation(self, session, **kwargs):
@@ -574,6 +601,7 @@ class PurchaseController(PaymentController):
         )
         mapper = self.option_mapper(data=delivery_types, data_fields=data_fields)
         self.update_session(session_id, {"delivery_type_mapper": mapper})
+        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _delivery_type_option(self, session: dict):
@@ -593,6 +621,8 @@ class PurchaseController(PaymentController):
                 return self._express_delivery(session=session)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
+        elif selected_option == "#":
+            return self.ussd_next(session_id=session_id, prompt="deposit_delivery")
         else:
             return self.ussd_retry(session_id=session_id, prompt="deposit_delivery")
 
@@ -610,6 +640,7 @@ class PurchaseController(PaymentController):
         )
         mapper = self.option_mapper(data=time_slots, data_fields=data_fields)
         self.update_session(session_id, {"regular_delivery_mapper": mapper})
+        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _regular_delivery_option(self, session: dict):
@@ -625,6 +656,8 @@ class PurchaseController(PaymentController):
             return self._order_summary(session)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
+        elif selected_option == "#":
+            return self.ussd_next(session_id=session_id, prompt="_regular_delivery")
         return self.ussd_retry(session_id=session_id, prompt="_regular_delivery")
 
     def _express_delivery(self, session: dict, **kwargs):
@@ -659,6 +692,7 @@ class PurchaseController(PaymentController):
             menu_text = self._refill_order_summary(newgas_data)
         else:
             menu_text = self._upgrade_order_summary(newgas_data)
+        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _deposit_order_summary(self, newgas_data: dict):
@@ -701,4 +735,6 @@ class PurchaseController(PaymentController):
             return self.payment_gateway(session=session)
         elif selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
+        elif selected_option == "#":
+            return self.ussd_next(session_id=session_id, prompt="_order_summary")
         return self.ussd_retry(session_id=session_id, prompt="_order_summary")
