@@ -49,7 +49,7 @@ class UnregisteredUserController(BaseMenuController):
         """Serves the menu for name"""
         self.set_handler(session_id=session.get("id"), method="_get_name_option")
         menu_text = self.dynamic_menu_option(
-            header=["Enter your fullname:"], back=False
+            header=["Enter Your Fullname:"], back=False
         )
         return self.ussd_proceed(menu=menu_text, session_id=session.get("id"))
 
@@ -90,9 +90,7 @@ class UnregisteredUserController(BaseMenuController):
         self._create_lead(session)
         menu_text = self.dynamic_menu_option(
             header=[
-                "Registration is initiated!",
-                "Onboarding is under process.",
-                "Our customer care will reach out to you to finalize the process.Thank You!!",  # noqa
+                "Registration is initiated! Onboarding is under process. Our customer care will reach out to you to finalize the process.Thank You!!",  # noqa
             ],
             back=False,
         )

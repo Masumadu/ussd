@@ -62,10 +62,7 @@ class BaseMenuController:
         """serves the menu for registered but unverified users"""
         return self.dynamic_menu_option(
             header=[
-                "Your onboarding is underway and an agent will reach",
-                "out shortly. Kindly contact our customer care",
-                "(+233556070809) if there's no response within the",
-                "next 24 hours",
+                "Your onboarding is underway and an agent will reach out shortly. Kindly contact our customer care (+233556070809) if there's no response within the next 24 hours",  # noqa
             ],
             back=False,
         )
