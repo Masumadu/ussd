@@ -46,10 +46,9 @@ class PaymentController(BaseMenuController):
             header=[
                 "Order Placed, Thank You !\n",
                 f"Order ID: {confirmed_order.get('reference')}",
-                f"Transaction ID: {confirmed_order.get('transaction_id')}",
+                f"Invoice Number: {confirmed_order.get('invoice_number')}",
                 f"Order Status: {confirmed_order.get('status')}",
                 f"Pin: {confirmed_order.get('pin')}",
-                f"Estimated delivery: {confirmed_order.get('eta')}",
             ],
             back=False,
         )

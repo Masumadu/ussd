@@ -25,6 +25,7 @@ class SessionHandler:
         session = redis_instance.get(session_id)
         logger.error(f"users session {session}")
         local, international = validate_phone(phone)
+
         if not session:
             session = {
                 "id": session_id,
@@ -38,7 +39,7 @@ class SessionHandler:
             session["current_input"] = user_input
         redis_instance.set(session_id, json.dumps(session))
         request.state.session_id = session_id
-        request.state.phone = phone
+        request.state.phone = international
         return request
 
 

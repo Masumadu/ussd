@@ -66,6 +66,7 @@ class NewgasService:
 
     def get_customer_data(self, phone: str) -> dict:
         """Verify users account in NewGas"""
+
         response: Response = self.send_request_to_newgas(
             url=f"{settings.auth_service_base_url}/ussd/fetch_customer_details/{phone}",
             method="get",
@@ -404,9 +405,10 @@ class NewgasService:
             "order_id": receipt_data.get("order_id"),
             "reference": receipt_data.get("order_unique_number"),
             "status": receipt_data.get("order_status"),
-            "transaction_id": receipt_data.get("transaction_id"),
+            "invoice_number": receipt_data.get("transaction_data", {}).get(
+                "invoice_number"
+            ),
             "pin": receipt_data.get("order_otp"),
-            "eta": response_data.get("eta"),
         }
 
     def cancel_order(self, user_id: str, phone: str, order_id: str) -> bool:
