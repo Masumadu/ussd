@@ -72,7 +72,7 @@ class MtnSessionHandler(SessionHandler):
             session_id=session_id,
             phone=phone_number,
             user_input=text,
-            character_limit=150,
+            character_limit=135,
         )
 
 
