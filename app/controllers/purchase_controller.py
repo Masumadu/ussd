@@ -45,10 +45,13 @@ class PurchaseController(PaymentController):
         """Serves the base menu for back operations"""
         session["base_option"] = None
         session = self.update_session(session_id=session.get("id"), obj_in=session)
-        return self.ussd_proceed(
-            menu=self.registered_user_menu(session_id=session.get("id")),
+        data = self.registered_user_menu()
+        menu_text = self.dynamic_menu_option(
             session_id=session.get("id"),
+            header=data.get("header"),
+            options=data.get("options"),
         )
+        return self.ussd_proceed(menu=menu_text, session_id=session.get("id"))
 
     def _home(self, session: dict, **kwargs):
         """Serves the home menu for back operations"""
@@ -57,12 +60,16 @@ class PurchaseController(PaymentController):
         self.set_handler(session_id=session_id, method="_home_option")
         if not session.get("active_order"):
             menu_text = self.dynamic_menu_option(
+                session_id=session_id,
                 header="Select your preferred order",
                 options=["Make Deposit", "Refill", "Upgrade"],
+                back=True,
             )
         else:
             menu_text = self.dynamic_menu_option(
-                header="Your current order is still pending"
+                session_id=session_id,
+                header="Your current order is still pending",
+                back=True,
             )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
@@ -92,11 +99,13 @@ class PurchaseController(PaymentController):
             phone=session.get("newgas").get("phone")
         )
         menu_text = self.dynamic_menu_option(
-            header="Select your preferred delivery location", options=customer_addresses
+            session_id=session_id,
+            header="Select your preferred delivery location",
+            options=customer_addresses,
+            back=True,
         )
         mapper = self.option_mapper(data=customer_addresses, data_fields=data_fields)
         self.update_session(session_id, {"delivery_address_mapper": mapper})
-        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _delivery_address_option(self, session: dict):
@@ -125,8 +134,9 @@ class PurchaseController(PaymentController):
         self.stack_prompt(session_id=session_id, prompt="_delivery_address")
         self.set_handler(session_id=session_id, method="_deposit_option")
         header, options = self.deposit_controller.home()
-        menu_text = self.dynamic_menu_option(header=header, options=options)
-        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
+        menu_text = self.dynamic_menu_option(
+            session_id=session_id, header=header, options=options, back=True
+        )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _deposit_option(self, session: dict):
@@ -154,10 +164,11 @@ class PurchaseController(PaymentController):
             user_id=session.get("newgas").get("user_id"),
             phone=session.get("newgas").get("phone"),
         )
-        menu_text = self.dynamic_menu_option(header=header, options=options)
+        menu_text = self.dynamic_menu_option(
+            session_id=session_id, header=header, options=options, back=True
+        )
         mapper = self.option_mapper(data=options, data_fields=data_fields)
         self.update_session(session_id, {"cash_cylinder": mapper})
-        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _cash_deposit_option(self, session: dict):
@@ -189,10 +200,11 @@ class PurchaseController(PaymentController):
             user_id=session.get("newgas").get("user_id"),
             phone=session.get("newgas").get("phone"),
         )
-        menu_text = self.dynamic_menu_option(header=header, options=options)
+        menu_text = self.dynamic_menu_option(
+            session_id=session_id, header=header, options=options, back=True
+        )
         mapper = self.option_mapper(data=options, data_fields=data_fields)
         self.update_session(session_id, {"exchange_cylinder": mapper})
-        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _cylinder_deposit_option(self, session: dict):
@@ -221,11 +233,13 @@ class PurchaseController(PaymentController):
             phone=session.get("newgas").get("phone"),
         )
         menu_text = self.dynamic_menu_option(
-            header="Select your preferred cylinder size", options=options
+            session_id=session_id,
+            header="Select your preferred cylinder size",
+            options=options,
+            back=True,
         )
         mapper = self.option_mapper(data=options, data_fields=data_fields)
         self.update_session(session_id, {"newgas_cylinder": mapper})
-        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _cylinder_exchange_option(self, session: dict):
@@ -287,9 +301,10 @@ class PurchaseController(PaymentController):
                 )
         else:
             menu_text = self.dynamic_menu_option(
-                header="Deposit not found. Kindly make a deposit"
+                session_id=session_id,
+                header="Deposit not found. Kindly make a deposit",
+                back=True,
             )
-        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _multiple_deposits_refill(
@@ -300,8 +315,10 @@ class PurchaseController(PaymentController):
             session_id=session.get("id"), method="_refill_deposit_cylinders"
         )
         menu_text = self.dynamic_menu_option(
+            session_id=session.get("id"),
             header="Please select which deposit to refill",
             options=deposits,
+            back=True,
         )
         mapper = self.option_mapper(data=deposits, data_fields=deposit_fields)
         self.update_session(session.get("id"), {"refill_deposit_mapper": mapper})
@@ -319,7 +336,9 @@ class PurchaseController(PaymentController):
             exchange_cylinder=session.get("newgas").get("exchange_cylinder"),
         )
         header, options = self.refill_controller.confirm(newgas_cylinder)
-        menu_text = self.dynamic_menu_option(header=header, options=options)
+        menu_text = self.dynamic_menu_option(
+            session_id=session.get("id"), header=header, options=options, back=True
+        )
         self.newgas_data(session.get("id"), {"newgas_cylinder": refill})
         return menu_text
 
@@ -329,8 +348,10 @@ class PurchaseController(PaymentController):
         """Serves the menu for multiple refill options"""
         self.set_handler(session_id=session.get("id"), method="_refill_option")
         menu_text = self.dynamic_menu_option(
+            session_id=session.get("id"),
             header="Please select the size to refill",
             options=refill_cylinders,
+            back=True,
         )
         mapper = self.option_mapper(data=refill_cylinders, data_fields=data_fields)
         self.update_session(session.get("id"), {"refill_cylinder_mapper": mapper})
@@ -388,7 +409,6 @@ class PurchaseController(PaymentController):
         else:
             self.set_handler(session_id=session_id, method="_refill_option")
             menu_text = self._multiple_refill(session, refill_cylinders, data_fields)
-        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _refill_confirmation(self, session, **kwargs):
@@ -399,7 +419,9 @@ class PurchaseController(PaymentController):
         header, options = self.refill_controller.confirm(
             newgas_cylinder=newgas_data.get("newgas_cylinder")
         )
-        menu_text = self.dynamic_menu_option(header=header, options=options)
+        menu_text = self.dynamic_menu_option(
+            session_id=session_id, header=header, options=options, back=True
+        )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _refill_confirmation_option(self, session: dict):
@@ -445,7 +467,9 @@ class PurchaseController(PaymentController):
                     )
                 else:
                     menu_text = self.dynamic_menu_option(
-                        header=f"{deposit.get('label')} is the highest level for {deposit.get('material')}. You cannot upgrade further"  # noqa
+                        session_id=session_id,
+                        header=f"{deposit.get('label')} is the highest level for {deposit.get('material')}. You cannot upgrade further",  # noqa
+                        back=True,
                     )
             else:
                 menu_text = self._multiple_deposits_upgrade(
@@ -455,9 +479,10 @@ class PurchaseController(PaymentController):
                 )
         else:
             menu_text = self.dynamic_menu_option(
-                header="Deposit not found. Kindly make a deposit"
+                session_id=session_id,
+                header="Deposit not found. Kindly make a deposit",
+                back=True,
             )
-        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _multiple_deposits_upgrade(
@@ -468,8 +493,10 @@ class PurchaseController(PaymentController):
             session_id=session.get("id"), method="_upgrade_deposit_cylinders"
         )
         menu_text = self.dynamic_menu_option(
+            session_id=session.get("id"),
             header="Please select which deposit to upgrade",
             options=deposits,
+            back=True,
         )
         mapper = self.option_mapper(data=deposits, data_fields=deposit_fields)
         self.update_session(session.get("id"), {"upgrade_deposit_mapper": mapper})
@@ -490,7 +517,9 @@ class PurchaseController(PaymentController):
         header, options = self.upgrade_controller.confirm(
             exchange_cylinder, newgas_cylinder
         )
-        menu_text = self.dynamic_menu_option(header=header, options=options)
+        menu_text = self.dynamic_menu_option(
+            session_id=session.get("id"), header=header, options=options
+        )
         self.newgas_data(session.get("id"), {"newgas_cylinder": newgas_cylinder})
         return menu_text
 
@@ -500,8 +529,10 @@ class PurchaseController(PaymentController):
         """Serves the menu for multiple upgrade options"""
         self.set_handler(session_id=session.get("id"), method="_upgrade_option")
         menu_text = self.dynamic_menu_option(
+            session_id=session.get("id"),
             header="Please select the size to upgrade",
             options=upgrade_cylinders,
+            back=True,
         )
         mapper = self.option_mapper(data=upgrade_cylinders, data_fields=data_fields)
         self.update_session(session.get("id"), {"upgrade_cylinder_mapper": mapper})
@@ -561,9 +592,10 @@ class PurchaseController(PaymentController):
             menu_text = self._multiple_upgrade(session, upgrade_cylinders, data_fields)
         else:
             menu_text = self.dynamic_menu_option(
-                header=f"{deposit.get('label')} is the highest level for {deposit.get('material')}. You cannot upgrade further"  # noqa
+                session_id=session_id,
+                header=f"{deposit.get('label')} is the highest level for {deposit.get('material')}. You cannot upgrade further",  # noqa
+                back=True,
             )
-        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _upgrade_confirmation(self, session, **kwargs):
@@ -575,7 +607,9 @@ class PurchaseController(PaymentController):
             exchange=newgas_data.get("exchange_cylinder"),
             upgrade=newgas_data.get("newgas_cylinder"),
         )
-        menu_text = self.dynamic_menu_option(header=header, options=options)
+        menu_text = self.dynamic_menu_option(
+            session_id=session_id, header=header, options=options, back=True
+        )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _upgrade_confirmation_option(self, session: dict):
@@ -597,11 +631,13 @@ class PurchaseController(PaymentController):
             user_id=session.get("newgas").get("user_id"), phone=session.get("phone")
         )
         menu_text = self.dynamic_menu_option(
-            header="Chose your preferred delivery option", options=delivery_types
+            session_id=session_id,
+            header="Chose your preferred delivery option",
+            options=delivery_types,
+            back=True,
         )
         mapper = self.option_mapper(data=delivery_types, data_fields=data_fields)
         self.update_session(session_id, {"delivery_type_mapper": mapper})
-        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _delivery_type_option(self, session: dict):
@@ -635,12 +671,13 @@ class PurchaseController(PaymentController):
             user_id=session.get("newgas").get("user_id"), phone=session.get("phone")
         )
         menu_text = self.dynamic_menu_option(
+            session_id=session_id,
             header="Your order will be delivered within the next 24 hours. Please select your preferred time slot",  # noqa
             options=time_slots,
+            back=True,
         )
         mapper = self.option_mapper(data=time_slots, data_fields=data_fields)
         self.update_session(session_id, {"regular_delivery_mapper": mapper})
-        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _regular_delivery_option(self, session: dict):
@@ -666,7 +703,10 @@ class PurchaseController(PaymentController):
         self.stack_prompt(session_id=session_id, prompt="_delivery_type")
         self.set_handler(session_id=session_id, method="_express_delivery_option")
         menu_text = self.dynamic_menu_option(
-            header=session.get("express"), options=["confirm"]
+            session_id=session_id,
+            header=session.get("express"),
+            options=["confirm"],
+            back=True,
         )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
@@ -687,15 +727,14 @@ class PurchaseController(PaymentController):
         self.set_handler(session_id=session_id, method="_order_summary_option")
         newgas_data = session.get("newgas")
         if session.get("order_type") == "deposit":
-            menu_text = self._deposit_order_summary(newgas_data)
+            menu_text = self._deposit_order_summary(session_id, newgas_data)
         elif session.get("order_type") == "refill":
-            menu_text = self._refill_order_summary(newgas_data)
+            menu_text = self._refill_order_summary(session_id, newgas_data)
         else:
-            menu_text = self._upgrade_order_summary(newgas_data)
-        menu_text = self.paginated_menu(session_id=session_id, menu=menu_text)
+            menu_text = self._upgrade_order_summary(session_id, newgas_data)
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
-    def _deposit_order_summary(self, newgas_data: dict):
+    def _deposit_order_summary(self, session_id: str, newgas_data: dict):
         """Summarizes a deposit order"""
         if newgas_data.get("exchange_cylinder"):
             header, options = self.deposit_controller.exchange_summary(
@@ -708,23 +747,29 @@ class PurchaseController(PaymentController):
                 newgas_cylinder=newgas_data.get("newgas_cylinder"),
                 delivery=newgas_data.get("delivery"),
             )
-        return self.dynamic_menu_option(header=header, options=options)
+        return self.dynamic_menu_option(
+            session_id=session_id, header=header, options=options, back=True
+        )
 
-    def _refill_order_summary(self, newgas_data: dict):
+    def _refill_order_summary(self, session_id: str, newgas_data: dict):
         """Summarizes a refill order"""
         header, options = self.refill_controller.summary(
             newgas_cylinder=newgas_data.get("newgas_cylinder"),
             delivery=newgas_data.get("delivery"),
         )
-        return self.dynamic_menu_option(header=header, options=options)
+        return self.dynamic_menu_option(
+            session_id=session_id, header=header, options=options, back=True
+        )
 
-    def _upgrade_order_summary(self, newgas_data: dict):
+    def _upgrade_order_summary(self, session_id: str, newgas_data: dict):
         """Summarizes an upgrade order"""
         header, options = self.upgrade_controller.summary(
             newgas_cylinder=newgas_data.get("newgas_cylinder"),
             delivery=newgas_data.get("delivery"),
         )
-        return self.dynamic_menu_option(header=header, options=options)
+        return self.dynamic_menu_option(
+            session_id=session_id, header=header, options=options, back=True
+        )
 
     def _order_summary_option(self, session: dict):
         """Handles the input on the order summary menu"""

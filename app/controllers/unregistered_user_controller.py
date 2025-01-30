@@ -34,9 +34,13 @@ class UnregisteredUserController(BaseMenuController):
     def _home(self, session: dict, **kwargs):
         """Serves the home menu"""
         self.set_handler(method="_home_option", session_id=session.get("id"))
-        return self.ussd_proceed(
-            menu=self.unregistered_user_menu(), session_id=session.get("id"), **kwargs
+        data = self.unregistered_user_menu()
+        menu_text = self.dynamic_menu_option(
+            session_id=session.get("id"),
+            header=data.get("header"),
+            options=data.get("options"),
         )
+        return self.ussd_proceed(menu=menu_text, session_id=session.get("id"), **kwargs)
 
     def _home_option(self, session: dict):
         """Handles input on the home menu"""
@@ -49,7 +53,7 @@ class UnregisteredUserController(BaseMenuController):
         """Serves the menu for name"""
         self.set_handler(session_id=session.get("id"), method="_get_name_option")
         menu_text = self.dynamic_menu_option(
-            header=["Enter Your Fullname:"], back=False
+            session_id=session.get("id"), header="Enter Your Fullname:"
         )
         return self.ussd_proceed(menu=menu_text, session_id=session.get("id"))
 
@@ -59,11 +63,8 @@ class UnregisteredUserController(BaseMenuController):
         session_id = session.get("id")
         if not re.match(RegularExpressionEnum.name.value, user_input.strip()):
             menu_text = self.dynamic_menu_option(
-                header=[
-                    "Format of name entered is invalid",
-                    "Please check and try again",
-                ],
-                back=False,
+                session_id=session_id,
+                header="Format of name entered is invalid\n Please check and try again",
             )
             return self.ussd_end(session_id=session_id, menu=menu_text)
         session["name"] = user_input
@@ -74,7 +75,7 @@ class UnregisteredUserController(BaseMenuController):
         """Serves the menu for address"""
         self.set_handler(session_id=session.get("id"), method="_get_address_option")
         menu_text = self.dynamic_menu_option(
-            header="Enter your digital address/location:", back=False
+            session_id=session.get("id"), header="Enter your digital address/location:"
         )
         return self.ussd_proceed(menu=menu_text, session_id=session.get("id"))
 
@@ -89,10 +90,8 @@ class UnregisteredUserController(BaseMenuController):
     def _register_user(self, session: dict):
         self._create_lead(session)
         menu_text = self.dynamic_menu_option(
-            header=[
-                "Registration is initiated! Onboarding is under process. Our customer care will reach out to you to finalize the process.Thank You!!",  # noqa
-            ],
-            back=False,
+            session_id=session.get("id"),
+            header="Registration is initiated! Onboarding is under process. Our customer care will reach out to you to finalize the process.Thank You!!",  # noqa
         )
         return self.ussd_end(session_id=session.get("id"), menu=menu_text)
 
@@ -119,5 +118,8 @@ class UnregisteredUserController(BaseMenuController):
 
     def _review(self, session: dict, **kwargs):
         """Serves the menu for unverified users"""
-        menu_text = self.unverified_user_menu()
+        data = self.unverified_user_menu()
+        menu_text = self.dynamic_menu_option(
+            session_id=session.get("id"), header=data.get("header")
+        )
         return self.ussd_end(session_id=session.get("id"), menu=menu_text)

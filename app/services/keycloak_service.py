@@ -153,7 +153,7 @@ class KeycloakAuthService(AuthServiceInterface):
                 except AppException.BadRequestException:
                     token_data: dict = access_func(**kwargs)
         # cache token data on redis
-        self.redis_service.set(cache_key, json.dumps(token_data), 900)
+        self.redis_service.set(cache_key, json.dumps(token_data), 240)
         return token_data.get("access_token")
 
     # noinspection PyMethodMayBeStatic
@@ -162,6 +162,7 @@ class KeycloakAuthService(AuthServiceInterface):
             self.decode_token(token)
             return False
         except ExpiredSignatureError:
+            print("token has expired")
             return True
         except PyJWTError as exc:
             raise AppException.BadRequestException(error_message=exc.args)

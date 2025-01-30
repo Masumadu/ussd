@@ -24,21 +24,21 @@ class AccountController(BaseMenuController):
         """Serves the base menu for back operations"""
         session["base_option"] = None
         self.update_session(session_id=session.get("id"), obj_in=session)
-        return self.ussd_proceed(
-            menu=self.registered_user_menu(session_id=session.get("id")),
+        data = self.registered_user_menu()
+        menu_text = self.dynamic_menu_option(
             session_id=session.get("id"),
+            header=data.get("header"),
+            options=data.get("options"),
         )
+        return self.ussd_proceed(menu=menu_text, session_id=session.get("id"))
 
     def _home(self, session: dict, **kwargs):
         """Serves the home menu"""
         self.stack_prompt(session_id=session.get("id"), prompt="base_menu")
         self.set_handler(session_id=session.get("id"), method="_home_option")
         menu_text = self.dynamic_menu_option(
-            header=[
-                "Account Balance:",
-                "Deposit Cost: 6KG Steel | GHS 100",
-                "Gas Cost: GHS 100",
-            ]
+            session_id=session.get("id"),
+            header="Account Balance:\n Deposit Cost: 6KG Steel | GHS 100\n Gas Cost: GHS 100",  # noqa
         )
         return self.ussd_proceed(menu=menu_text, session_id=session.get("id"), **kwargs)
 

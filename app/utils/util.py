@@ -68,7 +68,11 @@ class MtnSessionHandler(SessionHandler):
         session_id = request_data.get("sessionId")
         text = request_data.get("ussdString")
         return self.user_session(
-            request=request, session_id=session_id, phone=phone_number, user_input=text
+            request=request,
+            session_id=session_id,
+            phone=phone_number,
+            user_input=text,
+            character_limit=150,
         )
 
 
@@ -87,6 +91,7 @@ class TelecelSessionHandler(SessionHandler):
                 session_id=session_id,
                 phone=phone_number,
                 user_input=text,
+                character_limit=250,
             )
         except (ValidationError, ParseError) as exc:
             raise AppException.ValidationException(
@@ -111,6 +116,7 @@ class AirtelTigoSessionHandler(SessionHandler):
                 user_input=text,
                 sessionId=request_data.get("sessionId"),
                 starCode=request_data.get("starCode"),
+                character_limit=250,
             )
         except (ValidationError, ParseError) as exc:
             raise AppException.ValidationException(

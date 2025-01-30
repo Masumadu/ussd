@@ -23,8 +23,10 @@ class PaymentController(BaseMenuController):
         session_id = session.get("id")
         self.set_handler(session_id=session_id, method="payment_gateway_option")
         menu_text = self.dynamic_menu_option(
+            session_id=session_id,
             header="Please select an option",
             options=["Pay on Delivery"],
+            back=True,
         )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
@@ -43,14 +45,8 @@ class PaymentController(BaseMenuController):
         """Handles input on the payment gateway"""
         confirmed_order = self.create_order(session)
         menu_text = self.dynamic_menu_option(
-            header=[
-                "Order Placed, Thank You !\n",
-                f"Order ID: {confirmed_order.get('reference')}",
-                f"Invoice Number: {confirmed_order.get('invoice_number')}",
-                f"Order Status: {confirmed_order.get('status')}",
-                f"Pin: {confirmed_order.get('pin')}",
-            ],
-            back=False,
+            session_id=session.get("id"),
+            header=f"Order Placed, Thank You !\n Order ID: {confirmed_order.get('reference')}\n Invoice Number: {confirmed_order.get('invoice_number')}\n Order Status: {confirmed_order.get('status')}\n Pin: {confirmed_order.get('pin')}",  # noqa
         )
         return self.ussd_end(session_id=session.get("id"), menu=menu_text)
 

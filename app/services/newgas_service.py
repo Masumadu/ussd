@@ -424,7 +424,10 @@ class NewgasService:
             headers=self.get_headers(user_id, phone),
         )
         self.handle_response(
-            caller="cancel_order", response=response, success=status.HTTP_200_OK
+            caller="cancel_order",
+            response=response,
+            success=status.HTTP_200_OK,
+            failure=[status.HTTP_409_CONFLICT],
         )
         print("this is the order cancellation ", response.json())
         return True

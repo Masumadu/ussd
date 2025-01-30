@@ -49,17 +49,23 @@ class OrderController(BaseMenuController):
         """Serves the base menu for back operations"""
         session["base_option"] = None
         self.update_session(session_id=session.get("id"), obj_in=session)
-        return self.ussd_proceed(
-            menu=self.registered_user_menu(session_id=session.get("id")),
+        data = self.registered_user_menu()
+        menu_text = self.dynamic_menu_option(
             session_id=session.get("id"),
+            header=data.get("header"),
+            options=data.get("options"),
         )
+        return self.ussd_proceed(menu=menu_text, session_id=session.get("id"))
 
     def _home(self, session: dict, **kwargs):
         """Serves the home menu"""
         self.stack_prompt(session_id=session.get("id"), prompt="base_menu")
         self.set_handler(session_id=session.get("id"), method="_home_option")
         menu_text = self.dynamic_menu_option(
-            header="Select an option", options=["Track Status", "Cancel"]
+            session_id=session.get("id"),
+            header="Select an option",
+            options=["Track Status", "Cancel"],
+            back=True,
         )
         return self.ussd_proceed(menu=menu_text, session_id=session.get("id"), **kwargs)
 
@@ -90,18 +96,14 @@ class OrderController(BaseMenuController):
             self.stack_prompt(session_id=session_id, prompt="_home")
             self.set_handler(session_id=session_id, method="_track_status_option")
             menu_text = self.dynamic_menu_option(
-                header=[
-                    "Thank you for your order!\n",
-                    f"Order ID: {newgas_order.get('reference')}",
-                    f"Transaction ID: {newgas_order.get('transaction_id')}",
-                    f"Order Status: {newgas_order.get('status')}",
-                    f"Pin: {newgas_order.get('pin')}",
-                    f"Estimated delivery: {newgas_order.get('eta')}",
-                ],
-                back=False,
+                session_id=session_id,
+                header=f"Thank you for your order!\n Order ID: {newgas_order.get('reference')}\n Transaction ID: {newgas_order.get('transaction_id')}\n Order Status: {newgas_order.get('status')}\n Pin: {newgas_order.get('pin')}\n Estimated delivery: {newgas_order.get('eta')}",  # noqa
+                back=True,
             )
             return self.ussd_end(session_id=session_id, menu=menu_text)
-        menu_text = self.dynamic_menu_option(header="You have no pending order.")
+        menu_text = self.dynamic_menu_option(
+            session_id=session_id, header="You have no pending order.", back=True
+        )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _track_status_option(self, session: dict):
@@ -119,12 +121,16 @@ class OrderController(BaseMenuController):
             self.stack_prompt(session_id=session_id, prompt="_home")
             self.set_handler(session_id=session_id, method="_cancel_option")
             menu_text = self.dynamic_menu_option(
+                session_id=session_id,
                 header="Are you sure you want to cancel this order?",
                 options=["Yes, Cancel"],
+                back=True,
             )
             self.newgas_data(session_id, {"order_id": newgas_order.get("order_id")})
         else:
-            menu_text = self.dynamic_menu_option(header="You have no pending order.")
+            menu_text = self.dynamic_menu_option(
+                session_id=session_id, header="You have no pending order.", back=True
+            )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     def _cancel_option(self, session: dict, **kwargs):
@@ -141,14 +147,16 @@ class OrderController(BaseMenuController):
         """Handles ussd calls to NewGas for order cancellation"""
         session_id = session.get("id")
         newgas_order = session.get("newgas").get("order_id")
-        self.newgas_service.cancel_order(
-            order_id=newgas_order,
-            user_id=session.get("newgas").get("user_id"),
-            phone=session.get("phone"),
-        )
-        menu_text = self.dynamic_menu_option(
-            header="Your order has been successfully canceled.", back=False
-        )
+        try:
+            self.newgas_service.cancel_order(
+                order_id=newgas_order,
+                user_id=session.get("newgas").get("user_id"),
+                phone=session.get("phone"),
+            )
+            header = "Your order has been successfully canceled."
+        except AppException.BadRequestException:
+            header = "Your order is in transit and cannot be canceled."
+        menu_text = self.dynamic_menu_option(session_id=session_id, header=header)
         return self.ussd_end(session_id=session_id, menu=menu_text)
 
     def log_order(self, data):

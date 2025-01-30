@@ -23,10 +23,7 @@ class CustomerCareController(BaseMenuController):
     def _home(self, session: dict):
         """Serves the home menu"""
         menu_text = self.dynamic_menu_option(
-            header=[
-                "Thank you for contacting customer care",
-                "Kindly reach us on +233556070809",
-            ],
-            back=False,
+            session_id=session.get("id"),
+            header="Thank you for contacting customer care\n Kindly reach us on +233556070809",  # noqa
         )
         return self.ussd_end(session_id=session.get("id"), menu=menu_text)

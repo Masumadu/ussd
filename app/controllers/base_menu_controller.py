@@ -1,7 +1,6 @@
 import json
 from typing import List, Union
 
-from app.constants import MENU_PER_PROMPT
 from app.core.service_interfaces import UssdServiceInterface
 from app.services import RedisService
 
@@ -42,33 +41,28 @@ class BaseMenuController:
     # noinspection PyMethodMayBeStatic
     def unregistered_user_menu(self) -> dict:
         """serves menu for unregistered users"""
-        return self.dynamic_menu_option(
-            header=["Welcome to NewGas", "Please select an option to get started"],
-            options=["Registration"],
-            back=False,
-        )
+        return {
+            "header": "Welcome to NewGas\n Please select an option to get started",
+            "options": ["Registration"],
+        }
 
     # noinspection PyMethodMayBeStatic
-    def registered_user_menu(self, session_id: str) -> dict:
+    def registered_user_menu(self) -> dict:
         """serves the menu for registered users"""
-        return self.dynamic_menu_option(
-            header=["Welcome to NewGas"],
-            options=["Place Order", "Order Status", "Contact Us"],
-            back=False,
-        )
+        return {
+            "header": "Welcome to NewGas",
+            "options": ["Place Order", "Order Status", "Contact Us"],
+        }
 
     # noinspection PyMethodMayBeStatic
     def unverified_user_menu(self) -> dict:
         """serves the menu for registered but unverified users"""
-        return self.dynamic_menu_option(
-            header=[
-                "Your onboarding is underway and an agent will reach out shortly. Kindly contact our customer care (+233556070809) if there's no response within the next 24 hours",  # noqa
-            ],
-            back=False,
-        )
+        return {
+            "header": "Your onboarding is underway and an agent will reach out shortly. \n Kindly contact our customer care (+233556070809) if there's no response within the next 24 hours",  # noqa
+        }
 
     # noinspection PyMethodMayBeStatic
-    def format_menu(self, menu: dict):
+    def formats_menu(self, menu: dict):
         """format the ussd menu for displaying"""
         menu_text = ""
         for key, value in menu.items():
@@ -90,35 +84,83 @@ class BaseMenuController:
     # noinspection PyMethodMayBeStatic
     def dynamic_menu_option(
         self,
-        header: Union[str, list],
+        session_id: str,
+        header: str,
         options: List[Union[dict, str]] = None,
-        back: bool = True,
+        back: bool = False,
     ):
         """generate the menu for dynamic options"""
-        menu = {"header": header}
+        menu = []
         if options:
             for index, option in enumerate(options):
                 if isinstance(option, dict):
-                    menu[str(index + 1)] = option.get("label").title()
+                    menu.append(f"{index+1}.{option.get('label').title()}")
                 else:
-                    menu[str(index + 1)] = option.title()
+                    menu.append(f"{index+1}.{option.title()}")
         if back:
-            menu["0"] = "Back"
-        return menu
+            menu.append("0.Back")
+        print("dynamic menu response ", {"header": header, "options": menu})
+        return self.paginated_menu(
+            session_id=session_id, menu={"header": header, "options": menu}
+        )
 
-    # noinspection PyMethodMayBeStatic
+    def message_limit(self, session_id: str, header: str, limit: int):
+        """generate the menu for dynamic options"""
+        msg_characters, header = "", header or ""
+        word_split = header.split(" ")
+        for index, word in enumerate(word_split):
+            if len(msg_characters) < limit:
+                msg_characters = msg_characters + word + " "
+            else:
+                next_characters = " ".join(word_split[index:])
+                msg_characters = self.next_menu(
+                    session_id=session_id,
+                    menu_characters=msg_characters,
+                    next_={"header": next_characters},
+                )
+                break
+        return msg_characters.strip()
+
+    def options_limit(self, session_id: str, header: str, options: list, limit: int):
+        """generate the menu for dynamic options"""
+        menu_characters = f"{header}" if header else ""
+        for index, option in enumerate(options):
+            menu = menu_characters + f"\n{option}"
+            if len(menu) < limit:
+                menu_characters += f"\n{option}"
+            else:
+                next_options = options[index:]
+                menu_characters = self.next_menu(
+                    session_id=session_id,
+                    menu_characters=menu_characters,
+                    next_={"options": next_options},
+                )
+                break
+        return menu_characters
+
+    def next_menu(self, session_id: str, menu_characters: str, next_: dict):
+        if next_:
+            menu_characters += "\n#. Next"
+            self.update_session(session_id=session_id, obj_in={"next": next_})
+        else:
+            self.update_session(session_id, obj_in={"next": None})
+        return menu_characters
+
     def paginated_menu(self, session_id: str, menu: dict):
         """generate the menu for dynamic options"""
-
-        menu = menu or {}
-        if len(menu) - 1 > MENU_PER_PROMPT:
-            paginated_menu = dict(list(menu.items())[:MENU_PER_PROMPT])
-            paginated_menu["#"] = "Next"
-            next_ = dict(list(menu.items())[MENU_PER_PROMPT:])
-            self.update_session(session_id=session_id, obj_in={"next": next_})
-            return paginated_menu
-        self.update_session(session_id=session_id, obj_in={"next": None})
-        return menu
+        session = self.get_session(session_id)
+        header = menu.get("header") or session.get("next", {}).get("header")
+        options = menu.get("options") or session.get("next", {}).get("options") or []
+        message_characters = self.message_limit(
+            session_id=session_id, header=header, limit=session.get("character_limit")
+        )
+        paginated_menu = self.options_limit(
+            session_id=session_id,
+            header=message_characters,
+            options=options,
+            limit=session.get("character_limit"),
+        )
+        return paginated_menu
 
     def option_mapper(self, data: List[dict], data_fields: list):
         """maps the ussd options to their respective data"""
@@ -129,29 +171,29 @@ class BaseMenuController:
 
     # noinspection PyMethodMayBeStatic
     def ussd_proceed(
-        self, menu: dict, session_id: str, retry: bool = False, retry_msg: str = None
+        self, menu: str, session_id: str, retry: bool = False, retry_msg: str = None
     ):
         """proceeds to the next prompt"""
         if retry:
-            menu = f"{retry_msg}\n{self.format_menu(menu)}"
+            menu = f"{retry_msg}\n{menu}"
         else:
             self.replay_prompt(session_id=session_id, reset=True)
-            menu = self.format_menu(menu)
         return self.telco_ussd_service.proceed(
             menu=menu, session=self.get_session(session_id)
         )
 
-    def ussd_end(self, menu: dict, session_id: str):
+    def ussd_end(self, menu: str, session_id: str):
         """ends the ussd flow"""
         session = self.get_session(session_id)
         self.redis_service.delete(session_id)
-        return self.telco_ussd_service.end(menu=self.format_menu(menu), session=session)
+        return self.telco_ussd_service.end(menu=menu, session=session)
 
     def ussd_error(self, session_id: str, err_code: str):
         """shows an error and ends the ussd flow"""
+        self.update_session(session_id, {"next": {}})
         menu_text = self.dynamic_menu_option(
+            session_id=session_id,
             header=f"An internal error {err_code} has occurred, please try again.",
-            back=False,
         )
         return self.ussd_end(menu=menu_text, session_id=session_id)
 
@@ -166,7 +208,7 @@ class BaseMenuController:
         if session.get("replay").get(prompt) > 2:
             return self.ussd_end(
                 menu=self.dynamic_menu_option(
-                    header="Maximum retries exceeded", back=False
+                    session_id=session_id, header="Maximum retries exceeded", back=False
                 ),
                 session_id=session_id,
             )

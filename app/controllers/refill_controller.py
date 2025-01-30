@@ -44,11 +44,9 @@ class RefillController:
     # noinspection PyMethodMayBeStatic
     def confirm(self, newgas_cylinder: dict):
         """Serves the menu for refill confirmation"""
-        header = [
-            f"Refill Cylinder: {newgas_cylinder.get('label')}",
-            f"Gas Cost: GHS {newgas_cylinder.get('gas_cost')}",
-            f"Total Cost: GHS {newgas_cylinder.get('gas_cost')}",
-        ]
+        header = (
+            f"Refill Cylinder: {newgas_cylinder.get('label')}\n Gas Cost: GHS {newgas_cylinder.get('gas_cost')}\n Total Cost: GHS {newgas_cylinder.get('gas_cost')}",  # noqa
+        )
         return header, ["Confirm Refill"]
 
     # noinspection PyMethodMayBeStatic
@@ -56,10 +54,5 @@ class RefillController:
         """Serves the menu for refill summary"""
         gas_cost = newgas_cylinder.get("gas_cost")
         delivery_cost = delivery.get("cost")
-        header = [
-            f"Cylinder Size: {newgas_cylinder.get('label')}",
-            f"Gas Cost: GHS {gas_cost}",
-            f"Delivery Charge: GHS {delivery_cost}",
-            f"Total Cost: GHS {round(sum((float(gas_cost), float(delivery_cost))), 2)}",
-        ]
+        header = f"Cylinder Size: {newgas_cylinder.get('label')}\n Gas Cost: GHS {gas_cost}\n Delivery Charge: GHS {delivery_cost}\n Total Cost: GHS {round(sum((float(gas_cost), float(delivery_cost))), 2)}"  # noqa
         return header, ["Confirm Order"]

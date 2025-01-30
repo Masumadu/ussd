@@ -55,11 +55,13 @@ class RegisteredUserController(BaseMenuController):
     def _home(self, session: dict, **kwargs):
         """Serves the home menu"""
         self.set_handler(method="_home_option", session_id=session.get("id"))
-        return self.ussd_proceed(
-            menu=self.registered_user_menu(session_id=session.get("id")),
+        data = self.registered_user_menu()
+        menu_text = self.dynamic_menu_option(
             session_id=session.get("id"),
-            **kwargs
+            header=data.get("header"),
+            options=data.get("options"),
         )
+        return self.ussd_proceed(menu=menu_text, session_id=session.get("id"), **kwargs)
 
     def _home_option(self, session: dict, **kwargs):
         """Handles the input on the home menu"""

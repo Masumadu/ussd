@@ -80,12 +80,7 @@ class DepositController:
         payable_amount = newgas_cylinder.get("payable_amount")
         gas_cost = newgas_cylinder.get("gas_cost")
         delivery_cost = delivery.get("cost")
-        header = [
-            f"Deposit Cylinder: {newgas_cylinder.get('label')} | GHS {dep_cost}",
-            f"Gas Cost: GHS {gas_cost}",
-            f"Delivery Charge: GHS {delivery_cost}",
-            f"Total Cost: GHS {round(sum((float(payable_amount), float(delivery_cost))), 2)}",
-        ]
+        header = f"Deposit Cylinder: {newgas_cylinder.get('label')} | GHS {dep_cost}\n Gas Cost: GHS {gas_cost}\n Delivery Charge: GHS {delivery_cost}\n Total Cost: GHS {round(sum((float(payable_amount), float(delivery_cost))), 2)}"  # noqa
         return header, ["Confirm Order"]
 
     # noinspection PyMethodMayBeStatic
@@ -99,12 +94,5 @@ class DepositController:
         payable_amount = newgas_cylinder.get("payable_amount")
         gas_cost = newgas_cylinder.get("gas_cost")
         delivery_cost = delivery.get("cost")
-        header = [
-            f"Deposit Cylinder: {exchange_cylinder.get('label')} | GHS {exchange_cost}",
-            f"NewGas Cylinder: {newgas_cylinder.get('label')} | GHS {newgas_cost}",
-            f"Top Up: GHS {top_up}",
-            f"Gas Cost: GHS {gas_cost}",
-            f"Delivery Charge: GHS {delivery_cost}",
-            f"Total Cost: GHS {round(sum((float(payable_amount), float(delivery_cost))), 2)}",
-        ]
+        header = f"Deposit Cylinder: {exchange_cylinder.get('label')} | GHS {exchange_cost}\n NewGas Cylinder: {newgas_cylinder.get('label')} | GHS {newgas_cost}\n Top Up: GHS {top_up}\n Gas Cost: GHS {gas_cost}\n Delivery Charge: GHS {delivery_cost}\n Total Cost: GHS {round(sum((float(payable_amount), float(delivery_cost))), 2)}"  # noqa
         return header, ["Confirm Order"]

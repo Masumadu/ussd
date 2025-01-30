@@ -42,13 +42,7 @@ class UpgradeController:
     def confirm(self, exchange: dict, upgrade: dict):
         upgrade_cost = upgrade.get("deposit_cost")
         gas_cost = upgrade.get("gas_cost")
-        header = [
-            f"Deposit: {exchange.get('label')} | GHS {upgrade.get('exchange_deposit_cost')}",
-            f"Upgrade {upgrade.get('label')} | GHS {upgrade.get('original_deposit_cost')}",
-            f"Top Up: GHS {upgrade_cost}",
-            f"Gas Cost: GHS {gas_cost}",
-            f"Total Cost: GHS {round(sum((float(upgrade_cost), float(gas_cost))), 2)}",
-        ]
+        header = f"Deposit: {exchange.get('label')} | GHS {upgrade.get('exchange_deposit_cost')}\n Upgrade {upgrade.get('label')} | GHS {upgrade.get('original_deposit_cost')}\n Top Up: GHS {upgrade_cost}\n Gas Cost: GHS {gas_cost}\n Total Cost: GHS {round(sum((float(upgrade_cost), float(gas_cost))), 2)}"  # noqa
         return header, ["Confirm Upgrade"]
 
     # noinspection PyMethodMayBeStatic
@@ -56,11 +50,5 @@ class UpgradeController:
         gas_cost = newgas_cylinder.get("gas_cost")
         delivery_cost = delivery.get("cost")
         dep_cost = newgas_cylinder.get("deposit_cost")
-        header = [
-            f"Upgrade Size: {newgas_cylinder.get('label')}",
-            f"Top Up: {dep_cost}",
-            f"Gas Cost: GHS {gas_cost}",
-            f"Delivery Charge: GHS {delivery_cost}",
-            f"Total Cost: GHS {sum((float(gas_cost), float(dep_cost), float(delivery_cost)))}",
-        ]
+        header = f"Upgrade Size: {newgas_cylinder.get('label')}\n Top Up: {dep_cost}\n Gas Cost: GHS {gas_cost}\n Delivery Charge: GHS {delivery_cost}\n Total Cost: GHS {sum((float(gas_cost), float(dep_cost), float(delivery_cost)))}"  # noqa
         return header, ["Confirm Order"]
