@@ -37,9 +37,11 @@ class SessionHandler:
         else:
             session = json.loads(session)
             session["current_input"] = user_input
+            session["message_type"] = kwargs.get("message_type")
         redis_instance.set(session_id, json.dumps(session))
         request.state.session_id = session_id
         request.state.phone = international
+        request.state.message_type = session.get("message_type")
         return request
 
 
@@ -72,7 +74,8 @@ class MtnSessionHandler(SessionHandler):
             session_id=session_id,
             phone=phone_number,
             user_input=text,
-            character_limit=135,
+            character_limit=170,
+            message_type=request_data.get("messageType"),
         )
 
 
@@ -91,7 +94,7 @@ class TelecelSessionHandler(SessionHandler):
                 session_id=session_id,
                 phone=phone_number,
                 user_input=text,
-                character_limit=250,
+                character_limit=170,
             )
         except (ValidationError, ParseError) as exc:
             raise AppException.ValidationException(
@@ -116,7 +119,7 @@ class AirtelTigoSessionHandler(SessionHandler):
                 user_input=text,
                 sessionId=request_data.get("sessionId"),
                 starCode=request_data.get("starCode"),
-                character_limit=250,
+                character_limit=170,
             )
         except (ValidationError, ParseError) as exc:
             raise AppException.ValidationException(

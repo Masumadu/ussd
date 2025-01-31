@@ -104,7 +104,9 @@ async def mtn_callback(
 ):
     """Handles post call from Mtn"""
     response = ussd_controller.mtn(
-        session_id=request.state.session_id, phone=request.state.phone
+        session_id=request.state.session_id,
+        phone=request.state.phone,
+        message_type=request.state.message_type,
     )
     return JSONResponse(content=response)
 

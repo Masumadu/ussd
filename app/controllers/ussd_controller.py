@@ -74,12 +74,15 @@ class UssdController:
         except AppExceptionCase as exc:
             return self.raise_exc(exc, self.africa_talking_controller, session_id)
 
-    def mtn(self, session_id: str, phone: str):
+    def mtn(self, session_id: str, phone: str, message_type: str):
         """Handles ussd calls from mtn users"""
         try:
-            return self.mtn_ussd_controller.start(
-                session_id=session_id, user=self.user_account(phone)
-            )
+            if message_type in ["0", "1"]:
+                return self.mtn_ussd_controller.start(
+                    session_id=session_id,
+                    user=self.user_account(phone),
+                )
+            return None
         except AppExceptionCase as exc:
             return self.raise_exc(exc, self.mtn_ussd_controller, session_id)
 

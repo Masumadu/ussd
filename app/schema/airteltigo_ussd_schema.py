@@ -31,6 +31,10 @@ class OutboundTagSet(BaseXmlModel):
 class OutboundParam(BaseXmlModel):
     id: str = element()
     value: str = element()
+    appendIndex: str = element()
+    rspFlag: str = element()
+    rspURL: str = element()
+    default: str = element()
 
 
 class OutboundDataSet(BaseXmlModel):
@@ -42,6 +46,8 @@ class AirtelTigoUssdOutboundSchema(BaseXmlModel, tag="USSDDynMenuResponse"):
     msisdn: str = element()
     sessionId: str = element()
     starCode: str = element()
-    dataset: List[OutboundParam] = element()
+    langId: str = element()
+    dataset: List[OutboundDataSet] = element()
+    encodingScheme: str = element()
     ErrCode: str = element()
     timeStamp: str = element()

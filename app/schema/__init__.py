@@ -1,6 +1,7 @@
 from .airteltigo_ussd_schema import (
     AirtelTigoUssdInboundSchema,
     AirtelTigoUssdOutboundSchema,
+    OutboundDataSet,
     OutboundParam,
 )
 from .mtn_ussd_schema import MtnUssdInboundSchema
