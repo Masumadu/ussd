@@ -58,28 +58,8 @@ class BaseMenuController:
     def unverified_user_menu(self) -> dict:
         """serves the menu for registered but unverified users"""
         return {
-            "header": "Your onboarding is underway and an agent will reach out shortly. \n Kindly contact our customer care (+233556070809) if there's no response within the next 24 hours",  # noqa
+            "header": "Your onboarding is in progress. An agent will contact you soon. If no response within 24hrs, call our customer care on +233556070809.",  # noqa
         }
-
-    # noinspection PyMethodMayBeStatic
-    def formats_menu(self, menu: dict):
-        """format the ussd menu for displaying"""
-        menu_text = ""
-        for key, value in menu.items():
-            if key == "header":
-                if isinstance(value, list):
-                    for index, data in enumerate(value):
-                        if index == len(value) - 1:
-                            menu_text += f"{data}\n\n"
-                        else:
-                            menu_text += f"{data}\n"
-                else:
-                    menu_text += f"{value}\n\n"
-            elif key == "info":
-                menu_text += f"{value}\n\n"
-            else:
-                menu_text += f"{key}. {value}\n"
-        return menu_text
 
     # noinspection PyMethodMayBeStatic
     def dynamic_menu_option(
