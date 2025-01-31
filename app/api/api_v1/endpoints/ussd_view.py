@@ -147,7 +147,9 @@ async def mtn_callback(
 async def telecel_callback(request=Depends(TelecelSessionHandler())):  # noqa
     """Handles post call from Telecel"""
     response = ussd_controller.telecel(
-        session_id=request.state.session_id, phone=request.state.phone
+        session_id=request.state.session_id,
+        phone=request.state.phone,
+        message_type=request.state.message_type,
     )
     return Response(content=response, media_type="application/xml")
 

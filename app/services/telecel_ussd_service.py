@@ -11,8 +11,8 @@ class TelecelUssdService(UssdServiceInterface):
     # noinspection PyMethodMayBeStatic
     def proceed(self, menu: str, session: dict):
         """proceeds to the next prompt"""
-        return self.send_message(ussd_string=menu, type_=str(2))
+        return self.send_message(ussd_string=menu, type_="2")
 
     def end(self, menu: str, session: dict):
         """ends the ussd flow"""
-        return self.send_message(ussd_string=menu, type_=str(2))
+        return self.send_message(ussd_string=menu, type_="3")

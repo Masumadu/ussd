@@ -95,6 +95,7 @@ class TelecelSessionHandler(SessionHandler):
                 phone=phone_number,
                 user_input=text,
                 character_limit=170,
+                message_type=request_data.get("type"),
             )
         except (ValidationError, ParseError) as exc:
             raise AppException.ValidationException(
@@ -119,7 +120,7 @@ class AirtelTigoSessionHandler(SessionHandler):
                 user_input=text,
                 sessionId=request_data.get("sessionId"),
                 starCode=request_data.get("starCode"),
-                character_limit=170,
+                character_limit=150,
             )
         except (ValidationError, ParseError) as exc:
             raise AppException.ValidationException(
