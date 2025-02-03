@@ -1,4 +1,4 @@
-from .auth import TokenAuthentication
+from .auth import BasicAuthMiddleware, TokenAuthentication
 from .sample import (
     airtel_tigo_inbound,
     airtel_tigo_outbound,

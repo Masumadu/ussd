@@ -16,6 +16,7 @@ from app.core.exceptions import (
 from app.core.log import log_config
 from app.repositories import SubscriptionRepository
 from app.services import MtnUssdService, RedisService
+from app.utils import BasicAuthMiddleware
 from config import settings
 
 dictConfig(log_config())
@@ -52,6 +53,7 @@ def register_middlewares(app: FastAPI):
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(BasicAuthMiddleware)
     return None
 
 
