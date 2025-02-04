@@ -63,7 +63,7 @@ class MaxLogMessageFilter(logging.Filter):
             timer, counter = logged_message.get("timer"), logged_message.get("counter")
             logged_date = datetime.strptime(timer, self.time_format)
             if counter > self.max_log_msg_per_day:
-                if (datetime.now() - logged_date) >= timedelta(seconds=24):
+                if (datetime.now() - logged_date) >= timedelta(hours=24):
                     logged_message.update(
                         {
                             "timer": datetime.now().strftime(self.time_format),
