@@ -44,9 +44,7 @@ class RefillController:
     # noinspection PyMethodMayBeStatic
     def confirm(self, newgas_cylinder: dict):
         """Serves the menu for refill confirmation"""
-        header = (
-            f"Refill Cylinder: {newgas_cylinder.get('label')}\n Gas Cost: GHS {newgas_cylinder.get('gas_cost')}\n Total Cost: GHS {newgas_cylinder.get('gas_cost')}",  # noqa
-        )
+        header = f"Refill Cylinder: {newgas_cylinder.get('label')}\n Gas Cost: GHS {newgas_cylinder.get('gas_cost')}\n Total Cost: GHS {newgas_cylinder.get('gas_cost')}"  # noqa
         return header, ["Confirm Refill"]
 
     # noinspection PyMethodMayBeStatic

@@ -59,6 +59,7 @@ class AfricaTalkingSessionHandler(SessionHandler):
             session_id=session_id,
             phone=phone_number,
             user_input=user_input,
+            character_limit=5000,
         )
 
 

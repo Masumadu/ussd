@@ -190,12 +190,12 @@ class NewgasService:
             failure=[status.HTTP_404_NOT_FOUND],
         )
         response_data = response.json().get("items")
-        print("this is customers deposits ", customer_deposits)
+        print("this is customers deposits ", response_data)
         for deposit in response_data:
             data = {
                 "id": deposit.get("id"),
                 "token_id": deposit.get("customer_deposit_token_id"),
-                "size": int(deposit.get("style_size")),
+                "size": float(deposit.get("style_size")),
                 "material": deposit.get("material_type"),
                 "unit": deposit.get("measuring_unit"),
                 "token_amount": deposit.get(
@@ -213,10 +213,10 @@ class NewgasService:
         newgas_cylinders, data_fields = self.get_newgas_cylinders(**kwargs)
         for deposit in customer_deposits:
             dep_material = deposit.get("material").lower()
-            dep_size = int(deposit.get("size"))
+            dep_size = float(deposit.get("size"))
             for cylinder in newgas_cylinders:
                 ng_material = cylinder.get("material").lower()
-                ng_size = int(cylinder.get("size"))
+                ng_size = float(cylinder.get("size"))
                 if dep_material == ng_material and dep_size >= ng_size:
                     data_fields = list(cylinder.keys())
                     if cylinder not in refill_cylinders.get(dep_material, []):
@@ -229,10 +229,10 @@ class NewgasService:
         newgas_cylinders, data_fields = self.get_newgas_cylinders(**kwargs)
         for deposit in customer_deposits:
             dep_material = deposit.get("material").lower()
-            dep_size = int(deposit.get("size"))
+            dep_size = float(deposit.get("size"))
             for cylinder in newgas_cylinders:
                 ng_material = cylinder.get("material").lower()
-                ng_size = int(cylinder.get("size"))
+                ng_size = float(cylinder.get("size"))
                 if dep_material == ng_material and ng_size > dep_size:
                     data_fields = list(cylinder.keys())
                     if cylinder not in upgrade_cylinders.get(dep_material, []):

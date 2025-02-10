@@ -339,7 +339,7 @@ class PurchaseController(PaymentController):
         menu_text = self.dynamic_menu_option(
             session_id=session.get("id"), header=header, options=options, back=True
         )
-        self.newgas_data(session.get("id"), {"newgas_cylinder": refill})
+        self.newgas_data(session.get("id"), {"newgas_cylinder": newgas_cylinder})
         return menu_text
 
     def _multiple_refill(
