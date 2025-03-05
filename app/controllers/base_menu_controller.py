@@ -1,6 +1,7 @@
 import json
 from typing import List, Union
 
+from app.constants import SESSION_EXPIRATION
 from app.core.service_interfaces import UssdServiceInterface
 from app.services import RedisService
 
@@ -39,11 +40,18 @@ class BaseMenuController:
         return None
 
     # noinspection PyMethodMayBeStatic
-    def unregistered_user_menu(self) -> dict:
+    def unregistered_user_menu(self, phone_number) -> dict:
         """serves menu for unregistered users"""
         return {
-            "header": "Welcome to NewGas\n Please select an option to get started",
-            "options": ["Registration"],
+            "header": f"Welcome to NewGas. Please confirm to register your phone number: {phone_number}.",  # noqa
+            "options": ["Confirm"],
+        }
+
+    # noinspection PyMethodMayBeStatic
+    def registered_lead_menu(self) -> dict:
+        """serves menu for unregistered users"""
+        return {
+            "header": "Registration is initiated! Onboarding is under process. Our customer care will reach out to you to finalize the process.Thank You!!",  # noqa
         }
 
     # noinspection PyMethodMayBeStatic
@@ -51,7 +59,12 @@ class BaseMenuController:
         """serves the menu for registered users"""
         return {
             "header": "Welcome to NewGas",
-            "options": ["Place Order", "Order Status", "Contact Us"],
+            "options": [
+                "Refill Previous Order",
+                "Refill New Order",
+                "Check Order Status",
+                "Contact Us",
+            ],
         }
 
     # noinspection PyMethodMayBeStatic
@@ -59,6 +72,12 @@ class BaseMenuController:
         """serves the menu for registered but unverified users"""
         return {
             "header": "Your onboarding is in progress. An agent will contact you soon. If no response within 24hrs, call our customer care on +233556070809.",  # noqa
+        }
+
+    def deposit_not_found(self) -> dict:
+        """serves the menu for registered but unverified users"""
+        return {
+            "header": "Deposit not found. Kindly call our customer care on +233556070809 to make a deposit.",  # noqa
         }
 
     # noinspection PyMethodMayBeStatic
@@ -74,11 +93,11 @@ class BaseMenuController:
         if options:
             for index, option in enumerate(options):
                 if isinstance(option, dict):
-                    menu.append(f"{index+1}.{option.get('label').title()}")
+                    menu.append(f"{index+1}) {option.get('label').title()}")
                 else:
-                    menu.append(f"{index+1}.{option.title()}")
+                    menu.append(f"{index+1}) {option.title()}")
         if back:
-            menu.append("0.Back")
+            menu.append("0) Back")
         print("dynamic menu response ", {"header": header, "options": menu})
         return self.paginated_menu(
             session_id=session_id, menu={"header": header, "options": menu}
@@ -103,7 +122,7 @@ class BaseMenuController:
 
     def options_limit(self, session_id: str, header: str, options: list, limit: int):
         """generate the menu for dynamic options"""
-        menu_characters = f"{header}" if header else ""
+        menu_characters = f"{header}\n" if header else ""
         for index, option in enumerate(options):
             menu = menu_characters + f"\n{option}"
             if len(menu) < limit:
@@ -120,7 +139,7 @@ class BaseMenuController:
 
     def next_menu(self, session_id: str, menu_characters: str, next_: dict):
         if next_:
-            menu_characters += "\n#. Next"
+            menu_characters += "\n#) Next"
             self.update_session(session_id=session_id, obj_in={"next": next_})
         else:
             self.update_session(session_id, obj_in={"next": None})
@@ -227,7 +246,7 @@ class BaseMenuController:
         session = self.get_session(session_id)
         for field in obj_in:
             session[field] = obj_in.get(field)
-        self.redis_service.set(session_id, json.dumps(session))
+        self.redis_service.set(session_id, json.dumps(session), SESSION_EXPIRATION)
         return session
 
     def newgas_data(self, session_id: str, obj_in: dict):
@@ -242,7 +261,7 @@ class BaseMenuController:
         service_prompts = session.get("service_prompts")
         if prompt not in service_prompts:
             service_prompts.append(prompt)
-        self.redis_service.set(session_id, json.dumps(session))
+        self.redis_service.set(session_id, json.dumps(session), SESSION_EXPIRATION)
         return session
 
     def pop_prompt(self, session_id: str):
@@ -250,7 +269,7 @@ class BaseMenuController:
         session = self.get_session(session_id)
         service_prompts = session.get("service_prompts")
         prompt = service_prompts.pop(-1)
-        self.redis_service.set(session_id, json.dumps(session))
+        self.redis_service.set(session_id, json.dumps(session), SESSION_EXPIRATION)
         return prompt
 
     def replay_prompt(self, session_id: str, prompt: str = None, reset: bool = False):

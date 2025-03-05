@@ -1,5 +1,6 @@
 from .subscription_repository import SubscriptionRepository
-from .user_address_repository import UserAddressRepository
+
+# from .user_address_repository import UserAddressRepository
 from .user_order_delivery_repository import UserOrderDeliveryRepository
 from .user_order_item_repository import UserOrderItemRepository
 from .user_order_repository import UserOrderRepository

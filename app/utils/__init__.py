@@ -11,3 +11,4 @@ from .util import (
     MtnSessionHandler,
     TelecelSessionHandler,
 )
+from .validator import validate_phone

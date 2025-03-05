@@ -107,7 +107,7 @@ def log_config():
                 "()": "app.core.log.MailHandler",
                 "formatter": "error_formatter",
                 "level": "CRITICAL",
-                "filters": ["limit_logs"],
+                # "filters": ["limit_logs"],
                 "mailhost": (settings.mail_server, settings.mail_server_port),
                 "fromaddr": f"{settings.default_mail_sender} <{settings.default_mail_sender_address}>",  # noqa
                 "toaddrs": settings.maintainer_mail_address.split("|"),

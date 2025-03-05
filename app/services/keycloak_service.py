@@ -53,6 +53,7 @@ class KeycloakAuthService(AuthServiceInterface):
                 "client_secret": CLIENT_SECRET,
             },
         )
+        print("this is the keycloak response ", keycloak_response.text)
         tokens_data: dict = keycloak_response.json()
         return {
             "access_token": tokens_data.get("access_token"),

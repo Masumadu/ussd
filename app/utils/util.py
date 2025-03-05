@@ -5,6 +5,7 @@ from fastapi import Request
 from fastapi.logger import logger
 from pydantic import ValidationError
 
+from app.constants import SESSION_EXPIRATION
 from app.core.exceptions import AppException
 from app.schema import (
     AirtelTigoUssdInboundSchema,
@@ -25,7 +26,6 @@ class SessionHandler:
         session = redis_instance.get(session_id)
         logger.error(f"users session {session}")
         local, international = validate_phone(phone)
-
         if not session:
             session = {
                 "id": session_id,
@@ -38,9 +38,9 @@ class SessionHandler:
             session = json.loads(session)
             session["current_input"] = user_input
             session["message_type"] = kwargs.get("message_type")
-        redis_instance.set(session_id, json.dumps(session))
+        redis_instance.set(session_id, json.dumps(session), SESSION_EXPIRATION)
         request.state.session_id = session_id
-        request.state.phone = international
+        request.state.phone = session.get("phone")
         request.state.message_type = session.get("message_type")
         return request
 
@@ -59,7 +59,7 @@ class AfricaTalkingSessionHandler(SessionHandler):
             session_id=session_id,
             phone=phone_number,
             user_input=user_input,
-            character_limit=5000,
+            character_limit=135,
         )
 
 

@@ -1,15 +1,13 @@
+from app.core.exceptions import AppException
 from app.core.service_interfaces import UssdServiceInterface
 from app.models import UserModel
 from app.services import NewgasService, RedisService
 
-from .account_controller import AccountController
 from .base_menu_controller import BaseMenuController
 from .customer_care_controller import CustomerCareController
-from .deposit_controller import DepositController
+from .new_refill_controller import NewRefillController
 from .order_controller import OrderController
-from .purchase_controller import PurchaseController
-from .refill_controller import RefillController
-from .upgrade_controller import UpgradeController
+from .preivous_refill_controller import PreviousRefillController
 
 
 class RegisteredUserController(BaseMenuController):
@@ -17,25 +15,19 @@ class RegisteredUserController(BaseMenuController):
 
     def __init__(
         self,
-        redis_service: RedisService,
-        deposit_controller: DepositController,
-        order_controller: OrderController,
-        account_controller: AccountController,
+        new_refill_controller: NewRefillController,
+        previous_refill_controller: PreviousRefillController,
         customer_care_controller: CustomerCareController,
-        refill_controller: RefillController,
-        upgrade_controller: UpgradeController,
+        order_controller: OrderController,
+        redis_service: RedisService,
         newgas_service: NewgasService,
-        purchase_controller: PurchaseController,
     ):
-        self.redis_service = redis_service
-        self.deposit_controller = deposit_controller
+        self.new_refill_controller = new_refill_controller
+        self.previous_refill_controller = previous_refill_controller
         self.order_controller = order_controller
-        self.account_controller = account_controller
+        self.redis_service = redis_service
         self.customer_care_controller = customer_care_controller
-        self.refill_controller = refill_controller
-        self.upgrade_controller = upgrade_controller
         self.newgas_service = newgas_service
-        self.purchase_controller = purchase_controller
         super().__init__(redis_service)
 
     def start(
@@ -43,14 +35,34 @@ class RegisteredUserController(BaseMenuController):
     ):
         """Serves the appropriate menu"""
         session = self.update_session(
-            session_id=session_id, obj_in={"user_id": str(user.id)}
+            session_id=session_id, obj_in={"user_id": str(user.id), "phone": user.phone}
         )
         self.telco_ussd_service = telco_ussd_service
         self.init_flow(session=session, handler=session.get("handler"))
         self.newgas_data(
-            session_id, {"user_id": str(user.newgas_user_id), "phone": user.phone}
+            session_id,
+            {
+                "user_id": str(user.newgas_user_id),
+                "phone": user.phone,
+                "active_order": self.order_controller.get_active_order(
+                    user_id=str(user.newgas_user_id),
+                    phone=user.phone,
+                    active_order=session.get("newgas", {}).get("active_order"),
+                ),
+            },
         )
         return self.execute(session_id=session_id)
+
+    def get_regular_delivery(self, user_id: str, phone: str, delivery: dict):
+        """Handles ussd callback to NewGas for user's active order"""
+        try:
+            if not delivery:
+                return self.newgas_service.get_regular_delivery(
+                    user_id=user_id, phone=phone
+                )
+            return delivery
+        except AppException.BadRequestException:
+            return False
 
     def _home(self, session: dict, **kwargs):
         """Serves the home menu"""
@@ -68,9 +80,20 @@ class RegisteredUserController(BaseMenuController):
         selected_option = session.get("current_input")
         session_id = session.get("id")
         session["handler"] = None
+        newgas = session.get("newgas")
         if not session.get("base_option"):
             session["base_option"] = selected_option
         self.update_session(session_id=session_id, obj_in=session)
+        self.newgas_data(
+            session_id,
+            {
+                "delivery": self.get_regular_delivery(
+                    user_id=newgas.get("user_id"),
+                    phone=newgas.get("phone"),
+                    delivery=newgas.get("delivery"),
+                )
+            },
+        )
         return self.menu_option(
             session_id=session_id, option=session.get("base_option") or selected_option
         )
@@ -78,9 +101,10 @@ class RegisteredUserController(BaseMenuController):
     def menu_option(self, session_id: str, option: str):
         """Serves the base menu for registered users"""
         menus = {
-            "1": self.purchase_controller.start,
-            "2": self.order_controller.start,
-            "3": self.customer_care_controller.start,
+            "1": self.previous_refill_controller.start,
+            "2": self.new_refill_controller.start,
+            "3": self.order_controller.start,
+            "4": self.customer_care_controller.start,
         }
         selected_menu = menus.get(option)
         if not selected_menu:

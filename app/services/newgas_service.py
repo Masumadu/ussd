@@ -1,6 +1,6 @@
 import inspect
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timezone
 from operator import itemgetter
 from typing import Dict, List, Optional
 
@@ -10,6 +10,7 @@ from requests import Response, exceptions
 
 from app.core.exceptions import AppException
 from app.core.log import get_error_context, get_full_class_name
+from app.repositories import UserRepository
 from config import settings
 
 from .keycloak_service import KeycloakAuthService
@@ -23,10 +24,42 @@ class NewgasService:
     """
 
     def __init__(
-        self, redis_service: RedisService, keycloak_auth_service: KeycloakAuthService
+        self,
+        redis_service: RedisService,
+        keycloak_auth_service: KeycloakAuthService,
+        user_repository: UserRepository,
     ):
         self.redis_service = redis_service
         self.keycloak_auth_service = keycloak_auth_service
+        self.user_repository = user_repository
+
+    def verify_account(self, phone: str):
+        """Verifies users availability in NewGas"""
+        try:
+            newgas_user = self.get_customer_data(phone)
+            try:
+                user = self.user_repository.update(
+                    filter_params={"phone": phone},
+                    obj_in={
+                        "newgas_user_id": newgas_user.get("id"),
+                        "is_kyc_completed": newgas_user.get("is_kyc_completed"),
+                        "is_verified_by_newgas": newgas_user.get("is_kyc_completed"),
+                        "last_active": datetime.now(tz=timezone.utc),
+                    },
+                )
+            except AppException.NotFoundException:
+                user = self.user_repository.create(
+                    obj_in={
+                        "phone": phone,
+                        "newgas_user_id": newgas_user.get("id"),
+                        "is_kyc_completed": newgas_user.get("is_kyc_completed"),
+                        "is_verified_by_newgas": newgas_user.get("is_kyc_completed"),
+                        "last_active": datetime.now(tz=timezone.utc),
+                    }
+                )
+            return user
+        except AppException.BadRequestException:
+            return None
 
     def get_token(self, phone: str) -> Dict[str, str]:
         """Get user access token from NewGas"""
@@ -105,11 +138,7 @@ class NewgasService:
         response: Response = self.send_request_to_newgas(
             url=f"{settings.auth_service_base_url}/ussd/customer_registration/",
             method="post",
-            json={
-                "name": obj_data.get("name"),
-                "phone": obj_data.get("phone"),
-                "location": obj_data.get("location"),
-            },
+            json={"phone": obj_data.get("phone")},
             headers=self.keycloak_auth_service.get_headers(),
         )
         self.handle_response(
@@ -121,7 +150,8 @@ class NewgasService:
         """Retrieve NewGas branded cylinders"""
         cylinder_data, data_fields = defaultdict(list), []
         response: Response = self.send_request_to_newgas(
-            url=f"{settings.product_service_base_url}/productstyles/productstyles_cylinders/",  # noqa
+            url=f"{settings.product_service_base_url}/productstyles/productstyles_cylinders/",
+            # noqa
             method="get",
             params={"is_active": True},
             headers=self.get_headers(user_id, phone),
@@ -191,6 +221,7 @@ class NewgasService:
         )
         response_data = response.json().get("items")
         print("this is customers deposits ", response_data)
+        # response_data = [response_data[0]]
         for deposit in response_data:
             data = {
                 "id": deposit.get("id"),
@@ -207,21 +238,18 @@ class NewgasService:
             customer_deposits[deposit.get("material_type")].append(data)
         return self.sort_cylinder_by_size(customer_deposits), data_fields
 
-    def get_refill_cylinders(self, customer_deposits: list, **kwargs) -> tuple:
+    def get_refill_cylinder(self, customer_deposit: dict, **kwargs) -> dict:
         """Retrieve NewGas branded cylinder user is qualified to refill"""
-        refill_cylinders = defaultdict(list)
+        # refill_cylinders = defaultdict(list)
         newgas_cylinders, data_fields = self.get_newgas_cylinders(**kwargs)
-        for deposit in customer_deposits:
-            dep_material = deposit.get("material").lower()
-            dep_size = float(deposit.get("size"))
-            for cylinder in newgas_cylinders:
-                ng_material = cylinder.get("material").lower()
-                ng_size = float(cylinder.get("size"))
-                if dep_material == ng_material and dep_size >= ng_size:
-                    data_fields = list(cylinder.keys())
-                    if cylinder not in refill_cylinders.get(dep_material, []):
-                        refill_cylinders[dep_material].append(cylinder)
-        return self.sort_cylinder_by_size(refill_cylinders), data_fields
+        dep_material = customer_deposit.get("material").lower()
+        dep_size = float(customer_deposit.get("size"))
+        for cylinder in newgas_cylinders:
+            ng_material = cylinder.get("material").lower()
+            ng_size = float(cylinder.get("size"))
+            if dep_material == ng_material and dep_size == ng_size:
+                return cylinder
+        return {}
 
     def get_upgrade_cylinders(self, customer_deposits: list, **kwargs) -> tuple:
         """Verify users account in NewGas"""
@@ -273,9 +301,31 @@ class NewgasService:
             delivery_types.append(data)
         return delivery_types, data_fields
 
-    def get_regular_delivery_time_slots(self, user_id: str, phone: str) -> tuple:
+    def get_regular_delivery(self, user_id: str, phone: str) -> dict:
+        """Retrieve delivery type from NewGas system"""
+        response: Response = self.send_request_to_newgas(
+            url=f"{settings.order_service_base_url}/delivery_type",
+            method="get",
+            params={"is_active": True, "is_deleted": False, "search": "normal"},
+            headers=self.get_headers(user_id, phone),
+        )
+        self.handle_response(
+            caller="get_regular_delivery", response=response, success=status.HTTP_200_OK
+        )
+        print("this is the regular delivery type ", response.json())
+        response_data = response.json().get("items", [])
+        delivery = response_data.pop() if response_data else {}
+        return {
+            "id": delivery.get("id"),
+            "type": delivery.get("type"),
+            "cost": delivery.get("delivery_cost"),
+            "description": delivery.get("description"),
+            "label": f"{delivery.get('type')} Delivery",
+        }
+
+    def get_regular_delivery_time_slot(self, user_id: str, phone: str) -> dict:
         """Retrieve time slots from NewGas system"""
-        time_slots, data_fields = [], []
+        hour = float(datetime.now().hour)
         response: Response = self.send_request_to_newgas(
             url=f"{settings.location_service_base_url}/timeslots",
             method="get",
@@ -288,17 +338,12 @@ class NewgasService:
             success=status.HTTP_200_OK,
         )
         print("this is regular delivery ", response.json())
-        delivery_time_slots = response.json().get("items", [])
-        for slot in delivery_time_slots:
-            data = {
-                "id": slot.get("id"),
-                "start": slot.get("start_time"),
-                "end": slot.get("end_time"),
-                "label": f"{slot.get('start_time')} AM - {slot.get('end_time')} PM",
-            }
-            data_fields = list(data.keys())
-            time_slots.append(data)
-        return time_slots, data_fields
+        time_slots = response.json().get("items", [])
+        for slot in time_slots:
+            start, end = slot.get("start_time"), slot.get("end_time")
+            if float(start.split(":")[0]) <= hour <= float(end.split(":")[0]):
+                return slot
+        return {}
 
     def order_cost_details(
         self,
@@ -330,11 +375,12 @@ class NewgasService:
         response_data = response.json()
         return response_data, list(response_data.keys())
 
-    def place_order(self, user_id: str, phone: str, data: dict) -> dict:
+    def place_order(self, data: dict) -> dict:
         """Place user's order in NewGas system"""
-        data = {
-            "customer_id": user_id,
-            "customer_phone": phone,
+        print("this is the place order data ", data)
+        payload = {
+            "customer_id": data.get("user_id"),
+            "customer_phone": data.get("phone"),
             "product_style_id": data.get("newgas_cylinder").get("id"),
             "previous_product_style_id": data.get("exchange_cylinder", {}).get("id"),
             "deposit_token_id": data.get("exchange_cylinder", {}).get("token_id"),
@@ -344,14 +390,15 @@ class NewgasService:
             "delivery_address_id": data.get("address").get("id"),
             "delivery_cost_to_company": data.get("delivery").get("cost"),
             "delivery_status": "created",
-            "preferred_delivery_date": str(datetime.now()),
-            "preferred_delivery_slot": data.get("delivery_option", {}).get("id"),
+            "preferred_delivery_date": str(datetime.now().date()),
+            "preferred_delivery_slot": data.get("time_slot", {}).get("id"),
         }
+        print("this is the order payload ", payload)
         response: Response = self.send_request_to_newgas(
             url=f"{settings.order_service_base_url}/ussd/combined_order",
             method="post",
-            headers=self.get_headers(user_id, phone),
-            json=data,
+            headers=self.get_headers(data.get("user_id"), data.get("phone")),
+            json=payload,
         )
         self.handle_response(
             caller="place_order", response=response, success=status.HTTP_200_OK
@@ -448,6 +495,31 @@ class NewgasService:
         )
         response_data = response.json()
         print("this is the active order ", response_data)
+        return {
+            "order_id": response_data.get("order_id"),
+            "reference": response_data.get("order_unique_number"),
+            "status": response_data.get("order_status"),
+            "pin": response_data.get("order_otp"),
+            "delivery_type": response_data.get("delivery_type"),
+            "delivery_status": response_data.get("delivery_status"),
+        }
+
+    def previous_refill_order(self, user_id: str, phone: str) -> dict:
+        """Retrieve user's active order in NewGas system"""
+        response: Response = self.send_request_to_newgas(
+            url=f"{settings.order_service_base_url}/ussd/customer/{user_id}/",
+            method="get",
+            params={"source": "ussd"},
+            headers=self.get_headers(user_id, phone),
+        )
+        self.handle_response(
+            caller="active_order",
+            response=response,
+            success=status.HTTP_200_OK,
+            failure=[status.HTTP_404_NOT_FOUND],
+        )
+        response_data = response.json()
+        print("this is the previous order ", response_data)
         return {
             "order_id": response_data.get("order_id"),
             "reference": response_data.get("order_unique_number"),
