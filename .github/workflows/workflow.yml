@@ -37,7 +37,7 @@ jobs:
         export CI_TAG=${BRANCH_NAME}-${SEMVER_VERSION}
 
         docker buildx build \
-          --platform linux/amd64,linux/arm64 \
+          --platform linux/amd64 \
           --output "type=registry,push=true" \
           --cache-to=type=registry,ref=privatedr.quantumgroupgh.com/newgas-be-ussd-service:cache,mode=max \
           --cache-from=type=registry,ref=privatedr.quantumgroupgh.com/newgas-be-ussd-service:cache \
