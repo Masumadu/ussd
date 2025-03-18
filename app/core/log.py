@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime
 from logging.handlers import SMTPHandler
 from threading import Thread
 
@@ -44,42 +44,15 @@ class RequestFormatter(logging.Formatter):
         return super().format(record)
 
 
-class MaxLogMessageFilter(logging.Filter):
-    def __init__(self, max_log_msg_per_day=1):
-        self.max_log_msg_per_day = max_log_msg_per_day
-        self.logged_message = {}
-        self.time_format = "%Y-%m-%d %H:%M:%S"
+class MailHandlerFilter(logging.Filter):
+    def __init__(self):
         super().__init__()
 
     def filter(self, record):
-        logged_message = self.logged_message.get(record.msg)
-        if not logged_message:
-            self.logged_message[record.msg] = {
-                "counter": 1,
-                "timer": datetime.now().strftime(self.time_format),
-            }
+        log_message = record.getMessage()
+        if log_message.startswith("[!ALERT]"):
             return True
-        else:
-            timer, counter = logged_message.get("timer"), logged_message.get("counter")
-            logged_date = datetime.strptime(timer, self.time_format)
-            if counter > self.max_log_msg_per_day:
-                if (datetime.now() - logged_date) >= timedelta(hours=24):
-                    logged_message.update(
-                        {
-                            "timer": datetime.now().strftime(self.time_format),
-                            "counter": counter + 1,
-                        }
-                    )
-                    return True
-                return False
-            else:
-                logged_message.update(
-                    {
-                        "timer": datetime.now().strftime(self.time_format),
-                        "counter": counter + 1,
-                    }
-                )
-            return True
+        return False
 
 
 def log_config():
@@ -107,7 +80,7 @@ def log_config():
                 "()": "app.core.log.MailHandler",
                 "formatter": "error_formatter",
                 "level": "CRITICAL",
-                # "filters": ["limit_logs"],
+                "filters": ["limit_mail_logs"],
                 "mailhost": (settings.mail_server, settings.mail_server_port),
                 "fromaddr": f"{settings.default_mail_sender} <{settings.default_mail_sender_address}>",  # noqa
                 "toaddrs": settings.maintainer_mail_address.split("|"),
@@ -148,10 +121,5 @@ def log_config():
                 "datefmt": "%Y-%m-%d %H:%M:%S",
             },
         },
-        "filters": {
-            "limit_logs": {
-                "()": "app.core.log.MaxLogMessageFilter",
-                "max_log_msg_per_day": 25,
-            }
-        },
+        "filters": {"limit_mail_logs": {"()": "app.core.log.MailHandlerFilter"}},
     }

@@ -101,10 +101,10 @@ class RegisteredUserController(BaseMenuController):
     def menu_option(self, session_id: str, option: str):
         """Serves the base menu for registered users"""
         menus = {
-            "1": self.previous_refill_controller.start,
-            "2": self.new_refill_controller.start,
-            "3": self.order_controller.start,
-            "4": self.customer_care_controller.start,
+            # "1": self.previous_refill_controller.start,
+            "1": self.new_refill_controller.start,
+            "2": self.order_controller.start,
+            "3": self.customer_care_controller.start,
         }
         selected_menu = menus.get(option)
         if not selected_menu:

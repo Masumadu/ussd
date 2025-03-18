@@ -216,7 +216,7 @@ class KeycloakAuthService(AuthServiceInterface):
             if response.status_code >= 300:
                 raise AppException.InternalServerException(
                     error_message=f"KeycloakError({response.json()})",
-                    error_code=f"NG-KC-E{response.status_code}",
+                    error_code=f"KCE{response.status_code}",
                     context=get_error_context(
                         module=__name__,
                         method=inspect.currentframe().f_code.co_name,
@@ -229,7 +229,7 @@ class KeycloakAuthService(AuthServiceInterface):
         except exceptions.RequestException as exc:
             raise AppException.InternalServerException(
                 error_message=f"KeycloakError({exc})",
-                error_code="NG-KC-E500",
+                error_code="KCE500",
                 context=get_error_context(
                     exc_class=get_full_class_name(exc),
                     module=__name__,

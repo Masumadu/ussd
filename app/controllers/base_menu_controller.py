@@ -60,7 +60,7 @@ class BaseMenuController:
         return {
             "header": "Welcome to NewGas",
             "options": [
-                "Refill Previous Order",
+                # "Refill Previous Order",
                 "Refill New Order",
                 "Check Order Status",
                 "Contact Us",
@@ -192,7 +192,7 @@ class BaseMenuController:
         self.update_session(session_id, {"next": {}})
         menu_text = self.dynamic_menu_option(
             session_id=session_id,
-            header=f"An internal error {err_code} has occurred, please try again.",
+            header=f"We're unable to process your request at the moment, please try again later {err_code}.",  # noqa
         )
         return self.ussd_end(menu=menu_text, session_id=session_id)
 

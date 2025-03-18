@@ -28,7 +28,7 @@ class RedisService(CacheServiceInterface):
             return data if data else None
         except RedisError as exc:
             logger.critical(msg=exception_message(error="RedisError", message=str(exc)))
-            return False
+            return None
 
     def delete(self, name: str):
         try:

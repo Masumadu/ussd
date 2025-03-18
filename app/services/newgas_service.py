@@ -588,7 +588,7 @@ class NewgasService:
         except exceptions.RequestException as exc:
             raise AppException.InternalServerException(
                 error_message=f"NewgasError({exc})",
-                error_code="NG-RQ-E500",
+                error_code="NGE500",
                 context=get_error_context(
                     exc_class=get_full_class_name(exc),
                     module=__name__,
@@ -615,7 +615,7 @@ class NewgasService:
                 response_data = response.text
             raise AppException.InternalServerException(
                 error_message=f"NewGasRequestError{caller, response.status_code, response_data}",  # noqa
-                error_code=f"NG-RS-E{response.status_code}",
+                error_code=f"NGE{response.status_code}",
             )
         return response
 
