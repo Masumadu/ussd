@@ -44,6 +44,9 @@ class BaseConfig(BaseSettings):
     location_service_base_url: str = ""
     order_service_base_url: str = ""
     product_service_base_url: str = ""
+    # NewGas CRM Services Integration
+    newgas_crm_base_url: str = ""
+    newgas_crm_apikey: str = ""
     # Keycloak Server Configuration
     keycloak_client_id: str = ""
     keycloak_client_secret: str = ""

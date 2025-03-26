@@ -2,7 +2,7 @@ from fastapi.logger import logger
 
 from app.core.exceptions import AppExceptionCase
 from app.repositories import UserRepository
-from app.services import NewgasService, RedisService
+from app.services import NewgasCrmService, RedisService
 
 from .africa_talking_controller import AfricaTalkingController
 from .airtel_tigo_ussd_controller import AirtelTigoUssdController
@@ -16,7 +16,7 @@ class UssdController:
     def __init__(
         self,
         redis_service: RedisService,
-        newgas_service: NewgasService,
+        newgas_crm_service: NewgasCrmService,
         mtn_ussd_controller: MtnUssdController,
         airtel_tigo_ussd_controller: AirtelTigoUssdController,
         telecel_ussd_controller: TelecelUssdController,
@@ -24,7 +24,7 @@ class UssdController:
         user_repository: UserRepository,
     ):
         self.redis_service = redis_service
-        self.newgas_service = newgas_service
+        self.newgas_service = newgas_crm_service
         self.user_repository = user_repository
         self.mtn_ussd_controller = mtn_ussd_controller
         self.airtel_tigo_ussd_controller = airtel_tigo_ussd_controller
