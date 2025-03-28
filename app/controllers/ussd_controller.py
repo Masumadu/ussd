@@ -38,7 +38,18 @@ class UssdController:
                 session_id=session_id, user=self.newgas_service.verify_account(phone)
             )
         except AppExceptionCase as exc:
-            return self.raise_exc(exc, self.africa_talking_controller, session_id)
+            return self.raise_exc(
+                exception=exc,
+                error_code=exc.error_code,
+                controller=self.africa_talking_controller,
+                session_id=session_id,
+            )
+        except Exception as exc:
+            return self.raise_exc(
+                exception=exc,
+                controller=self.africa_talking_controller,
+                session_id=session_id,
+            )
 
     def mtn(self, session_id: str, phone: str, message_type: str):
         """Handles ussd calls from mtn users"""
@@ -50,7 +61,18 @@ class UssdController:
                 )
             return None
         except AppExceptionCase as exc:
-            return self.raise_exc(exc, self.mtn_ussd_controller, session_id)
+            return self.raise_exc(
+                exception=exc,
+                error_code=exc.error_code,
+                controller=self.mtn_ussd_controller,
+                session_id=session_id,
+            )
+        except Exception as exc:
+            return self.raise_exc(
+                exception=exc,
+                controller=self.mtn_ussd_controller,
+                session_id=session_id,
+            )
 
     def telecel(self, session_id: str, phone: str, message_type: str):
         """Handles ussd calls from telecel users"""
@@ -62,7 +84,18 @@ class UssdController:
                 )
             return None
         except AppExceptionCase as exc:
-            return self.raise_exc(exc, self.telecel_ussd_controller, session_id)
+            return self.raise_exc(
+                exception=exc,
+                error_code=exc.error_code,
+                controller=self.telecel_ussd_controller,
+                session_id=session_id,
+            )
+        except Exception as exc:
+            return self.raise_exc(
+                exception=exc,
+                controller=self.telecel_ussd_controller,
+                session_id=session_id,
+            )
 
     def airtel_tigo(self, session_id: str, phone: str):
         """Handles ussd calls from airtel tigo users"""
@@ -71,10 +104,21 @@ class UssdController:
                 session_id=session_id, user=self.newgas_service.verify_account(phone)
             )
         except AppExceptionCase as exc:
-            return self.raise_exc(exc, self.airtel_tigo_ussd_controller, session_id)
+            return self.raise_exc(
+                exception=exc,
+                error_code=exc.error_code,
+                controller=self.airtel_tigo_ussd_controller,
+                session_id=session_id,
+            )
+        except Exception as exc:
+            return self.raise_exc(
+                exception=exc,
+                controller=self.airtel_tigo_ussd_controller,
+                session_id=session_id,
+            )
 
     # noinspection PyMethodMayBeStatic
-    def raise_exc(self, exc, controller, session_id):
+    def raise_exc(self, exception, controller, session_id, error_code="SYS500"):
         """Handles any exception raised by the application"""
-        logger.critical(f"{exc}")
-        return controller.ussd_error(session_id, exc.error_code)
+        logger.critical(f"{exception}")
+        return controller.ussd_error(session_id, error_code)

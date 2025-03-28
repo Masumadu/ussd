@@ -34,40 +34,15 @@ class NewRefillController(BaseMenuController):
         self.newgas_data(session_id, {"order_type": OrderTypeEnum.new.value})
         return self.execute(session_id=session_id)
 
-    def base_menu(self, session: dict, **kwargs):
-        """Serves the base menu for back operations"""
-        session["base_option"] = None
-        session = self.update_session(session_id=session.get("id"), obj_in=session)
-        session_id, newgas = session.get("id"), session.get("newgas")
-        data, _ = self.registered_user_menu(session_id, newgas)
-        menu_text = self.dynamic_menu_option(
-            session_id=session.get("id"),
-            header=data.get("header"),
-            options=data.get("options"),
-        )
-        return self.ussd_proceed(menu=menu_text, session_id=session.get("id"))
-
     def _home(self, session: dict, **kwargs):
         """Serves the home menu for back operations"""
         session_id, newgas = session.get("id"), session.get("newgas")
         self.stack_prompt(session_id=session_id, prompt="base_menu")
-        self.set_handler(session_id=session_id, method="_home_option")
         active_order = newgas.get("active_order")
         if not active_order:
-            customer_addresses, data_fields = self.newgas_service.get_customer_address(
-                customer_addresses=newgas.get("user").get("addresses")
-            )
-            menu_text = self.dynamic_menu_option(
-                session_id=session_id,
-                header="Select your preferred delivery location",
-                options=customer_addresses,
-                back=True,
-            )
-            mapper = self.option_mapper(
-                data=customer_addresses, data_fields=data_fields
-            )
-            self.update_session(session_id, {"delivery_address_mapper": mapper})
+            return self._refill(session)
         else:
+            self.set_handler(session_id=session_id, method="_home_option")
             data = self.registered_user_active_order(active_order.get("reference"))
             menu_text = self.dynamic_menu_option(
                 session_id=session_id,
@@ -80,13 +55,7 @@ class NewRefillController(BaseMenuController):
         """Handles the input on the home menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
-        mapper = session.get("delivery_address_mapper")
-        if selected_option in mapper:
-            session = self.newgas_data(
-                session_id, {"address": mapper.get(selected_option)}
-            )
-            return self._refill(session)
-        elif selected_option == "0":
+        if selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
         elif selected_option == "#":
             return self.ussd_next(session_id=session_id, prompt="_home")
@@ -95,7 +64,6 @@ class NewRefillController(BaseMenuController):
     def _refill(self, session: dict, **kwargs):
         """Serves the base menu for refill"""
         session_id, newgas = session.get("id"), session.get("newgas")
-        self.stack_prompt(session_id=session_id, prompt="_home")
         (
             customer_deposits,
             deposit_fields,
@@ -132,7 +100,7 @@ class NewRefillController(BaseMenuController):
         menu_text, proceed = (
             self.dynamic_menu_option(
                 session_id=session.get("id"),
-                header="Please select which deposit to refill",
+                header="Please select which size to refill",
                 options=deposits,
                 back=True,
             ),
@@ -148,16 +116,14 @@ class NewRefillController(BaseMenuController):
             session_id=session.get("id"), method="_refill_confirmation_option"
         )
         if refill:
-            print("this is the refill ", refill)
             newgas_cylinder = self.refill_controller.refill_cylinder_cost_details(
                 newgas_cylinder=refill
             )
-            print("this is the newgas cylinder ", newgas_cylinder)
             header, options = self.refill_controller.summary(products=newgas_cylinder)
             menu_text, proceed = (
                 self.dynamic_menu_option(
                     session_id=session.get("id"),
-                    header=header,
+                    header=header or self.refill_cylinder_not_found().get("header"),
                     options=options,
                     back=True,
                 ),
@@ -165,7 +131,8 @@ class NewRefillController(BaseMenuController):
             )
             self.newgas_data(session.get("id"), {"newgas_cylinder": newgas_cylinder})
         else:
-            menu_text, proceed = "Refill cylinder not available.\nThank You", False
+            data = self.refill_cylinder_not_found()
+            menu_text, proceed = data.get("header"), False
         return menu_text, proceed
 
     def _refill_deposit_cylinders(self, session: dict):
@@ -206,7 +173,10 @@ class NewRefillController(BaseMenuController):
             products=newgas.get("newgas_cylinder"),
         )
         menu_text = self.dynamic_menu_option(
-            session_id=session_id, header=header, options=options, back=True
+            session_id=session_id,
+            header=header or self.refill_cylinder_not_found().get("header"),
+            options=options,
+            back=True,
         )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 

@@ -27,11 +27,13 @@ class RefillController:
     # noinspection PyMethodMayBeStatic
     def summary(self, products: list):
         """Serves the menu for refill summary"""
-        data = defaultdict(list)
-        for product in products:
-            for key, value in product.items():
-                data[key].append(value)
-        gas_cost = ", ".join([f"GHS {item}" for item in data.get("gas_cost")])
-        label = ", ".join(data.get("label"))
-        header = f"Cylinder: {label}\nGas Cost: {gas_cost}\nDelivery: GHS 0.00\nTotal: GHS {round(sum(data.get('gas_cost')), 2)}\nDelivered in 24hrs"  # noqa
-        return header, ["Confirm Refill"]
+        if products:
+            data = defaultdict(list)
+            for product in products:
+                for key, value in product.items():
+                    data[key].append(value)
+            gas_cost = ", ".join([f"GHS {item}" for item in data.get("gas_cost")])
+            label = ", ".join(data.get("label"))
+            header = f"Cylinder: {label}\nGas Cost: {gas_cost}\nDelivery: GHS 0.00\nTotal: GHS {round(sum(data.get('gas_cost')), 2)}\nDelivered in 24hrs"  # noqa
+            return header, ["Confirm Refill"]
+        return None, []

@@ -52,10 +52,25 @@ class RegisteredUserController(BaseMenuController):
 
     def _home(self, session: dict, **kwargs):
         """Serves the home menu"""
-        print("this is the home session ", session)
+        newgas = session.get("newgas")
+        customer_addresses, data_fields = self.newgas_service.get_customer_address(
+            customer_addresses=newgas.get("user").get("addresses")
+        )
+        if len(customer_addresses) > 1:
+            return self._multiple_address(
+                session=session,
+                addresses=customer_addresses,
+                fields=data_fields,
+                **kwargs
+            )
+        return self._single_address(session, customer_addresses[0], **kwargs)
+
+    def _single_address(self, session: dict, address: dict, **kwargs):
+        """Serves the home menu"""
         session_id, newgas = session.get("id"), session.get("newgas")
         self.set_handler(method="_home_option", session_id=session_id)
         data, proceed = self.registered_user_menu(session_id, newgas)
+        self.newgas_data(session_id, {"address": address})
         menu_text = self.dynamic_menu_option(
             session_id=session.get("id"),
             header=data.get("header"),
@@ -66,6 +81,32 @@ class RegisteredUserController(BaseMenuController):
             if proceed
             else self.ussd_end(menu=menu_text, session_id=session_id)
         )
+
+    def _multiple_address(self, session: dict, addresses: list, fields: list, **kwargs):
+        """Serves the home menu"""
+        session_id, addresses, data_fields = session.get("id"), addresses, fields
+        self.set_handler(method="_multiple_address_option", session_id=session_id)
+        menu_text = (
+            self.dynamic_menu_option(
+                session_id=session_id,
+                header="Welcome To NewGas\nPlease select your delivery location",
+                options=addresses,
+            ),
+        )
+        mapper = self.option_mapper(data=addresses, data_fields=data_fields)
+        self.update_session(session_id, {"delivery_address_mapper": mapper})
+        return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
+
+    def _multiple_address_option(self, session: dict):
+        """Handles the input on the home menu"""
+        selected_option = session.get("current_input")
+        session_id = session.get("id")
+        mapper = session.get("delivery_address_mapper")
+        if selected_option in mapper:
+            return self._single_address(session, mapper.get(selected_option))
+        elif selected_option == "#":
+            return self.ussd_next(session_id=session_id, prompt="_home")
+        return self.ussd_retry(session_id=session_id, prompt="_home")
 
     def _home_option(self, session: dict, **kwargs):
         """Handles the input on the home menu"""
@@ -105,8 +146,7 @@ class RegisteredUserController(BaseMenuController):
             },
             "3": {
                 "1": self.new_refill_controller.start,
-                "2": self.order_controller.start,
-                "3": self.customer_care_controller.start,
+                "2": self.customer_care_controller.start,
             },
         }
         menus = case.get(session.get("case"))

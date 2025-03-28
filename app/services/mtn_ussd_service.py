@@ -64,6 +64,7 @@ class MtnUssdService(UssdServiceInterface):
     # noinspection PyMethodMayBeStatic
     def proceed(self, menu: str, session: dict):
         """proceeds to the next prompt"""
+        print("this is the session before proceeding ", session)
         return self.send_message(ussd_string=menu, input_required=True)
 
     def end(self, menu: str, session: dict):

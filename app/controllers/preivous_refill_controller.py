@@ -33,24 +33,10 @@ class PreviousRefillController(BaseMenuController):
             obj_in={
                 "newgas_cylinder": self.newgas_service.get_product_details(
                     product_ids=previous_order.get("product")
-                ),
-                "order_type": "previous",
+                )
             },
         )
         return self.execute(session_id=session_id)
-
-    def base_menu(self, session: dict, **kwargs):
-        """Serves the base menu for back operations"""
-        session["base_option"] = None
-        session = self.update_session(session_id=session.get("id"), obj_in=session)
-        session_id, newgas = session.get("id"), session.get("newgas")
-        data, _ = self.registered_user_menu(session_id, newgas)
-        menu_text = self.dynamic_menu_option(
-            session_id=session.get("id"),
-            header=data.get("header"),
-            options=data.get("options"),
-        )
-        return self.ussd_proceed(menu=menu_text, session_id=session.get("id"))
 
     def _home(self, session: dict, **kwargs):
         """Serves the home menu for back operations"""
@@ -64,7 +50,7 @@ class PreviousRefillController(BaseMenuController):
             )
             menu_text = self.dynamic_menu_option(
                 session_id=session_id,
-                header=header,
+                header=header or self.refill_cylinder_not_found().get("header"),
                 options=options,
                 back=True,
             )
@@ -92,7 +78,6 @@ class PreviousRefillController(BaseMenuController):
 
     def _place_order(self, session: dict, cylinder: list):
         """Handles input on the payment gateway"""
-        print("this is the session ", session)
         newgas_order = self.order_controller.newgas_crm_order(session)
         data = self.registered_user_order_details(newgas_order, cylinder)
         menu_text = self.dynamic_menu_option(

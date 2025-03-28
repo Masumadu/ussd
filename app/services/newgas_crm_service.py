@@ -8,6 +8,7 @@ import requests
 from fastapi import status
 from requests import Response, exceptions
 
+from app import constants
 from app.core.exceptions import AppException
 from app.core.log import get_error_context, get_full_class_name
 from app.repositories import UserRepository
@@ -46,14 +47,13 @@ class NewgasCrmService:
             method="get",
             headers=self.get_headers(),
         )
-        print("getting lead data ", response.status_code, response.text)
         self.handle_response(
             caller="get_lead_data",
             response=response,
             success=status.HTTP_200_OK,
             failure=[status.HTTP_404_NOT_FOUND],
         )
-        print("this is the lead data ", response.json())
+        print(f"Lead{response.status_code, response.json()}")
         return {**response.json(), "phone": phone}
 
     def get_customer_data(self, phone: str) -> dict:
@@ -69,7 +69,7 @@ class NewgasCrmService:
             success=status.HTTP_200_OK,
             failure=[status.HTTP_404_NOT_FOUND],
         )
-        print("this is the customer data ", response.json())
+        print(f"Customer{response.status_code, response.json()}")
         return {**response.json(), "customer_phone": phone}
 
     def verify_account(self, phone: str):
@@ -104,9 +104,13 @@ class NewgasCrmService:
         """Retrieve users account address in NewGas"""
         addresses, data_fields = [], []
         for address in customer_addresses:
-            data = {"id": address.get("id"), "label": "PlaceHolder"}
+            data = {
+                "id": address.get("id"),
+                "label": str(address.get("digital_address")),
+            }
             data_fields = list(data.keys())
             addresses.append(data)
+        print(f"Address({addresses})")
         return addresses, data_fields
 
     def active_order(self, phone: str) -> dict:
@@ -123,7 +127,7 @@ class NewgasCrmService:
             failure=[status.HTTP_404_NOT_FOUND],
         )
         response_data = response.json()
-        print("this is the active order ", response_data)
+        print(f"ActiveOrder{response.status_code, response_data}")
         return {
             "order_id": response_data.get("id"),
             "reference": response_data.get("number"),
@@ -145,7 +149,7 @@ class NewgasCrmService:
             failure=[status.HTTP_404_NOT_FOUND],
         )
         response_data = response.json()
-        print("this is the previous order ", response_data)
+        print(f"PreviousOrder{response.status_code, response_data}")
         return {
             "order_id": response_data.get("id"),
             "reference": response_data.get("number"),
@@ -164,19 +168,20 @@ class NewgasCrmService:
         self.handle_response(
             caller="get_newgas_cylinders", response=response, success=status.HTTP_200_OK
         )
-        print("this is the newgas cylinders ", response.json())
+        print(f"NewGasProduct{response.status_code, response.json()}")
         for value in response.json():
             material = str(value.get("product_type")).lower()
             size = float(value.get("product_size"))
-            data = {
-                "id": value.get("id"),
-                "size": size,
-                "material": material,
-                "unit": "kg",
-                "label": f"{size}kg {material.capitalize()}",
-            }
-            data_fields = list(data.keys())
-            cylinder_data[material].append(data)
+            if material in constants.PRODUCT_TYPES:
+                data = {
+                    "id": value.get("id"),
+                    "size": size,
+                    "material": material,
+                    "unit": "kg",
+                    "label": f"{size}kg {material.capitalize()}",
+                }
+                data_fields = list(data.keys())
+                cylinder_data[material].append(data)
         return self.sort_cylinder_by_size(cylinder_data), data_fields
 
     def get_customer_deposits(self, phone: str) -> tuple:
@@ -184,9 +189,9 @@ class NewgasCrmService:
         customer_deposits, data_fields = defaultdict(list), []
         customer_data = self.get_customer_data(phone)
         deposits = customer_data.get("deposits", [])
-        print("this is customers deposits ", deposits)
+        print(f"Deposits({deposits})")
         for deposit in deposits:
-            if str(deposit.get("product_type", "")).lower() in ["steel", "composite"]:
+            if str(deposit.get("product_type", "")).lower() in constants.PRODUCT_TYPES:
                 equivalent = max(
                     self.get_equivalent_product(deposit.get("deposit_id")),
                     key=lambda x: x["product_size"],
@@ -200,7 +205,7 @@ class NewgasCrmService:
                     "label": f"{equivalent.get('product_size')}kg {equivalent.get('product_type').capitalize()}",  # noqa
                 }
                 data_fields = list(data.keys())
-                customer_deposits[deposit.get("product_type")].append(data)
+                customer_deposits[data.get("material")].append(data)
         return self.sort_cylinder_by_size(customer_deposits), data_fields
 
     def get_product_details(self, product_ids: list) -> list:
@@ -212,22 +217,30 @@ class NewgasCrmService:
                 method="get",
                 headers=self.get_headers(),
             )
-            self.handle_response(
-                caller="order_cost_details",
-                response=response,
-                success=status.HTTP_200_OK,
-            )
-            print("this is the cost for the order ", response.json())
-            response_data = response.json()
-            data = {
-                "id": response_data.get("id"),
-                "size": float(response_data.get("product_size")),
-                "material": str(response_data.get("product_type")),
-                "unit": "kg",
-                "label": f"{response_data.get('product_size')}kg {response_data.get('product_type').capitalize()}",  # noqa
-                "gas_cost": float(response_data.get("cost")),
-            }
-            result.append(data)
+            try:
+                self.handle_response(
+                    caller="product_details",
+                    response=response,
+                    success=status.HTTP_200_OK,
+                    failure=[status.HTTP_404_NOT_FOUND],
+                )
+                response_data = response.json()
+                if (
+                    str(response_data.get("product_type", "")).lower()
+                    in constants.PRODUCT_TYPES
+                ):
+                    data = {
+                        "id": response_data.get("id"),
+                        "size": float(response_data.get("product_size")),
+                        "material": str(response_data.get("product_type")),
+                        "unit": "kg",
+                        "label": f"{response_data.get('product_size')}kg {response_data.get('product_type').capitalize()}",  # noqa
+                        "gas_cost": float(response_data.get("cost")),
+                    }
+                    result.append(data)
+            except AppException.BadRequestException:
+                continue
+        print(f"ProductDetail({result})")
         return result
 
     def get_equivalent_product(self, deposit_id: str) -> list:
@@ -241,7 +254,7 @@ class NewgasCrmService:
         self.handle_response(
             caller="get_refill", response=response, success=status.HTTP_200_OK
         )
-        print("this is the newgas equivalent cylinders ", response.json())
+        print(f"EquivalentProduct{response.status_code, response.json()}")
         return response.json()
 
     def get_refill_cylinder(self, customer_deposit: dict) -> dict:
@@ -266,26 +279,7 @@ class NewgasCrmService:
             sorted_cylinders.extend(sorted(value, key=itemgetter("size")))
         return sorted_cylinders
 
-    def place_previous_refill(self, customer_id: str) -> dict:
-        """Place user's order in NewGas system"""
-        response: Response = self.send_request_to_newgas(
-            url=f"{settings.newgas_crm_base_url}/sales/refill",
-            method="post",
-            headers=self.get_headers(),
-            json={"customer_id": customer_id},
-        )
-        self.handle_response(
-            caller="place_previous_order", response=response, success=status.HTTP_200_OK
-        )
-        response_data = response.json()
-        print("ussd order response ", response_data)
-        return {
-            "order_id": response_data.get("id"),
-            "reference": response_data.get("number"),
-            "status": response_data.get("status"),
-        }
-
-    def place_new_refill(self, data: dict) -> dict:
+    def place_order(self, data: dict) -> dict:
         """Place user's order in NewGas system"""
         payload = {
             "customer_id": data.get("user").get("customer_id"),
@@ -294,7 +288,7 @@ class NewgasCrmService:
             ],
             "address_id": data.get("address").get("id"),
         }
-        print("this is the order payload ", payload)
+        print(f"OrderPayload({payload})")
         response: Response = self.send_request_to_newgas(
             url=f"{settings.newgas_crm_base_url}/sales/create",
             method="post",
@@ -305,7 +299,7 @@ class NewgasCrmService:
             caller="place_new_order", response=response, success=status.HTTP_200_OK
         )
         response_data = response.json()
-        print("ussd order response ", response_data)
+        print(f"Order{response.status_code, response_data}")
         return {
             "order_id": response_data.get("id"),
             "reference": response_data.get("number"),
@@ -346,7 +340,7 @@ class NewgasCrmService:
         except exceptions.RequestException as exc:
             raise AppException.InternalServerException(
                 error_message=f"NewgasError({exc})",
-                error_code="NGE500",
+                error_code="EXT500",
                 context=get_error_context(
                     exc_class=get_full_class_name(exc),
                     module=__name__,
@@ -365,7 +359,8 @@ class NewgasCrmService:
         failure = failure or []
         if response.status_code in failure:
             raise AppException.BadRequestException(
-                error_message=f"NewGasRequestError{caller, response.status_code, response.json()}"  # noqa
+                error_message=f"NewGasRequestError{caller, response.status_code, response.json()}",  # noqa
+                error_code=f"EXT{response.status_code}",
             )
         elif response.status_code != success:
             try:
@@ -374,6 +369,6 @@ class NewgasCrmService:
                 response_data = response.text
             raise AppException.InternalServerException(
                 error_message=f"NewGasRequestError{caller, response.status_code, response_data}",  # noqa
-                error_code=f"NGE{response.status_code}",
+                error_code=f"EXT{response.status_code}",
             )
         return response

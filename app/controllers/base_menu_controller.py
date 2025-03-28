@@ -22,9 +22,18 @@ class BaseMenuController:
         """serves the appropriate menu"""
         raise NotImplementedError
 
-    def base_menu(self, **kwargs):
-        """serves the base menu"""
-        raise NotImplementedError
+    def base_menu(self, session: dict, **kwargs):
+        """Serves the base menu for back operations"""
+        session_id, newgas = session.get("id"), session.get("newgas")
+        session["base_option"], session["handler"] = None, "_home_option"
+        self.update_session(session_id=session.get("id"), obj_in=session)
+        data, _ = self.registered_user_menu(session_id, newgas)
+        menu_text = self.dynamic_menu_option(
+            session_id=session_id,
+            header=data.get("header"),
+            options=data.get("options"),
+        )
+        return self.ussd_proceed(menu=menu_text, session_id=session_id)
 
     def init_flow(self, session: dict, handler) -> None:
         """initialize the flow for all ussd process"""
@@ -60,7 +69,6 @@ class BaseMenuController:
         """serves the menu for registered users"""
         previous_order = newgas.get("previous_order")
         customer_deposits = newgas.get("user").get("deposits")
-        print("registered user previous order ", previous_order)
         if customer_deposits:
             if previous_order:
                 if len(customer_deposits) > 1:
@@ -74,7 +82,7 @@ class BaseMenuController:
         """serves the menu for registered users"""
         self.update_session(session_id, {"case": "1"})
         return {
-            "header": "Welcome to NewGas",
+            "header": "Menu",
             "options": [
                 "Place New Order",
                 "Repeat Previous Order",
@@ -88,22 +96,15 @@ class BaseMenuController:
         """serves the menu for registered users"""
         self.update_session(session_id, {"case": "2"})
         return {
-            "header": "Welcome to NewGas",
-            "options": [
-                "Repeat Previous Order",
-                "Check Order Status",
-                "Contact Us",
-            ],
+            "header": "Menu",
+            "options": ["Repeat Previous Order", "Check Order Status", "Contact Us"],
         }, True
 
     # noinspection PyMethodMayBeStatic
     def registered_user_no_previous_order(self, session_id: str) -> tuple:
         """serves the menu for registered users"""
         self.update_session(session_id, {"case": "3"})
-        return {
-            "header": "Welcome to NewGas",
-            "options": ["Place New Order", "Check Order Status", "Contact Us"],
-        }, True
+        return {"header": "Menu", "options": ["Place New Order", "Contact Us"]}, True
 
     # noinspection PyMethodMayBeStatic
     def unverified_user_menu(self) -> dict:
@@ -141,6 +142,10 @@ class BaseMenuController:
             "header": f"Order Successfully Placed, Thank You!\nOrder ID: {order.get('reference')}\nStatus: {order.get('status')}\nNB: {sizes} empty cylinder(s) expected upon delivery",  # noqa
         }
 
+    def refill_cylinder_not_found(self) -> dict:
+        """serves the menu for registered but unverified users"""
+        return {"header": "Refill cylinder not available.\nThank You"}
+
     # noinspection PyMethodMayBeStatic
     def dynamic_menu_option(
         self,
@@ -159,7 +164,6 @@ class BaseMenuController:
                     menu.append(f"{index + 1}) {option.title()}")
         if back:
             menu.append("0) Back")
-        print("dynamic menu response ", {"header": header, "options": menu})
         return self.paginated_menu(
             session_id=session_id, menu={"header": header, "options": menu}
         )
@@ -253,7 +257,7 @@ class BaseMenuController:
         self.update_session(session_id, {"next": {}})
         menu_text = self.dynamic_menu_option(
             session_id=session_id,
-            header=f"We're unable to process your request at the moment, please try again later {err_code}.",  # noqa
+            header=f"{err_code}: We're unable to process your request at the moment, please try again later.",  # noqa
         )
         return self.ussd_end(menu=menu_text, session_id=session_id)
 
@@ -261,7 +265,7 @@ class BaseMenuController:
         self,
         session_id: str,
         prompt: str,
-        msg: str = "Invalid input, please try again.",
+        msg: str = "Invalid input, try again\n",
     ):
         """retry current menu upon invalid user input"""
         prompt, session = self.replay_prompt(session_id=session_id, prompt=prompt)
@@ -278,6 +282,7 @@ class BaseMenuController:
         """returns the previous menu"""
         prompt = self.pop_prompt(session_id=session_id)
         if kwargs:
+            kwargs["session"] = self.get_session(session_id)
             return getattr(self, prompt)(**kwargs)
         return getattr(self, prompt)()
 
