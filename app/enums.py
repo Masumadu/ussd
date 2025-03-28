@@ -21,3 +21,8 @@ class RegularExpressionEnum(enum.Enum):
     pin = r"([0-9]{4}$)"
     gp_address = r"^[A-Za-z][A-Za-z0-9-\s]*$"
     name = r"^[A-Za-z\s]+$"
+
+
+class OrderTypeEnum(enum.Enum):
+    new = "new"
+    previous = "previous"

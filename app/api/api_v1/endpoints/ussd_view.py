@@ -31,7 +31,7 @@ from app.services import (
     AirtelTigoUssdService,
     KeycloakAuthService,
     MtnUssdService,
-    NewgasService,
+    NewgasCrmService,
     RedisService,
     TelecelUssdService,
 )
@@ -69,7 +69,7 @@ obj_graph = pinject.new_object_graph(
         AirtelTigoUssdController,
         AirtelTigoUssdService,
         SubscriptionRepository,
-        NewgasService,
+        NewgasCrmService,
         UserOrderRepository,
         UserOrderItemRepository,
         UserOrderDeliveryRepository,

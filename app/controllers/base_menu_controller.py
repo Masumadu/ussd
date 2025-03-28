@@ -1,4 +1,5 @@
 import json
+from collections import defaultdict
 from typing import List, Union
 
 from app.constants import SESSION_EXPIRATION
@@ -21,9 +22,18 @@ class BaseMenuController:
         """serves the appropriate menu"""
         raise NotImplementedError
 
-    def base_menu(self, **kwargs):
-        """serves the base menu"""
-        raise NotImplementedError
+    def base_menu(self, session: dict, **kwargs):
+        """Serves the base menu for back operations"""
+        session_id, newgas = session.get("id"), session.get("newgas")
+        session["base_option"], session["handler"] = None, "_home_option"
+        self.update_session(session_id=session.get("id"), obj_in=session)
+        data, _ = self.registered_user_menu(session_id, newgas)
+        menu_text = self.dynamic_menu_option(
+            session_id=session_id,
+            header=data.get("header"),
+            options=data.get("options"),
+        )
+        return self.ussd_proceed(menu=menu_text, session_id=session_id)
 
     def init_flow(self, session: dict, handler) -> None:
         """initialize the flow for all ussd process"""
@@ -43,8 +53,8 @@ class BaseMenuController:
     def unregistered_user_menu(self, phone_number) -> dict:
         """serves menu for unregistered users"""
         return {
-            "header": f"Welcome to NewGas. Please confirm to register your phone number: {phone_number}.",  # noqa
-            "options": ["Confirm"],
+            "header": f"Welcome to NewGas\nTo register, please confirm your phone number: {phone_number}.",  # noqa
+            "options": ["Register"],
         }
 
     # noinspection PyMethodMayBeStatic
@@ -55,17 +65,46 @@ class BaseMenuController:
         }
 
     # noinspection PyMethodMayBeStatic
-    def registered_user_menu(self) -> dict:
+    def registered_user_menu(self, session_id: str, newgas: dict) -> tuple:
         """serves the menu for registered users"""
+        previous_order = newgas.get("previous_order")
+        customer_deposits = newgas.get("user").get("deposits")
+        if customer_deposits:
+            if previous_order:
+                if len(customer_deposits) > 1:
+                    return self.registered_user_multiple_deposit(session_id)
+                return self.registered_user_single_deposit(session_id)
+            return self.registered_user_no_previous_order(session_id)
+        return self.registered_user_no_deposit()
+
+    # noinspection PyMethodMayBeStatic
+    def registered_user_multiple_deposit(self, session_id: str) -> tuple:
+        """serves the menu for registered users"""
+        self.update_session(session_id, {"case": "1"})
         return {
-            "header": "Welcome to NewGas",
+            "header": "Menu",
             "options": [
-                # "Refill Previous Order",
-                "Refill New Order",
+                "Place New Order",
+                "Repeat Previous Order",
                 "Check Order Status",
                 "Contact Us",
             ],
-        }
+        }, True
+
+    # noinspection PyMethodMayBeStatic
+    def registered_user_single_deposit(self, session_id: str) -> tuple:
+        """serves the menu for registered users"""
+        self.update_session(session_id, {"case": "2"})
+        return {
+            "header": "Menu",
+            "options": ["Repeat Previous Order", "Check Order Status", "Contact Us"],
+        }, True
+
+    # noinspection PyMethodMayBeStatic
+    def registered_user_no_previous_order(self, session_id: str) -> tuple:
+        """serves the menu for registered users"""
+        self.update_session(session_id, {"case": "3"})
+        return {"header": "Menu", "options": ["Place New Order", "Contact Us"]}, True
 
     # noinspection PyMethodMayBeStatic
     def unverified_user_menu(self) -> dict:
@@ -74,11 +113,38 @@ class BaseMenuController:
             "header": "Your onboarding is in progress. An agent will contact you soon. If no response within 24hrs, call our customer care on +233556070809.",  # noqa
         }
 
-    def deposit_not_found(self) -> dict:
+    # noinspection PyMethodMayBeStatic
+    def registered_user_no_deposit(self) -> tuple:
         """serves the menu for registered but unverified users"""
         return {
-            "header": "Deposit not found. Kindly call our customer care on +233556070809 to make a deposit.",  # noqa
+            "header": "Welcome to Newgas\nKindly contact customer care on +233556070809 to make a deposit to proceed. \nThank You",  # noqa
+        }, False
+
+    # noinspection PyMethodMayBeStatic
+    def registered_user_active_order(
+        self,
+        ref: str,
+    ) -> dict:
+        """serves the menu for registered but unverified users"""
+        return {
+            "header": f"New order is allowed after devliery of your current order #{ref}. Thank You!!",  # noqa
         }
+
+    # noinspection PyMethodMayBeStatic
+    def registered_user_order_details(self, order: dict, products: list) -> dict:
+        """serves the menu for registered but unverified users"""
+        data = defaultdict(list)
+        for product in products:
+            for key, value in product.items():
+                data[key].append(value)
+        sizes = ", ".join([f"{item}kg" for item in data.get("size")])
+        return {
+            "header": f"Order Successfully Placed, Thank You!\nOrder ID: {order.get('reference')}\nStatus: {order.get('status')}\nNB: {sizes} empty cylinder(s) expected upon delivery",  # noqa
+        }
+
+    def refill_cylinder_not_found(self) -> dict:
+        """serves the menu for registered but unverified users"""
+        return {"header": "Refill cylinder not available.\nThank You"}
 
     # noinspection PyMethodMayBeStatic
     def dynamic_menu_option(
@@ -93,12 +159,11 @@ class BaseMenuController:
         if options:
             for index, option in enumerate(options):
                 if isinstance(option, dict):
-                    menu.append(f"{index+1}) {option.get('label').title()}")
+                    menu.append(f"{index + 1}) {option.get('label').title()}")
                 else:
-                    menu.append(f"{index+1}) {option.title()}")
+                    menu.append(f"{index + 1}) {option.title()}")
         if back:
             menu.append("0) Back")
-        print("dynamic menu response ", {"header": header, "options": menu})
         return self.paginated_menu(
             session_id=session_id, menu={"header": header, "options": menu}
         )
@@ -192,7 +257,7 @@ class BaseMenuController:
         self.update_session(session_id, {"next": {}})
         menu_text = self.dynamic_menu_option(
             session_id=session_id,
-            header=f"We're unable to process your request at the moment, please try again later {err_code}.",  # noqa
+            header=f"{err_code}: We're unable to process your request at the moment, please try again later.",  # noqa
         )
         return self.ussd_end(menu=menu_text, session_id=session_id)
 
@@ -200,7 +265,7 @@ class BaseMenuController:
         self,
         session_id: str,
         prompt: str,
-        msg: str = "Invalid input, please try again.",
+        msg: str = "Invalid input, try again\n",
     ):
         """retry current menu upon invalid user input"""
         prompt, session = self.replay_prompt(session_id=session_id, prompt=prompt)
@@ -217,6 +282,7 @@ class BaseMenuController:
         """returns the previous menu"""
         prompt = self.pop_prompt(session_id=session_id)
         if kwargs:
+            kwargs["session"] = self.get_session(session_id)
             return getattr(self, prompt)(**kwargs)
         return getattr(self, prompt)()
 

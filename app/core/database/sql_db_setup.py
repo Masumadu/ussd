@@ -41,6 +41,7 @@ def get_db_session():
         db.rollback()
         raise AppException.BadRequestException(
             error_message=f"DatabaseError({exc.orig.args[0]})",
+            error_code="SYS400",
             context=f"DatabaseError({exc})",
         )
     finally:

@@ -2,7 +2,7 @@ from fastapi.logger import logger
 
 from app.core.exceptions import AppExceptionCase
 from app.repositories import UserRepository
-from app.services import NewgasService, RedisService
+from app.services import NewgasCrmService, RedisService
 
 from .africa_talking_controller import AfricaTalkingController
 from .airtel_tigo_ussd_controller import AirtelTigoUssdController
@@ -16,7 +16,7 @@ class UssdController:
     def __init__(
         self,
         redis_service: RedisService,
-        newgas_service: NewgasService,
+        newgas_crm_service: NewgasCrmService,
         mtn_ussd_controller: MtnUssdController,
         airtel_tigo_ussd_controller: AirtelTigoUssdController,
         telecel_ussd_controller: TelecelUssdController,
@@ -24,7 +24,7 @@ class UssdController:
         user_repository: UserRepository,
     ):
         self.redis_service = redis_service
-        self.newgas_service = newgas_service
+        self.newgas_service = newgas_crm_service
         self.user_repository = user_repository
         self.mtn_ussd_controller = mtn_ussd_controller
         self.airtel_tigo_ussd_controller = airtel_tigo_ussd_controller
@@ -38,7 +38,18 @@ class UssdController:
                 session_id=session_id, user=self.newgas_service.verify_account(phone)
             )
         except AppExceptionCase as exc:
-            return self.raise_exc(exc, self.africa_talking_controller, session_id)
+            return self.raise_exc(
+                exception=exc,
+                error_code=exc.error_code,
+                controller=self.africa_talking_controller,
+                session_id=session_id,
+            )
+        except Exception as exc:
+            return self.raise_exc(
+                exception=exc,
+                controller=self.africa_talking_controller,
+                session_id=session_id,
+            )
 
     def mtn(self, session_id: str, phone: str, message_type: str):
         """Handles ussd calls from mtn users"""
@@ -50,7 +61,18 @@ class UssdController:
                 )
             return None
         except AppExceptionCase as exc:
-            return self.raise_exc(exc, self.mtn_ussd_controller, session_id)
+            return self.raise_exc(
+                exception=exc,
+                error_code=exc.error_code,
+                controller=self.mtn_ussd_controller,
+                session_id=session_id,
+            )
+        except Exception as exc:
+            return self.raise_exc(
+                exception=exc,
+                controller=self.mtn_ussd_controller,
+                session_id=session_id,
+            )
 
     def telecel(self, session_id: str, phone: str, message_type: str):
         """Handles ussd calls from telecel users"""
@@ -62,7 +84,18 @@ class UssdController:
                 )
             return None
         except AppExceptionCase as exc:
-            return self.raise_exc(exc, self.telecel_ussd_controller, session_id)
+            return self.raise_exc(
+                exception=exc,
+                error_code=exc.error_code,
+                controller=self.telecel_ussd_controller,
+                session_id=session_id,
+            )
+        except Exception as exc:
+            return self.raise_exc(
+                exception=exc,
+                controller=self.telecel_ussd_controller,
+                session_id=session_id,
+            )
 
     def airtel_tigo(self, session_id: str, phone: str):
         """Handles ussd calls from airtel tigo users"""
@@ -71,10 +104,21 @@ class UssdController:
                 session_id=session_id, user=self.newgas_service.verify_account(phone)
             )
         except AppExceptionCase as exc:
-            return self.raise_exc(exc, self.airtel_tigo_ussd_controller, session_id)
+            return self.raise_exc(
+                exception=exc,
+                error_code=exc.error_code,
+                controller=self.airtel_tigo_ussd_controller,
+                session_id=session_id,
+            )
+        except Exception as exc:
+            return self.raise_exc(
+                exception=exc,
+                controller=self.airtel_tigo_ussd_controller,
+                session_id=session_id,
+            )
 
     # noinspection PyMethodMayBeStatic
-    def raise_exc(self, exc, controller, session_id):
+    def raise_exc(self, exception, controller, session_id, error_code="SYS500"):
         """Handles any exception raised by the application"""
-        logger.critical(f"{exc}")
-        return controller.ussd_error(session_id, exc.error_code)
+        logger.critical(f"{exception}")
+        return controller.ussd_error(session_id, error_code)

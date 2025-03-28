@@ -1,40 +1,39 @@
+from collections import defaultdict
+
 from app.core.exceptions import AppException
-from app.services import NewgasService
+from app.services import NewgasCrmService
 
 
 class RefillController:
     """Serves the menu for account flow"""
 
-    def __init__(self, newgas_service: NewgasService):
-        self.newgas_service = newgas_service
+    def __init__(self, newgas_crm_service: NewgasCrmService):
+        self.newgas_service = newgas_crm_service
 
-    def refill(self, user_id: str, phone: str, deposit: dict):
+    def refill(self, deposit: dict):
         """Handles ussd calls to NewGas for refill cylinders"""
         try:
-            return self.newgas_service.get_refill_cylinder(
-                user_id=user_id, phone=phone, customer_deposit=deposit
-            )
+            return self.newgas_service.get_refill_cylinder(customer_deposit=deposit)
         except AppException.BadRequestException:
             return {}
 
-    def refill_cylinder_cost_details(
-        self, user_id: str, phone: str, newgas_cylinder: dict, exchange_cylinder: dict
-    ):
+    def refill_cylinder_cost_details(self, newgas_cylinder: dict):
         """Handles ussd calls to NewGas for refill cylinder pricing"""
-        cost_details, _ = self.newgas_service.order_cost_details(
-            user_id=user_id,
-            phone=phone,
-            newgas_cylinder=newgas_cylinder.get("id"),
-            exchange_cylinder=exchange_cylinder.get("id"),
-            order_type="refill",
-            deposit_amount=exchange_cylinder.get("token_amount"),
+        product_details = self.newgas_service.get_product_details(
+            product_ids=[newgas_cylinder.get("id")]
         )
-        return {**newgas_cylinder, **cost_details}
+        return product_details
 
     # noinspection PyMethodMayBeStatic
-    def summary(self, newgas_cylinder: dict, delivery: dict):
+    def summary(self, products: list):
         """Serves the menu for refill summary"""
-        gas_cost = newgas_cylinder.get("gas_cost")
-        delivery_cost = delivery.get("cost")
-        header = f"Size: {newgas_cylinder.get('label')}\nGas Cost: GHS {gas_cost}\nDelivery Charge: GHS {delivery_cost}\nDelivery Time: 24hrs\nTotal Cost: GHS {round(sum((float(gas_cost), float(delivery_cost))), 2)}"  # noqa
-        return header, ["Confirm Order"]
+        if products:
+            data = defaultdict(list)
+            for product in products:
+                for key, value in product.items():
+                    data[key].append(value)
+            gas_cost = ", ".join([f"GHS {item}" for item in data.get("gas_cost")])
+            label = ", ".join(data.get("label"))
+            header = f"Cylinder: {label}\nGas Cost: {gas_cost}\nDelivery: GHS 0.00\nTotal: GHS {round(sum(data.get('gas_cost')), 2)}\nDelivered in 24hrs"  # noqa
+            return header, ["Confirm Refill"]
+        return None, []

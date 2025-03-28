@@ -1,8 +1,8 @@
 version: "3.8"
 services:
   backend:
-    image: masumadu/fastapi-ussd-backend:latest
-    container_name: "ussd-be-application"
+    image: masumadu/newgas-ussd-be:latest
+    container_name: "newgas-ussd-be"
     env_file:
       - .env
     command: ./start_application.sh

@@ -24,7 +24,7 @@ class SessionHandler:
         self, request: Request, session_id: str, phone: str, user_input: str, **kwargs
     ):
         session = redis_instance.get(session_id)
-        logger.error(f"users session {session}")
+        # logger.error(f"users session {session}")
         local, international = validate_phone(phone)
         if not session:
             session = {
@@ -42,6 +42,7 @@ class SessionHandler:
         request.state.session_id = session_id
         request.state.phone = session.get("phone")
         request.state.message_type = session.get("message_type")
+        # print("this is the session now ", session)
         return request
 
 
