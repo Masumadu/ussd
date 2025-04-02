@@ -235,7 +235,7 @@ class NewgasCrmService:
                         "material": str(response_data.get("product_type")),
                         "unit": "kg",
                         "label": f"{response_data.get('product_size')}kg {response_data.get('product_type').capitalize()}",  # noqa
-                        "gas_cost": float(response_data.get("cost")),
+                        "gas_cost": float(response_data.get("price")),
                     }
                     result.append(data)
             except AppException.BadRequestException:

@@ -86,12 +86,10 @@ class RegisteredUserController(BaseMenuController):
         """Serves the home menu"""
         session_id, addresses, data_fields = session.get("id"), addresses, fields
         self.set_handler(method="_multiple_address_option", session_id=session_id)
-        menu_text = (
-            self.dynamic_menu_option(
-                session_id=session_id,
-                header="Welcome To NewGas\nPlease select your delivery location",
-                options=addresses,
-            ),
+        menu_text = self.dynamic_menu_option(
+            session_id=session_id,
+            header="Welcome To NewGas\nPlease select your delivery location",
+            options=addresses,
         )
         mapper = self.option_mapper(data=addresses, data_fields=data_fields)
         self.update_session(session_id, {"delivery_address_mapper": mapper})

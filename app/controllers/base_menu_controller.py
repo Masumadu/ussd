@@ -121,10 +121,7 @@ class BaseMenuController:
         }, False
 
     # noinspection PyMethodMayBeStatic
-    def registered_user_active_order(
-        self,
-        ref: str,
-    ) -> dict:
+    def registered_user_active_order(self, ref: str) -> dict:
         """serves the menu for registered but unverified users"""
         return {
             "header": f"New order is allowed after devliery of your current order #{ref}. Thank You!!",  # noqa
