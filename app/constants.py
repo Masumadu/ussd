@@ -1,3 +1,5 @@
+import enum
+
 APPLICATION_NAME = "NewGas Ussd Application"
 TESTING_ENVIRONMENT = "testing"
 PRODUCTION_ENVIRONMENT = "production"
@@ -9,3 +11,31 @@ LOG_HEADER = f"{APPLICATION_NAME} Log"
 MENU_PER_PROMPT = 5
 SESSION_EXPIRATION = 60 * 30
 PRODUCT_TYPES = ["steel", "composite"]
+CUSTOMER_CARE = "+233556070809"
+
+
+class SortResultEnum(enum.Enum):
+    """
+    Enum values for performing sort on results
+    """
+
+    asc = "asc"
+    desc = "desc"
+
+
+class UssdProviderEnum(enum.Enum):
+    mtn = "mtn"
+    airtel_tigo = "airtel_tigo"
+    telecel = "telecel"
+
+
+class RegularExpressionEnum(enum.Enum):
+    phone_number = r"(((02)[034567]|(05)[0345679])\d{7}$)|((\+?233)((2)[034567]|(5)[0345679])\d{7}$)"  # noqa
+    pin = r"([0-9]{4}$)"
+    gp_address = r"^[A-Za-z][A-Za-z0-9-\s]*$"
+    name = r"^[A-Za-z\s]+$"
+
+
+class OrderTypeEnum(enum.Enum):
+    new = "new"
+    previous = "previous"

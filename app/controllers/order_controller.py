@@ -1,11 +1,6 @@
 from app.core.exceptions import AppException
 from app.core.service_interfaces import UssdServiceInterface
-from app.repositories import (
-    UserOrderDeliveryRepository,
-    UserOrderItemRepository,
-    UserOrderRepository,
-    UserRepository,
-)
+from app.repositories import UserOrderRepository, UserRepository
 from app.services import NewgasCrmService, RedisService
 
 from .base_menu_controller import BaseMenuController
@@ -18,15 +13,11 @@ class OrderController(BaseMenuController):
         self,
         user_repository: UserRepository,
         user_order_repository: UserOrderRepository,
-        user_order_delivery_repository: UserOrderDeliveryRepository,
-        user_order_item_repository: UserOrderItemRepository,
         newgas_crm_service: NewgasCrmService,
         redis_service: RedisService,
     ):
         self.user_repository = user_repository
         self.user_order_repository = user_order_repository
-        self.user_order_item_repository = user_order_item_repository
-        self.user_order_delivery_repository = user_order_delivery_repository
         self.newgas_service = newgas_crm_service
         super().__init__(redis_service=redis_service)
 

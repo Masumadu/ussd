@@ -1,8 +1,9 @@
 import json
+import re
 from collections import defaultdict
 from typing import List, Union
 
-from app.constants import SESSION_EXPIRATION
+from app.constants import CUSTOMER_CARE, SESSION_EXPIRATION
 from app.core.service_interfaces import UssdServiceInterface
 from app.services import RedisService
 
@@ -110,21 +111,18 @@ class BaseMenuController:
     def unverified_user_menu(self) -> dict:
         """serves the menu for registered but unverified users"""
         return {
-            "header": "Your onboarding is in progress. An agent will contact you soon. If no response within 24hrs, call our customer care on +233556070809.",  # noqa
+            "header": f"Your onboarding is in progress. An agent will contact you soon. If no response within 24hrs, call our customer care on {CUSTOMER_CARE}.",  # noqa
         }
 
     # noinspection PyMethodMayBeStatic
     def registered_user_no_deposit(self) -> tuple:
         """serves the menu for registered but unverified users"""
         return {
-            "header": "Welcome to Newgas\nKindly contact customer care on +233556070809 to make a deposit to proceed. \nThank You",  # noqa
+            "header": f"Welcome to Newgas\nKindly contact customer care on {CUSTOMER_CARE} to make a deposit to proceed. \nThank You",  # noqa
         }, False
 
     # noinspection PyMethodMayBeStatic
-    def registered_user_active_order(
-        self,
-        ref: str,
-    ) -> dict:
+    def registered_user_active_order(self, ref: str) -> dict:
         """serves the menu for registered but unverified users"""
         return {
             "header": f"New order is allowed after devliery of your current order #{ref}. Thank You!!",  # noqa
@@ -137,9 +135,9 @@ class BaseMenuController:
         for product in products:
             for key, value in product.items():
                 data[key].append(value)
-        sizes = ", ".join([f"{item}kg" for item in data.get("size")])
+        sizes = "|".join([f"{item}kg" for item in data.get("size")])
         return {
-            "header": f"Order Successfully Placed, Thank You!\nOrder ID: {order.get('reference')}\nStatus: {order.get('status')}\nNB: {sizes} empty cylinder(s) expected upon delivery",  # noqa
+            "header": f"Order Successfully Placed\nOrder ID: {order.get('reference')}\nStatus: {order.get('status')}\nNB: {sizes} empty cylinder(s) expected upon delivery.\nThank You!",  # noqa
         }
 
     def refill_cylinder_not_found(self) -> dict:
@@ -204,7 +202,8 @@ class BaseMenuController:
 
     def next_menu(self, session_id: str, menu_characters: str, next_: dict):
         if next_:
-            menu_characters += "\n#) Next"
+            if not bool(re.search(r"#\) Next\b", menu_characters)):
+                menu_characters += "\n#) Next"
             self.update_session(session_id=session_id, obj_in={"next": next_})
         else:
             self.update_session(session_id, obj_in={"next": None})

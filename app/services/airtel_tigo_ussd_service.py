@@ -7,6 +7,7 @@ from app.schema import (
     OutboundDataSet,
     OutboundParam,
 )
+from config import settings
 
 
 class AirtelTigoUssdService(UssdServiceInterface):
@@ -26,7 +27,7 @@ class AirtelTigoUssdService(UssdServiceInterface):
                         id="1",
                         value=menu,
                         rspFlag=response,
-                        rspURL="https://ussd.newgas.online/at",
+                        rspURL=settings.at_callback_url,
                         default="1",
                         appendIndex="0",
                     )

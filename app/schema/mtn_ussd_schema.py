@@ -9,8 +9,11 @@ class MtnUssdInboundSchema(BaseModel):
     sessionId: str
     messageType: str
     imsi: Union[str, None]
-    ussdString: str
+    ussdString: Union[str, None]
     cellId: Union[str, None]
     language: Union[str, None]
     serviceCode: Union[str, None]
     externalSessionId: Union[str, None]
+
+    # class Config:
+    #     extra = "allow"

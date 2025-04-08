@@ -29,14 +29,15 @@ class NewgasCrmService:
 
     def create_lead(self, obj_data: dict) -> Dict[str, str]:
         """Create a lead on NewGas system"""
+        phone = obj_data.get("phone")
         response: Response = self.send_request_to_newgas(
             url=f"{settings.newgas_crm_base_url}/leads",
             method="post",
-            json={"phone_number": obj_data.get("phone")},
+            json={"phone_number": phone},
             headers=self.get_headers(),
         )
         self.handle_response(
-            caller="create_lead", response=response, success=status.HTTP_200_OK
+            caller=f"create_lead{phone,}", response=response, success=status.HTTP_200_OK
         )
         return response.json()
 
@@ -48,7 +49,7 @@ class NewgasCrmService:
             headers=self.get_headers(),
         )
         self.handle_response(
-            caller="get_lead_data",
+            caller=f"get_lead_data{phone,}",
             response=response,
             success=status.HTTP_200_OK,
             failure=[status.HTTP_404_NOT_FOUND],
@@ -64,7 +65,7 @@ class NewgasCrmService:
             headers=self.get_headers(),
         )
         self.handle_response(
-            caller="get_customer_data",
+            caller=f"get_customer_data{phone,}",
             response=response,
             success=status.HTTP_200_OK,
             failure=[status.HTTP_404_NOT_FOUND],
@@ -121,7 +122,7 @@ class NewgasCrmService:
             headers=self.get_headers(),
         )
         self.handle_response(
-            caller="active_order",
+            caller=f"active_order{phone,}",
             response=response,
             success=status.HTTP_200_OK,
             failure=[status.HTTP_404_NOT_FOUND],
@@ -143,7 +144,7 @@ class NewgasCrmService:
             headers=self.get_headers(),
         )
         self.handle_response(
-            caller="previous_order",
+            caller=f"previous_order{phone,}",
             response=response,
             success=status.HTTP_200_OK,
             failure=[status.HTTP_404_NOT_FOUND],
@@ -219,25 +220,22 @@ class NewgasCrmService:
             )
             try:
                 self.handle_response(
-                    caller="product_details",
+                    caller=f"product_details{product_id,}",
                     response=response,
                     success=status.HTTP_200_OK,
                     failure=[status.HTTP_404_NOT_FOUND],
                 )
                 response_data = response.json()
-                if (
-                    str(response_data.get("product_type", "")).lower()
-                    in constants.PRODUCT_TYPES
-                ):
-                    data = {
-                        "id": response_data.get("id"),
-                        "size": float(response_data.get("product_size")),
-                        "material": str(response_data.get("product_type")),
-                        "unit": "kg",
-                        "label": f"{response_data.get('product_size')}kg {response_data.get('product_type').capitalize()}",  # noqa
-                        "gas_cost": float(response_data.get("cost")),
-                    }
-                    result.append(data)
+                size = response_data.get("product_size") or 0
+                data = {
+                    "id": response_data.get("id"),
+                    "size": float(size),
+                    "material": str(response_data.get("product_type")),
+                    "unit": "kg",
+                    "label": f"{size}kg {response_data.get('product_type').capitalize()}",  # noqa
+                    "gas_cost": float(response_data.get("price") or 0),
+                }
+                result.append(data)
             except AppException.BadRequestException:
                 continue
         print(f"ProductDetail({result})")
@@ -252,7 +250,9 @@ class NewgasCrmService:
             headers=self.get_headers(),
         )
         self.handle_response(
-            caller="get_refill", response=response, success=status.HTTP_200_OK
+            caller=f"get_equivalent_product{deposit_id,}",
+            response=response,
+            success=status.HTTP_200_OK,
         )
         print(f"EquivalentProduct{response.status_code, response.json()}")
         return response.json()
@@ -296,7 +296,9 @@ class NewgasCrmService:
             json=payload,
         )
         self.handle_response(
-            caller="place_new_order", response=response, success=status.HTTP_200_OK
+            caller=f"place_new_order{data,}",
+            response=response,
+            success=status.HTTP_200_OK,
         )
         response_data = response.json()
         print(f"Order{response.status_code, response_data}")

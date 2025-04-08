@@ -1,7 +1,7 @@
 import re
 
+from app.constants import RegularExpressionEnum
 from app.core.exceptions import AppException
-from app.enums import RegularExpressionEnum
 
 
 def remove_none_fields(data: dict):
