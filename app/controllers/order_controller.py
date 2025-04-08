@@ -75,9 +75,12 @@ class OrderController(BaseMenuController):
 
     def _home_option(self, session: dict):
         """Handles user's input on the home menu"""
+        selected_option = session.get("current_input")
         session_id = session.get("id")
-        if session.get("current_input") == "0":
+        if selected_option == "0":
             return self.ussd_back(session_id=session_id, session=session)
+        elif selected_option == "#":
+            return self.ussd_next(session_id=session_id, prompt="_home")
         return self.ussd_retry(session_id=session_id, prompt="_home")
 
     def get_previous_order(self, phone: str, order: dict):
@@ -94,7 +97,6 @@ class OrderController(BaseMenuController):
         return self.user_order_repository.create(
             obj_in={
                 "user_id": data.get("user_id"),
-                "type": data.get("order_type"),
                 "newgas_order": data.get("newgas_order"),
             }
         )
@@ -106,7 +108,6 @@ class OrderController(BaseMenuController):
         self.log_order(
             data={
                 "user_id": session.get("user_id"),
-                "order_type": newgas.get("order_type"),
                 "newgas_order": newgas_order.get("order_id"),
             }
         )
