@@ -7,9 +7,9 @@ from sqlalchemy import inspect
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Query
 
+from app.constants import SortResultEnum
 from app.core.database import Base, get_db_session
 from app.core.exceptions import AppException
-from app.enums import SortResultEnum
 
 from .crud_repository_interface import CRUDRepositoryInterface
 

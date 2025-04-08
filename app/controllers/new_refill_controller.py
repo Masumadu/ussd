@@ -1,5 +1,5 @@
+from app.constants import OrderTypeEnum
 from app.core.service_interfaces import UssdServiceInterface
-from app.enums import OrderTypeEnum
 from app.services import NewgasCrmService, RedisService
 
 from .base_menu_controller import BaseMenuController

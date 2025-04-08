@@ -20,8 +20,6 @@ from app.controllers import (
 from app.providers import RedisGenericProvider, RedisSentinelProvider
 from app.repositories import (
     SubscriptionRepository,
-    UserOrderDeliveryRepository,
-    UserOrderItemRepository,
     UserOrderRepository,
     UserRepository,
 )
@@ -71,8 +69,6 @@ obj_graph = pinject.new_object_graph(
         SubscriptionRepository,
         NewgasCrmService,
         UserOrderRepository,
-        UserOrderItemRepository,
-        UserOrderDeliveryRepository,
         KeycloakAuthService,
         NewRefillController,
         PreviousRefillController,

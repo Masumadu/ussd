@@ -4,7 +4,7 @@ from typing import Union
 
 from pydantic import BaseModel
 
-from app.enums import UssdProviderEnum
+from app.constants import UssdProviderEnum
 
 
 class SubscriptionSchema(BaseModel):

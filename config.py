@@ -39,6 +39,8 @@ class BaseConfig(BaseSettings):
     # Mtn Integration
     mtn_ussd_base_url: str = ""
     mtn_ussd_app_key: str = ""
+    # AirtelTigo Integration
+    at_callback_url: str = ""
     # NewGas Services Integration
     auth_service_base_url: str = ""
     location_service_base_url: str = ""
@@ -75,11 +77,11 @@ class DevelopmentConfig(BaseConfig):
 
 
 class UatConfig(BaseConfig):
-    pass
+    at_callback_url: str = "https://ussd-uat.newgas.online/at"
 
 
 class ProductionConfig(BaseConfig):
-    pass
+    at_callback_url: str = "https://ussd.newgas.online/at"
 
 
 class TestingConfig(BaseConfig):
