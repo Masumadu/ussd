@@ -30,7 +30,7 @@ class NewgasCrmService:
     def create_lead(self, obj_data: dict) -> Dict[str, str]:
         """Create a lead on NewGas system"""
         phone = obj_data.get("phone")
-        response: Response = self.send_request_to_newgas(
+        response: Response = self.send_request(
             url=f"{settings.newgas_crm_base_url}/leads",
             method="post",
             json={"phone_number": phone},
@@ -43,7 +43,7 @@ class NewgasCrmService:
 
     def get_lead_data(self, phone: str) -> dict:
         """Verify users account in NewGas"""
-        response: Response = self.send_request_to_newgas(
+        response: Response = self.send_request(
             url=f"{settings.newgas_crm_base_url}/leads/{phone}",
             method="get",
             headers=self.get_headers(),
@@ -59,7 +59,7 @@ class NewgasCrmService:
 
     def get_customer_data(self, phone: str) -> dict:
         """Verify users account in NewGas"""
-        response: Response = self.send_request_to_newgas(
+        response: Response = self.send_request(
             url=f"{settings.newgas_crm_base_url}/customers/details/{phone}",
             method="get",
             headers=self.get_headers(),
@@ -105,10 +105,18 @@ class NewgasCrmService:
         """Retrieve users account address in NewGas"""
         addresses, data_fields = [], []
         for address in customer_addresses:
-            data = {
-                "id": address.get("id"),
-                "label": str(address.get("digital_address")),
-            }
+            digital_address = address.get("digital_address")
+            try:
+                response: Response = self.send_request(
+                    url=f"{settings.geographix_base_url}/searchbuildingbygpscode?ghanapost_code={digital_address}",  # noqa
+                    method="get",
+                )
+                response_data = response.json()
+            except Exception:
+                response_data = {}
+            area = response_data.get("data", {}).get("area")
+            label = f"{area} ({digital_address})" if area else digital_address
+            data = {"id": address.get("id"), "label": f"{label}"}
             data_fields = list(data.keys())
             addresses.append(data)
         print(f"Address({addresses})")
@@ -116,7 +124,7 @@ class NewgasCrmService:
 
     def active_order(self, phone: str) -> dict:
         """Retrieve user's active order in NewGas system"""
-        response: Response = self.send_request_to_newgas(
+        response: Response = self.send_request(
             url=f"{settings.newgas_crm_base_url}/sales/{phone}",
             method="get",
             headers=self.get_headers(),
@@ -138,7 +146,7 @@ class NewgasCrmService:
 
     def previous_refill_order(self, phone: str) -> dict:
         """Retrieve user's active order in NewGas system"""
-        response: Response = self.send_request_to_newgas(
+        response: Response = self.send_request(
             url=f"{settings.newgas_crm_base_url}/sales/previous/{phone}",
             method="get",
             headers=self.get_headers(),
@@ -161,7 +169,7 @@ class NewgasCrmService:
     def get_newgas_cylinders(self) -> tuple:
         """Retrieve NewGas branded cylinders"""
         cylinder_data, data_fields = defaultdict(list), []
-        response: Response = self.send_request_to_newgas(
+        response: Response = self.send_request(
             url=f"{settings.newgas_crm_base_url}/products",
             method="get",
             headers=self.get_headers(),
@@ -213,7 +221,7 @@ class NewgasCrmService:
         """Calculate user's order cost from NewGas system"""
         result = []
         for product_id in product_ids:
-            response: Response = self.send_request_to_newgas(
+            response: Response = self.send_request(
                 url=f"{settings.newgas_crm_base_url}/products/{product_id}",
                 method="get",
                 headers=self.get_headers(),
@@ -243,7 +251,7 @@ class NewgasCrmService:
 
     def get_equivalent_product(self, deposit_id: str) -> list:
         """Retrieve unbranded cylinders from NewGas system"""
-        response: Response = self.send_request_to_newgas(
+        response: Response = self.send_request(
             url=f"{settings.newgas_crm_base_url}/products/deposits/equivalent-product",
             method="get",
             params={"deposit_id": deposit_id},
@@ -289,7 +297,7 @@ class NewgasCrmService:
             "address_id": data.get("address").get("id"),
         }
         print(f"OrderPayload({payload})")
-        response: Response = self.send_request_to_newgas(
+        response: Response = self.send_request(
             url=f"{settings.newgas_crm_base_url}/sales/create",
             method="post",
             headers=self.get_headers(),
@@ -321,7 +329,7 @@ class NewgasCrmService:
         }
 
     # noinspection PyMethodMayBeStatic
-    def send_request_to_newgas(
+    def send_request(
         self,
         method: str,
         url: str,
