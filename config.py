@@ -49,6 +49,8 @@ class BaseConfig(BaseSettings):
     # NewGas CRM Services Integration
     newgas_crm_base_url: str = ""
     newgas_crm_apikey: str = ""
+    # Geographix Integration
+    geographix_base_url: str = ""
     # Keycloak Server Configuration
     keycloak_client_id: str = ""
     keycloak_client_secret: str = ""
@@ -94,8 +96,7 @@ class TestingConfig(BaseConfig):
 
     @property
     def SQLALCHEMY_DATABASE_URI(self):  # noqa
-        return "postgresql+psycopg2://{db_user}:{password}@{host}:{port}/{db_name}".format(
-            # noqa
+        return "postgresql+psycopg2://{db_user}:{password}@{host}:{port}/{db_name}".format(  # noqa
             db_user=self.test_db_user,
             host=self.test_db_host,
             password=self.test_db_password,
