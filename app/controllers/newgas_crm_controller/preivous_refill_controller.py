@@ -1,7 +1,7 @@
 from app.core.service_interfaces import UssdServiceInterface
-from app.services import NewgasCrmService, RedisService
+from app.services import NewgasService, RedisService
 
-from .base_menu_controller import BaseMenuController
+from ..base_menu_controller import BaseMenuController
 from .order_controller import OrderController
 from .refill_controller import RefillController
 
@@ -12,12 +12,12 @@ class PreviousRefillController(BaseMenuController):
     def __init__(
         self,
         redis_service: RedisService,
-        newgas_crm_service: NewgasCrmService,
+        newgas_service: NewgasService,
         order_controller: OrderController,
         refill_controller: RefillController,
     ):
         self.redis_service = redis_service
-        self.newgas_service = newgas_crm_service
+        self.newgas_service = newgas_service
         self.order_controller = order_controller
         self.refill_controller = refill_controller
         super().__init__(redis_service)
@@ -50,7 +50,10 @@ class PreviousRefillController(BaseMenuController):
             )
             menu_text = self.dynamic_menu_option(
                 session_id=session_id,
-                header=header or self.refill_cylinder_not_found().get("header"),
+                header=header
+                or self.refill_cylinder_not_found(
+                    newgas.get("address").get("address_code")
+                ).get("header"),
                 options=options,
                 back=True,
             )

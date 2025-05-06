@@ -3,7 +3,7 @@ from typing import Union
 from app.models import UserModel
 from app.services import MtnUssdService, RedisService
 
-from .base_menu_controller import BaseMenuController
+from ..base_menu_controller import BaseMenuController
 from .registered_user_controller import RegisteredUserController
 from .unregistered_user_controller import UnregisteredUserController
 

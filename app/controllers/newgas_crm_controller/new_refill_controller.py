@@ -1,8 +1,8 @@
 from app.constants import OrderTypeEnum
 from app.core.service_interfaces import UssdServiceInterface
-from app.services import NewgasCrmService, RedisService
+from app.services import NewgasService, RedisService
 
-from .base_menu_controller import BaseMenuController
+from ..base_menu_controller import BaseMenuController
 from .deposit_controller import DepositController
 from .order_controller import OrderController
 from .refill_controller import RefillController
@@ -14,13 +14,13 @@ class NewRefillController(BaseMenuController):
     def __init__(
         self,
         redis_service: RedisService,
-        newgas_crm_service: NewgasCrmService,
+        newgas_service: NewgasService,
         order_controller: OrderController,
         deposit_controller: DepositController,
         refill_controller: RefillController,
     ):
         self.redis_service = redis_service
-        self.newgas_service = newgas_crm_service
+        self.newgas_service = newgas_service
         self.order_controller = order_controller
         self.deposit_controller = deposit_controller
         self.refill_controller = refill_controller
@@ -67,9 +67,7 @@ class NewRefillController(BaseMenuController):
         (
             customer_deposits,
             deposit_fields,
-        ) = self.deposit_controller.deposit_cylinders(
-            phone=newgas.get("user").get("customer_phone")
-        )
+        ) = self.deposit_controller.deposit_cylinders(data=newgas.get("customer"))
         if len(customer_deposits) == 1:
             refill_cylinder = self.refill_controller.refill(
                 deposit=customer_deposits[0]
@@ -78,11 +76,19 @@ class NewRefillController(BaseMenuController):
                 session.get("id"), {"exchange_cylinder": customer_deposits[0]}
             )
             menu_text, proceed = self._single_refill(session, refill_cylinder)
-        else:
+        elif len(customer_deposits) > 1:
             menu_text, proceed = self._multiple_deposits_refill(
                 session=session,
                 deposits=customer_deposits,
                 deposit_fields=deposit_fields,
+            )
+        else:
+            menu_text, proceed = (
+                self.dynamic_menu_option(
+                    session_id=session_id,
+                    header="No available cylinder found for your deposit. Please check back later. Thank You",  # noqa
+                ),
+                False,
             )
         return (
             self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
@@ -112,6 +118,7 @@ class NewRefillController(BaseMenuController):
 
     def _single_refill(self, session: dict, refill: dict):
         """Serves the menu for single refill option"""
+        session_id, address = session.get("id"), session.get("newgas").get("address")
         self.set_handler(
             session_id=session.get("id"), method="_refill_confirmation_option"
         )
@@ -122,8 +129,11 @@ class NewRefillController(BaseMenuController):
             header, options = self.refill_controller.summary(products=newgas_cylinder)
             menu_text, proceed = (
                 self.dynamic_menu_option(
-                    session_id=session.get("id"),
-                    header=header or self.refill_cylinder_not_found().get("header"),
+                    session_id=session_id,
+                    header=header
+                    or self.refill_cylinder_not_found(address.get("address_code")).get(
+                        "header"
+                    ),
                     options=options,
                     back=True,
                 ),
@@ -131,7 +141,7 @@ class NewRefillController(BaseMenuController):
             )
             self.newgas_data(session.get("id"), {"newgas_cylinder": newgas_cylinder})
         else:
-            data = self.refill_cylinder_not_found()
+            data = self.refill_cylinder_not_found(address.get("address_code"))
             menu_text, proceed = data.get("header"), False
         return menu_text, proceed
 
@@ -166,15 +176,18 @@ class NewRefillController(BaseMenuController):
 
     def _refill_confirmation(self, session, **kwargs):
         """Serves the menu for confirming refill"""
-        session_id = session.get("id")
+        session_id, newgas = session.get("id"), session.get("newgas")
+        address = newgas.get("address")
         self.set_handler(session_id=session_id, method="_refill_confirmation_option")
-        newgas = session.get("newgas")
         header, options = self.refill_controller.summary(
             products=newgas.get("newgas_cylinder"),
         )
         menu_text = self.dynamic_menu_option(
             session_id=session_id,
-            header=header or self.refill_cylinder_not_found().get("header"),
+            header=header
+            or self.refill_cylinder_not_found(address.get("address_code")).get(
+                "header"
+            ),
             options=options,
             back=True,
         )

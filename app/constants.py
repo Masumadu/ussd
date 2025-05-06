@@ -9,7 +9,7 @@ ENV_ERROR = "invalid environment: {}"
 LOG_HEADER = f"{APPLICATION_NAME} Log"
 
 MENU_PER_PROMPT = 5
-SESSION_EXPIRATION = 60 * 30
+SESSION_EXPIRATION = 60 * 10
 PRODUCT_TYPES = ["steel", "composite"]
 CUSTOMER_CARE = "+233556070809"
 
@@ -39,3 +39,4 @@ class RegularExpressionEnum(enum.Enum):
 class OrderTypeEnum(enum.Enum):
     new = "new"
     previous = "previous"
+    refill = "refill"

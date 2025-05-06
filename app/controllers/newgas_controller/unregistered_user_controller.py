@@ -1,8 +1,8 @@
 from app.models import UserModel
 from app.repositories import UserRepository
-from app.services import NewgasCrmService, RedisService
+from app.services import NewgasService, RedisService
 
-from .base_menu_controller import BaseMenuController
+from ..base_menu_controller import BaseMenuController
 from .registered_user_controller import RegisteredUserController
 
 
@@ -13,12 +13,12 @@ class UnregisteredUserController(BaseMenuController):
         self,
         user_repository: UserRepository,
         redis_service: RedisService,
-        newgas_crm_service: NewgasCrmService,
+        newgas_service: NewgasService,
         registered_user_controller: RegisteredUserController,
     ):
         self.user_repository = user_repository
         self.redis_service = redis_service
-        self.newgas_service = newgas_crm_service
+        self.newgas_service = newgas_service
         self.registered_user_controller = registered_user_controller
         super().__init__(redis_service)
 
