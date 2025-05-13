@@ -1,35 +1,36 @@
 from typing import Union
 
 from app.models import UserModel
-from app.services import AirtelTigoUssdService, RedisService
+from app.services import AfricaTalkingService, RedisService
 
-from .base_menu_controller import BaseMenuController
+from ..base_menu_controller import BaseMenuController
 from .registered_user_controller import RegisteredUserController
 from .unregistered_user_controller import UnregisteredUserController
 
 
-class AirtelTigoUssdController(BaseMenuController):
-    """Handles ussd callbacks from airtel tigo users"""
+class AfricaTalkingController(BaseMenuController):
+    """Handles ussd callbacks from user"""
 
     def __init__(
         self,
         redis_service: RedisService,
+        africa_talking_service: AfricaTalkingService,
         unregistered_user_controller: UnregisteredUserController,
         registered_user_controller: RegisteredUserController,
-        airtel_tigo_ussd_service: AirtelTigoUssdService,
     ):
         self.redis_service = redis_service
         self.unregistered_user_controller = unregistered_user_controller
+        self.africa_talking_service = africa_talking_service
         self.registered_user_controller = registered_user_controller
         super().__init__(
-            redis_service=redis_service, telco_ussd_service=airtel_tigo_ussd_service
+            redis_service=redis_service, telco_ussd_service=africa_talking_service
         )
 
     def start(self, session_id: str, user: Union[UserModel, None]):
         """Serves the appropriate menu for the ussd flow"""
         if not user:
             return self.unregistered_user(session_id=session_id)
-        elif not user.is_kyc_completed:
+        elif not user.is_verified_by_newgas:
             return self.unverified_user(session_id=session_id)
         return self.registered_user(session_id=session_id, user=user)
 

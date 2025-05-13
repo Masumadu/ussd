@@ -12,3 +12,6 @@ class UserOrderModel(Base, BaseModel):
     id = sa.Column(sa.UUID, primary_key=True, default=uuid.uuid4)
     user_id = sa.Column(sa.ForeignKey("users.id"), nullable=False, index=True)
     newgas_order = sa.Column(sa.String, index=True)
+    is_confirmed = sa.Column(
+        sa.Boolean, default=False, nullable=False, server_default="False"
+    )

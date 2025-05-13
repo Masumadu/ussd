@@ -12,12 +12,11 @@ from app import constants
 from app.core.exceptions import AppException
 from app.core.log import get_error_context, get_full_class_name
 from app.repositories import UserRepository
+from app.services.redis_service import RedisService
 from config import settings
 
-from .redis_service import RedisService
 
-
-class NewgasCrmService:
+class NewgasService:
     """
     This class is an intermediary between this service and NewGas service.
     It makes API calls to the NewGas service on behalf of the user.
@@ -116,7 +115,11 @@ class NewgasCrmService:
                 response_data = {}
             area = response_data.get("data", {}).get("area")
             label = f"{area} ({digital_address})" if area else digital_address
-            data = {"id": address.get("id"), "label": f"{label}"}
+            data = {
+                "id": address.get("id"),
+                "address_code": digital_address,
+                "label": f"{label}",
+            }
             data_fields = list(data.keys())
             addresses.append(data)
         print(f"Address({addresses})")
@@ -193,10 +196,9 @@ class NewgasCrmService:
                 cylinder_data[material].append(data)
         return self.sort_cylinder_by_size(cylinder_data), data_fields
 
-    def get_customer_deposits(self, phone: str) -> tuple:
+    def get_customer_deposits(self, customer_data: dict) -> tuple:
         """Verify users account in NewGas"""
         customer_deposits, data_fields = defaultdict(list), []
-        customer_data = self.get_customer_data(phone)
         deposits = customer_data.get("deposits", [])
         print(f"Deposits({deposits})")
         for deposit in deposits:
@@ -290,7 +292,7 @@ class NewgasCrmService:
     def place_order(self, data: dict) -> dict:
         """Place user's order in NewGas system"""
         payload = {
-            "customer_id": data.get("user").get("customer_id"),
+            "customer_id": data.get("customer").get("customer_id"),
             "product_ids": [
                 product.get("id") for product in data.get("newgas_cylinder")
             ],

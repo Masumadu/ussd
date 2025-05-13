@@ -3,7 +3,7 @@ from app.core.service_interfaces import UssdServiceInterface
 from app.repositories import UserRepository
 from app.services import RedisService
 
-from .base_menu_controller import BaseMenuController
+from ..base_menu_controller import BaseMenuController
 
 
 class CustomerCareController(BaseMenuController):

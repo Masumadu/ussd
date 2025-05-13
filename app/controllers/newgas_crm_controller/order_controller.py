@@ -1,9 +1,9 @@
 from app.core.exceptions import AppException
 from app.core.service_interfaces import UssdServiceInterface
 from app.repositories import UserOrderRepository, UserRepository
-from app.services import NewgasCrmService, RedisService
+from app.services import NewgasService, RedisService
 
-from .base_menu_controller import BaseMenuController
+from ..base_menu_controller import BaseMenuController
 
 
 class OrderController(BaseMenuController):
@@ -13,29 +13,19 @@ class OrderController(BaseMenuController):
         self,
         user_repository: UserRepository,
         user_order_repository: UserOrderRepository,
-        newgas_crm_service: NewgasCrmService,
+        newgas_service: NewgasService,
         redis_service: RedisService,
     ):
         self.user_repository = user_repository
         self.user_order_repository = user_order_repository
-        self.newgas_service = newgas_crm_service
+        self.newgas_service = newgas_service
         super().__init__(redis_service=redis_service)
 
     def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
         """Serves the appropriate menu for the ussd flow"""
         self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
-        newgas = session.get("newgas")
         self.init_flow(session=session, handler=session.get("handler"))
-        self.newgas_data(
-            session_id,
-            {
-                "active_order": self.get_active_order(
-                    phone=newgas.get("user").get("customer_phone"),
-                    order=newgas.get("active_order"),
-                )
-            },
-        )
         return self.execute(session_id=session_id)
 
     def get_active_order(self, phone: str, order: dict):
@@ -68,7 +58,7 @@ class OrderController(BaseMenuController):
             return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
         menu_text = self.dynamic_menu_option(
             session_id=session_id,
-            header="You have no pending order.\n Thank You",
+            header="You don't have any pending orders at this time. Kindly place a new order. Thank You",  # noqa
             back=True,
         )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
@@ -98,6 +88,7 @@ class OrderController(BaseMenuController):
             obj_in={
                 "user_id": data.get("user_id"),
                 "newgas_order": data.get("newgas_order"),
+                "is_confirmed": True,
             }
         )
 

@@ -1,9 +1,10 @@
 from app.core.service_interfaces import UssdServiceInterface
 from app.models import UserModel
-from app.services import NewgasCrmService, RedisService
+from app.services import NewgasService, RedisService
 
-from .base_menu_controller import BaseMenuController
+from ..base_menu_controller import BaseMenuController
 from .customer_care_controller import CustomerCareController
+from .deposit_controller import DepositController
 from .new_refill_controller import NewRefillController
 from .order_controller import OrderController
 from .preivous_refill_controller import PreviousRefillController
@@ -14,19 +15,21 @@ class RegisteredUserController(BaseMenuController):
 
     def __init__(
         self,
+        deposit_controller: DepositController,
         new_refill_controller: NewRefillController,
         previous_refill_controller: PreviousRefillController,
         customer_care_controller: CustomerCareController,
         order_controller: OrderController,
         redis_service: RedisService,
-        newgas_crm_service: NewgasCrmService,
+        newgas_service: NewgasService,
     ):
         self.new_refill_controller = new_refill_controller
         self.previous_refill_controller = previous_refill_controller
         self.order_controller = order_controller
         self.redis_service = redis_service
         self.customer_care_controller = customer_care_controller
-        self.newgas_service = newgas_crm_service
+        self.newgas_service = newgas_service
+        self.deposit_controller = deposit_controller
         super().__init__(redis_service)
 
     def start(
@@ -40,37 +43,48 @@ class RegisteredUserController(BaseMenuController):
         self.init_flow(session=session, handler=session.get("handler"))
         self.newgas_data(
             session_id,
-            {
-                "user": self.newgas_service.get_customer_data(user.phone),
-                "previous_order": self.order_controller.get_previous_order(
-                    phone=user.phone,
-                    order=session.get("newgas", {}).get("previous_order"),
-                ),
-            },
+            {"customer": self.newgas_service.get_customer_data(user.phone)},
         )
         return self.execute(session_id=session_id)
 
     def _home(self, session: dict, **kwargs):
         """Serves the home menu"""
-        newgas = session.get("newgas")
-        customer_addresses, data_fields = self.newgas_service.get_customer_address(
-            customer_addresses=newgas.get("user").get("addresses")
+        session_id, newgas = session.get("id"), session.get("newgas")
+        customer_addresses, address_fields = self.newgas_service.get_customer_address(
+            customer=newgas.get("customer")
         )
+        customer_deposits, _ = self.deposit_controller.get_deposits(
+            customer=newgas.get("customer")
+        )
+        session = self.newgas_data(session_id, {"deposits": customer_deposits})
+        print(f"SEDeposit({session})\n\n")
         if len(customer_addresses) > 1:
             return self._multiple_address(
                 session=session,
                 addresses=customer_addresses,
-                fields=data_fields,
-                **kwargs
+                fields=address_fields,
+                **kwargs,
             )
         return self._single_address(session, customer_addresses[0], **kwargs)
 
     def _single_address(self, session: dict, address: dict, **kwargs):
         """Serves the home menu"""
+        print("this is the session now ", session, "\n\n")
         session_id, newgas = session.get("id"), session.get("newgas")
         self.set_handler(method="_home_option", session_id=session_id)
-        data, proceed = self.registered_user_menu(session_id, newgas)
-        self.newgas_data(session_id, {"address": address})
+        session = self.newgas_data(
+            session_id,
+            {
+                "address": address,
+                "previous_order": self.order_controller.get_previous_order(
+                    customer=newgas.get("customer"),
+                    address_id=address.get("id"),
+                    order=newgas.get("previous_order"),
+                ),
+            },
+        )
+        print(f"SEPREADDR({session})")
+        data, proceed = self.registered_user_menu(session_id, session.get("newgas"))
         menu_text = self.dynamic_menu_option(
             session_id=session.get("id"),
             header=data.get("header"),
@@ -84,14 +98,14 @@ class RegisteredUserController(BaseMenuController):
 
     def _multiple_address(self, session: dict, addresses: list, fields: list, **kwargs):
         """Serves the home menu"""
-        session_id, addresses, data_fields = session.get("id"), addresses, fields
+        session_id = session.get("id")
         self.set_handler(method="_multiple_address_option", session_id=session_id)
         menu_text = self.dynamic_menu_option(
             session_id=session_id,
             header="Welcome To NewGas\nPlease select your delivery location",
             options=addresses,
         )
-        mapper = self.option_mapper(data=addresses, data_fields=data_fields)
+        mapper = self.option_mapper(data=addresses, data_fields=fields)
         self.update_session(session_id, {"delivery_address_mapper": mapper})
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
@@ -101,7 +115,9 @@ class RegisteredUserController(BaseMenuController):
         session_id = session.get("id")
         mapper = session.get("delivery_address_mapper")
         if selected_option in mapper:
-            return self._single_address(session, mapper.get(selected_option))
+            return self._single_address(
+                self.reset_next(session_id), mapper.get(selected_option)
+            )
         elif selected_option == "#":
             return self.ussd_next(session_id=session_id, prompt="_home")
         return self.ussd_retry(session_id=session_id, prompt="_home")
@@ -118,7 +134,8 @@ class RegisteredUserController(BaseMenuController):
             session_id,
             {
                 "active_order": self.order_controller.get_active_order(
-                    phone=newgas.get("user").get("customer_phone"),
+                    customer=newgas.get("customer"),
+                    address=newgas.get("address"),
                     order=newgas.get("active_order"),
                 )
             },

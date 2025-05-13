@@ -1,0 +1,53 @@
+from typing import Union
+
+from app.models import UserModel
+from app.services import RedisService, TelecelUssdService
+
+from ..base_menu_controller import BaseMenuController
+from .registered_user_controller import RegisteredUserController
+from .unregistered_user_controller import UnregisteredUserController
+
+
+class TelecelUssdController(BaseMenuController):
+    """Handles ussd callbacks from telecel users"""
+
+    def __init__(
+        self,
+        redis_service: RedisService,
+        unregistered_user_controller: UnregisteredUserController,
+        registered_user_controller: RegisteredUserController,
+        telecel_ussd_service: TelecelUssdService,
+    ):
+        self.redis_service = redis_service
+        self.unregistered_user_controller = unregistered_user_controller
+        self.registered_user_controller = registered_user_controller
+        super().__init__(
+            redis_service=redis_service, telco_ussd_service=telecel_ussd_service
+        )
+
+    def start(self, session_id: str, user: Union[UserModel, None]):
+        """Serves the appropriate menu for the ussd flow"""
+        if not user:
+            return self.unregistered_user(session_id=session_id)
+        elif not user.is_kyc_completed:
+            return self.unverified_user(session_id=session_id)
+        return self.registered_user(session_id=session_id, user=user)
+
+    def unregistered_user(self, session_id: str):
+        """serves the menu for unregistered users"""
+        return self.unregistered_user_controller.start(
+            session_id=session_id, telco_ussd_service=self.telco_ussd_service
+        )
+
+    def unverified_user(self, session_id: str):
+        """serves the menu for registered but unverified users"""
+        self.set_handler(session_id=session_id, method="_review")
+        return self.unregistered_user_controller.start(
+            session_id=session_id, telco_ussd_service=self.telco_ussd_service
+        )
+
+    def registered_user(self, session_id: str, user: UserModel):
+        """serves the menu for registered users"""
+        return self.registered_user_controller.start(
+            session_id=session_id, telco_ussd_service=self.telco_ussd_service, user=user
+        )

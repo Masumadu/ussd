@@ -1,14 +1,14 @@
 from collections import defaultdict
 
 from app.core.exceptions import AppException
-from app.services import NewgasCrmService
+from app.services import NewgasService
 
 
 class RefillController:
     """Serves the menu for account flow"""
 
-    def __init__(self, newgas_crm_service: NewgasCrmService):
-        self.newgas_service = newgas_crm_service
+    def __init__(self, newgas_service: NewgasService):
+        self.newgas_service = newgas_service
 
     def refill(self, deposit: dict):
         """Handles ussd calls to NewGas for refill cylinders"""

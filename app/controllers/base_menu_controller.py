@@ -69,7 +69,7 @@ class BaseMenuController:
     def registered_user_menu(self, session_id: str, newgas: dict) -> tuple:
         """serves the menu for registered users"""
         previous_order = newgas.get("previous_order")
-        customer_deposits = newgas.get("user").get("deposits")
+        customer_deposits = newgas.get("deposits")
         if customer_deposits:
             if previous_order:
                 if len(customer_deposits) > 1:
@@ -83,7 +83,7 @@ class BaseMenuController:
         """serves the menu for registered users"""
         self.update_session(session_id, {"case": "1"})
         return {
-            "header": "Menu",
+            "header": "NewGas",
             "options": [
                 "Place New Order",
                 "Repeat Previous Order",
@@ -97,7 +97,7 @@ class BaseMenuController:
         """serves the menu for registered users"""
         self.update_session(session_id, {"case": "2"})
         return {
-            "header": "Menu",
+            "header": "NewGas",
             "options": ["Repeat Previous Order", "Check Order Status", "Contact Us"],
         }, True
 
@@ -105,7 +105,7 @@ class BaseMenuController:
     def registered_user_no_previous_order(self, session_id: str) -> tuple:
         """serves the menu for registered users"""
         self.update_session(session_id, {"case": "3"})
-        return {"header": "Menu", "options": ["Place New Order", "Contact Us"]}, True
+        return {"header": "NewGas", "options": ["Place New Order", "Contact Us"]}, True
 
     # noinspection PyMethodMayBeStatic
     def unverified_user_menu(self) -> dict:
@@ -129,20 +129,23 @@ class BaseMenuController:
         }
 
     # noinspection PyMethodMayBeStatic
-    def registered_user_order_details(self, order: dict, products: list) -> dict:
+    def registered_user_order_details(self, order: dict, cylinders: list) -> dict:
         """serves the menu for registered but unverified users"""
         data = defaultdict(list)
-        for product in products:
-            for key, value in product.items():
+        for cylinder in cylinders:
+            for key, value in cylinder.items():
                 data[key].append(value)
         sizes = "|".join([f"{item}kg" for item in data.get("size")])
         return {
             "header": f"Order Successfully Placed\nOrder ID: {order.get('reference')}\nStatus: {order.get('status')}\nNB: {sizes} empty cylinder(s) expected upon delivery.\nThank You!",  # noqa
         }
 
-    def refill_cylinder_not_found(self) -> dict:
+    # noinspection PyMethodMayBeStatic
+    def refill_cylinder_not_found(self, gp_address: str) -> dict:
         """serves the menu for registered but unverified users"""
-        return {"header": "Refill cylinder not available.\nThank You"}
+        return {
+            "header": f"Refill cylinder not found for address {gp_address}.\n\nThank You"
+        }
 
     # noinspection PyMethodMayBeStatic
     def dynamic_menu_option(
@@ -201,10 +204,14 @@ class BaseMenuController:
         return menu_characters
 
     def next_menu(self, session_id: str, menu_characters: str, next_: dict):
+        session = self.get_session(session_id)
         if next_:
             if not bool(re.search(r"#\) Next\b", menu_characters)):
                 menu_characters += "\n#) Next"
-            self.update_session(session_id=session_id, obj_in={"next": next_})
+            self.update_session(
+                session_id=session_id,
+                obj_in={"next": {**next_, **session.get("next", {})}},
+            )
         else:
             self.update_session(session_id, obj_in={"next": None})
         return menu_characters
@@ -292,6 +299,10 @@ class BaseMenuController:
         if next_menu:
             return self.ussd_proceed(menu=next_menu, session_id=session.get("id"))
         return self.ussd_retry(session_id=session_id, prompt=prompt)
+
+    def reset_next(self, session_id: str):
+        """returns the previous menu"""
+        return self.update_session(session_id, {"next": {}})
 
     def execute(self, session_id: str, **kwargs):
         """returns the appropriate menu"""
