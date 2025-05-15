@@ -111,14 +111,14 @@ class BaseMenuController:
     def unverified_user_menu(self) -> dict:
         """serves the menu for registered but unverified users"""
         return {
-            "header": f"Your onboarding is in progress. An agent will contact you soon. If no response within 24hrs, call our customer care on {CUSTOMER_CARE}.",  # noqa
+            "header": f"Your onboarding is in progress. An agent will contact you soon. If no response within 24hrs, call our customer care on {CUSTOMER_CARE}. Thank You!!",  # noqa
         }
 
     # noinspection PyMethodMayBeStatic
     def registered_user_no_deposit(self) -> tuple:
         """serves the menu for registered but unverified users"""
         return {
-            "header": f"Welcome to Newgas\nKindly contact customer care on {CUSTOMER_CARE} to make a deposit to proceed. \nThank You",  # noqa
+            "header": f"Welcome to Newgas\nKindly contact customer care on {CUSTOMER_CARE} to make a deposit to proceed. Thank You!!",  # noqa
         }, False
 
     # noinspection PyMethodMayBeStatic
@@ -137,14 +137,14 @@ class BaseMenuController:
                 data[key].append(value)
         sizes = "|".join([f"{item}kg" for item in data.get("size")])
         return {
-            "header": f"Order Successfully Placed\nOrder ID: {order.get('reference')}\nStatus: {order.get('status')}\nNB: {sizes} empty cylinder(s) expected upon delivery.\nThank You!",  # noqa
+            "header": f"Order Successfully Placed\nOrder ID: {order.get('reference')}\nStatus: {order.get('status')}\nNB: {sizes} empty cylinder(s) expected upon delivery. Thank You!",  # noqa
         }
 
     # noinspection PyMethodMayBeStatic
     def refill_cylinder_not_found(self, gp_address: str) -> dict:
         """serves the menu for registered but unverified users"""
         return {
-            "header": f"Refill cylinder not found for address {gp_address}.\n\nThank You"
+            "header": f"Refill cylinder not found for address {gp_address}. Thank You!!"
         }
 
     # noinspection PyMethodMayBeStatic
