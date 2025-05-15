@@ -146,7 +146,7 @@ async def telecel_callback(request=Depends(TelecelSessionHandler())):  # noqa
     return Response(content=response, media_type="application/xml")
 
 
-@ussd_router.post(
+@ussd_router.get(
     "/at",
     openapi_extra={
         "requestBody": {
