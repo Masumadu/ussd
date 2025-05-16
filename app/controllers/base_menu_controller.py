@@ -70,6 +70,7 @@ class BaseMenuController:
         """serves the menu for registered users"""
         previous_order = newgas.get("previous_order")
         customer_deposits = newgas.get("deposits")
+        newgas.get("active_order")
         if customer_deposits:
             if previous_order:
                 if len(customer_deposits) > 1:
@@ -105,7 +106,10 @@ class BaseMenuController:
     def registered_user_no_previous_order(self, session_id: str) -> tuple:
         """serves the menu for registered users"""
         self.update_session(session_id, {"case": "3"})
-        return {"header": "NewGas", "options": ["Place New Order", "Contact Us"]}, True
+        return {
+            "header": "NewGas",
+            "options": ["Place New Order", "Check Order Status", "Contact Us"],
+        }, True
 
     # noinspection PyMethodMayBeStatic
     def unverified_user_menu(self) -> dict:
