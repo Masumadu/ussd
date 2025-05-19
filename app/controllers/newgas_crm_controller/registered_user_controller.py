@@ -71,14 +71,7 @@ class RegisteredUserController(BaseMenuController):
         self.set_handler(method="_home_option", session_id=session_id)
         session = self.newgas_data(
             session_id,
-            {
-                "address": address,
-                "deposits": newgas.get("customer").get("deposits"),
-                "active_order": self.order_controller.get_active_order(
-                    phone=newgas.get("customer").get("customer_phone"),
-                    order=newgas.get("active_order"),
-                ),
-            },
+            {"address": address, "deposits": newgas.get("customer").get("deposits")},
         )
         data, proceed = self.registered_user_menu(session_id, session.get("newgas"))
         menu_text = self.dynamic_menu_option(
@@ -119,11 +112,20 @@ class RegisteredUserController(BaseMenuController):
     def _home_option(self, session: dict, **kwargs):
         """Handles the input on the home menu"""
         selected_option = session.get("current_input")
-        session_id = session.get("id")
+        session_id, newgas = session.get("id"), session.get("newgas")
         session["handler"] = None
         if not session.get("base_option"):
             session["base_option"] = selected_option
         self.update_session(session_id=session_id, obj_in=session)
+        self.newgas_data(
+            session_id,
+            {
+                "active_order": self.order_controller.get_active_order(
+                    phone=newgas.get("customer").get("customer_phone"),
+                    order=newgas.get("active_order"),
+                )
+            },
+        )
         return self.menu_option(
             session=session, option=session.get("base_option") or selected_option
         )

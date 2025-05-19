@@ -70,7 +70,6 @@ class BaseMenuController:
         """serves the menu for registered users"""
         previous_order = newgas.get("previous_order")
         customer_deposits = newgas.get("deposits")
-        newgas.get("active_order")
         if customer_deposits:
             if previous_order:
                 if len(customer_deposits) > 1:
