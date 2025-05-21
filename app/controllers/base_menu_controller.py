@@ -59,13 +59,6 @@ class BaseMenuController:
         }
 
     # noinspection PyMethodMayBeStatic
-    def registered_lead_menu(self) -> dict:
-        """serves menu for unregistered users"""
-        return {
-            "header": "Registration is initiated! Onboarding is under process. Our customer care will reach out to you to finalize the process.Thank You!!",  # noqa
-        }
-
-    # noinspection PyMethodMayBeStatic
     def registered_user_menu(self, session_id: str, newgas: dict) -> tuple:
         """serves the menu for registered users"""
         previous_order = newgas.get("previous_order")
@@ -114,7 +107,7 @@ class BaseMenuController:
     def unverified_user_menu(self) -> dict:
         """serves the menu for registered but unverified users"""
         return {
-            "header": f"Your onboarding is in progress. An agent will contact you soon. If no response within 24hrs, call our customer care on {CUSTOMER_CARE}. Thank You!!",  # noqa
+            "header": f"Your onboarding is in progress. An agent will contact you shortly. If no response in 24hrs, call {CUSTOMER_CARE}. Thank You!!",  # noqa
         }
 
     # noinspection PyMethodMayBeStatic

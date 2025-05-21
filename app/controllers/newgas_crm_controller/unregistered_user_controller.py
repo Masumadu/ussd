@@ -47,7 +47,7 @@ class UnregisteredUserController(BaseMenuController):
 
     def _register_user(self, session: dict):
         self._create_lead(session)
-        data = self.registered_lead_menu()
+        data = self.unverified_user_menu()
         menu_text = self.dynamic_menu_option(
             session_id=session.get("id"), header=data.get("header")
         )
