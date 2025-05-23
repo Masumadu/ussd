@@ -25,29 +25,29 @@ class AirtelTigoUssdController(BaseMenuController):
             redis_service=redis_service, telco_ussd_service=airtel_tigo_ussd_service
         )
 
-    def start(self, session_id: str, user: Union[UserModel, None]):
+    async def start(self, session_id: str, user: Union[UserModel, None]):
         """Serves the appropriate menu for the ussd flow"""
         if not user:
-            return self.unregistered_user(session_id=session_id)
+            return await self.unregistered_user(session_id=session_id)
         elif not user.is_kyc_completed:
-            return self.unverified_user(session_id=session_id)
-        return self.registered_user(session_id=session_id, user=user)
+            return await self.unverified_user(session_id=session_id)
+        return await self.registered_user(session_id=session_id, user=user)
 
-    def unregistered_user(self, session_id: str):
+    async def unregistered_user(self, session_id: str):
         """serves the menu for unregistered users"""
-        return self.unregistered_user_controller.start(
+        return await self.unregistered_user_controller.start(
             session_id=session_id, telco_ussd_service=self.telco_ussd_service
         )
 
-    def unverified_user(self, session_id: str):
+    async def unverified_user(self, session_id: str):
         """serves the menu for registered but unverified users"""
         self.set_handler(session_id=session_id, method="_review")
-        return self.unregistered_user_controller.start(
+        return await self.unregistered_user_controller.start(
             session_id=session_id, telco_ussd_service=self.telco_ussd_service
         )
 
-    def registered_user(self, session_id: str, user: UserModel):
+    async def registered_user(self, session_id: str, user: UserModel):
         """serves the menu for registered users"""
-        return self.registered_user_controller.start(
+        return await self.registered_user_controller.start(
             session_id=session_id, telco_ussd_service=self.telco_ussd_service, user=user
         )

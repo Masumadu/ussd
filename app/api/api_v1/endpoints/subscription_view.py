@@ -32,7 +32,7 @@ subscription_router = APIRouter()
 )
 async def get_subscriptions():
     """Returns all ussd subscriptions"""
-    return subscription_controller.get_subscriptions()
+    return await subscription_controller.get_subscriptions()
 
 
 @subscription_router.post(
@@ -42,7 +42,7 @@ async def get_subscriptions():
 )
 async def subscribe(payload: AddSubscriptionSchema):
     """Subscribe to receive ussd requests"""
-    return subscription_controller.subscribe(payload.model_dump())
+    return await subscription_controller.subscribe(payload.model_dump())
 
 
 @subscription_router.patch(
@@ -54,7 +54,7 @@ async def update_subscribe(
     subscription_id: uuid.UUID, payload: UpdateSubscriptionSchema
 ):
     """Update a subscription"""
-    return subscription_controller.update_subscription(
+    return await subscription_controller.update_subscription(
         str(subscription_id), payload.model_dump()
     )
 
@@ -66,4 +66,4 @@ async def update_subscribe(
 )
 async def deactivate_subscription(subscription_id: uuid.UUID):
     """Deactivate a subscription"""
-    return subscription_controller.deactivate_subscription(str(subscription_id))
+    return await subscription_controller.deactivate_subscription(str(subscription_id))

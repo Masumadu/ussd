@@ -22,7 +22,7 @@ class PreviousRefillController(BaseMenuController):
         self.refill_controller = refill_controller
         super().__init__(redis_service)
 
-    def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
+    async def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
         """Serves the appropriate menu for new order flow"""
         self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
@@ -31,14 +31,14 @@ class PreviousRefillController(BaseMenuController):
         self.newgas_data(
             session_id=session_id,
             obj_in={
-                "newgas_cylinder": self.newgas_service.get_product_details(
+                "newgas_cylinder": await self.newgas_service.get_product_details(
                     product_ids=previous_order.get("product")
                 )
             },
         )
-        return self.execute(session_id=session_id)
+        return await self.execute(session_id=session_id)
 
-    def _home(self, session: dict, **kwargs):
+    async def _home(self, session: dict, **kwargs):
         """Serves the home menu for back operations"""
         session_id, newgas = session.get("id"), session.get("newgas")
         self.stack_prompt(session_id=session_id, prompt="base_menu")
@@ -66,22 +66,22 @@ class PreviousRefillController(BaseMenuController):
             )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
-    def _home_option(self, session: dict):
+    async def _home_option(self, session: dict):
         """Handles the input on the home menu"""
         selected_option = session.get("current_input")
         session_id, newgas = session.get("id"), session.get("newgas")
         if selected_option == "1":
             self.stack_prompt(session_id=session_id, prompt="_home")
-            return self._place_order(session, newgas.get("newgas_cylinder"))
+            return await self._place_order(session, newgas.get("newgas_cylinder"))
         elif selected_option == "0":
-            return self.ussd_back(session_id=session_id, session=session)
+            return await self.ussd_back(session_id=session_id, session=session)
         elif selected_option == "#":
             return self.ussd_next(session_id=session_id, prompt="_home")
-        return self.ussd_retry(session_id=session_id, prompt="_home")
+        return await self.ussd_retry(session_id=session_id, prompt="_home")
 
-    def _place_order(self, session: dict, cylinder: list):
+    async def _place_order(self, session: dict, cylinder: list):
         """Handles input on the payment gateway"""
-        newgas_order = self.order_controller.newgas_crm_order(session)
+        newgas_order = await self.order_controller.newgas_crm_order(session)
         data = self.registered_user_order_details(newgas_order, cylinder)
         menu_text = self.dynamic_menu_option(
             session_id=session.get("id"), header=data.get("header")

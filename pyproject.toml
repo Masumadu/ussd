@@ -9,7 +9,7 @@ packages = [{include = "ussd_be_application"}]
 [tool.poetry.dependencies]
 python = "^3.10"
 uvicorn = "^0.29.0"
-fastapi = "^0.111.0"
+fastapi = "0.115.12"
 sqlalchemy = "^2.0.30"
 fastapi-pagination = "^0.12.24"
 redis = "^5.0.4"
@@ -21,13 +21,15 @@ pre-commit = "^3.7.1"
 requests = "^2.32.3"
 pyjwt = "^2.8.0"
 passlib = "^1.7.4"
-cryptography = "^42.0.8"
+cryptography = "44.0.3"
 loguru = "^0.7.2"
 python-jose = "^3.3.0"
 pydantic-xml = "^2.11.0"
 urllib3 = "2.2.2"
 certifi = "2024.7.4"
 anyio = "4.4.0"
+asyncpg = "^0.30.0"
+httpx = "^0.28.1"
 
 
 [build-system]

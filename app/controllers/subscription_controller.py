@@ -11,11 +11,11 @@ class SubscriptionController:
         self.subscription_repository = subscription_repository
         self.mtn_ussd_service = mtn_ussd_service
 
-    def get_subscriptions(self):
-        return self.subscription_repository.index()
+    async def get_subscriptions(self):
+        return await self.subscription_repository.index()
 
-    def subscribe(self, obj_data: dict):
-        response = self.mtn_ussd_service.subscribe(
+    async def subscribe(self, obj_data: dict):
+        response = await self.mtn_ussd_service.subscribe(
             obj_data={
                 "service_code": obj_data.get("service_code"),
                 "callback_url": obj_data.get("callback_url"),
@@ -23,7 +23,7 @@ class SubscriptionController:
                 "app_key": obj_data.get("provider_app_id"),
             }
         )
-        return self.subscription_repository.create(
+        return await self.subscription_repository.create(
             obj_in={
                 "provider_name": obj_data.get("provider_name"),
                 "provider_app_id": obj_data.get("provider_app_id"),
@@ -36,9 +36,9 @@ class SubscriptionController:
             }
         )
 
-    def update_subscription(self, obj_id: str, obj_data: dict):
-        subscription = self.subscription_repository.find_by_id(obj_id=obj_id)
-        response = self.mtn_ussd_service.update_subscription(
+    async def update_subscription(self, obj_id: str, obj_data: dict):
+        subscription = await self.subscription_repository.find_by_id(obj_id=obj_id)
+        response = await self.mtn_ussd_service.update_subscription(
             obj_data={
                 "subscription_id": subscription.provider_subscription_id,
                 "service_code": obj_data.get("service_code")
@@ -49,7 +49,7 @@ class SubscriptionController:
                 "app_key": subscription.provider_app_id,
             }
         )
-        return self.subscription_repository.update_by_id(
+        return await self.subscription_repository.update_by_id(
             obj_id=subscription.id,
             obj_in={
                 "callback_url": obj_data.get("callback_url"),
@@ -58,15 +58,15 @@ class SubscriptionController:
             },
         )
 
-    def deactivate_subscription(self, obj_id: str):
-        subscription = self.subscription_repository.find_by_id(obj_id=obj_id)
-        response = self.mtn_ussd_service.unsubscribe(
+    async def deactivate_subscription(self, obj_id: str):
+        subscription = await self.subscription_repository.find_by_id(obj_id=obj_id)
+        response = await self.mtn_ussd_service.unsubscribe(
             obj_data={
                 "subscription_id": subscription.provider_subscription_id,
                 "app_key": subscription.provider_app_id,
             }
         )
-        self.subscription_repository.update_by_id(
+        await self.subscription_repository.update_by_id(
             obj_id=subscription.id,
             obj_in={
                 "status": "unsubscribed",

@@ -4,9 +4,9 @@ from datetime import datetime, timezone
 from operator import itemgetter
 from typing import Dict, Optional
 
-import requests
+import httpx
 from fastapi import status
-from requests import Response, exceptions
+from httpx import HTTPError, Response
 
 from app import constants
 from app.core.exceptions import AppException
@@ -15,6 +15,8 @@ from app.repositories import UserRepository
 from app.services.redis_service import RedisService
 from config import settings
 
+from ..async_http_service import AsyncHttpClientService
+
 
 class NewgasService:
     """
@@ -22,15 +24,22 @@ class NewgasService:
     It makes API calls to the NewGas service on behalf of the user.
     """
 
-    def __init__(self, redis_service: RedisService, user_repository: UserRepository):
+    def __init__(
+        self,
+        redis_service: RedisService,
+        user_repository: UserRepository,
+        async_http_client_service: AsyncHttpClientService,
+    ):
         self.redis_service = redis_service
         self.user_repository = user_repository
+        self.http_service = async_http_client_service
 
-    def create_lead(self, obj_data: dict) -> Dict[str, str]:
+    async def create_lead(self, obj_data: dict) -> Dict[str, str]:
         """Create a lead on NewGas system"""
         phone = obj_data.get("phone")
-        response: Response = self.send_request(
-            url=f"{settings.newgas_crm_base_url}/leads",
+        response: Response = await self.send_request(
+            http_client=await self.http_service.get_crm_client(),
+            url="/leads",
             method="post",
             json={"phone_number": phone},
             headers=self.get_headers(),
@@ -40,10 +49,11 @@ class NewgasService:
         )
         return response.json()
 
-    def get_lead_data(self, phone: str) -> dict:
+    async def get_lead_data(self, phone: str) -> dict:
         """Verify users account in NewGas"""
-        response: Response = self.send_request(
-            url=f"{settings.newgas_crm_base_url}/leads/{phone}",
+        response: Response = await self.send_request(
+            http_client=await self.http_service.get_crm_client(),
+            url=f"/leads/{phone}",
             method="get",
             headers=self.get_headers(),
         )
@@ -56,10 +66,11 @@ class NewgasService:
         print(f"Lead{response.status_code, response.json()}")
         return {**response.json(), "phone": phone}
 
-    def get_customer_data(self, phone: str) -> dict:
+    async def get_customer_data(self, phone: str) -> dict:
         """Verify users account in NewGas"""
-        response: Response = self.send_request(
-            url=f"{settings.newgas_crm_base_url}/customers/details/{phone}",
+        response: Response = await self.send_request(
+            http_client=await self.http_service.get_crm_client(),
+            url=f"/customers/details/{phone}",
             method="get",
             headers=self.get_headers(),
         )
@@ -72,42 +83,43 @@ class NewgasService:
         print(f"Customer{response.status_code, response.json()}")
         return {**response.json(), "customer_phone": phone}
 
-    def verify_account(self, phone: str):
+    async def verify_account(self, phone: str):
         """Verifies user's availability in NewGas"""
 
-        def update_or_create_user(user_id, is_verified):
+        async def update_or_create_user(user_id, is_verified):
             user_data = {
                 "phone": phone,
-                "newgas_user_id": user_id,
+                "newgas_user_id": str(user_id),
                 "is_kyc_completed": is_verified,
                 "is_verified_by_newgas": is_verified,
                 "last_active": datetime.now(tz=timezone.utc),
             }
             try:
-                return self.user_repository.update(
+                return await self.user_repository.update(
                     filter_params={"phone": phone}, obj_in=user_data
                 )
             except AppException.NotFoundException:
-                return self.user_repository.create(obj_in=user_data)
+                return await self.user_repository.create(obj_in=user_data)
 
         try:
-            customer = self.get_customer_data(phone)
-            return update_or_create_user(customer.get("customer_id"), True)
+            customer = await self.get_customer_data(phone)
+            return await update_or_create_user(customer.get("customer_id"), True)
         except AppException.BadRequestException:
             try:
-                lead = self.get_lead_data(phone)
-                return update_or_create_user(lead.get("id"), False)
+                lead = await self.get_lead_data(phone)
+                return await update_or_create_user(lead.get("id"), False)
             except AppException.BadRequestException:
                 return None
 
-    def get_customer_address(self, customer_addresses: list) -> tuple:
+    async def get_customer_address(self, customer_addresses: list) -> tuple:
         """Retrieve users account address in NewGas"""
         addresses, data_fields = [], []
         for address in customer_addresses:
             digital_address = address.get("digital_address")
             try:
-                response: Response = self.send_request(
-                    url=f"{settings.geographix_base_url}/searchbuildingbygpscode?ghanapost_code={digital_address}",  # noqa
+                response: Response = await self.send_request(
+                    http_client=await self.http_service.get_map_client(),
+                    url=f"/searchbuildingbygpscode?ghanapost_code={digital_address}",  # noqa
                     method="get",
                 )
                 response_data = response.json()
@@ -125,10 +137,11 @@ class NewgasService:
         print(f"Address({addresses})")
         return addresses, data_fields
 
-    def active_order(self, phone: str) -> dict:
+    async def active_order(self, phone: str) -> dict:
         """Retrieve user's active order in NewGas system"""
-        response: Response = self.send_request(
-            url=f"{settings.newgas_crm_base_url}/sales/{phone}",
+        response: Response = await self.send_request(
+            http_client=await self.http_service.get_crm_client(),
+            url=f"/sales/{phone}",
             method="get",
             headers=self.get_headers(),
         )
@@ -147,10 +160,11 @@ class NewgasService:
             "product": response_data.get("product_ids"),
         }
 
-    def previous_refill_order(self, phone: str) -> dict:
+    async def previous_refill_order(self, phone: str) -> dict:
         """Retrieve user's active order in NewGas system"""
-        response: Response = self.send_request(
-            url=f"{settings.newgas_crm_base_url}/sales/previous/{phone}",
+        response: Response = await self.send_request(
+            http_client=await self.http_service.get_crm_client(),
+            url=f"/sales/previous/{phone}",
             method="get",
             headers=self.get_headers(),
         )
@@ -169,11 +183,12 @@ class NewgasService:
             "product": response_data.get("product_ids"),
         }
 
-    def get_newgas_cylinders(self) -> tuple:
+    async def get_newgas_cylinders(self) -> tuple:
         """Retrieve NewGas branded cylinders"""
         cylinder_data, data_fields = defaultdict(list), []
-        response: Response = self.send_request(
-            url=f"{settings.newgas_crm_base_url}/products",
+        response: Response = await self.send_request(
+            http_client=await self.http_service.get_crm_client(),
+            url="/products",
             method="get",
             headers=self.get_headers(),
         )
@@ -196,7 +211,7 @@ class NewgasService:
                 cylinder_data[material].append(data)
         return self.sort_cylinder_by_size(cylinder_data), data_fields
 
-    def get_customer_deposits(self, customer_data: dict) -> tuple:
+    async def get_customer_deposits(self, customer_data: dict) -> tuple:
         """Verify users account in NewGas"""
         customer_deposits, data_fields = defaultdict(list), []
         deposits = customer_data.get("deposits", [])
@@ -204,7 +219,7 @@ class NewgasService:
         for deposit in deposits:
             if str(deposit.get("product_type", "")).lower() in constants.PRODUCT_TYPES:
                 equivalent = max(
-                    self.get_equivalent_product(deposit.get("deposit_id")),
+                    await self.get_equivalent_product(deposit.get("deposit_id")),
                     key=lambda x: x["product_size"],
                     default={"product_size": 0, "product_type": ""},
                 )
@@ -219,12 +234,13 @@ class NewgasService:
                 customer_deposits[data.get("material")].append(data)
         return self.sort_cylinder_by_size(customer_deposits), data_fields
 
-    def get_product_details(self, product_ids: list) -> list:
+    async def get_product_details(self, product_ids: list) -> list:
         """Calculate user's order cost from NewGas system"""
         result = []
         for product_id in product_ids:
-            response: Response = self.send_request(
-                url=f"{settings.newgas_crm_base_url}/products/{product_id}",
+            response: Response = await self.send_request(
+                http_client=await self.http_service.get_crm_client(),
+                url=f"/products/{product_id}",
                 method="get",
                 headers=self.get_headers(),
             )
@@ -251,9 +267,10 @@ class NewgasService:
         print(f"ProductDetail({result})")
         return result
 
-    def get_equivalent_product(self, deposit_id: str) -> list:
+    async def get_equivalent_product(self, deposit_id: str) -> list:
         """Retrieve unbranded cylinders from NewGas system"""
-        response: Response = self.send_request(
+        response: Response = await self.send_request(
+            http_client=await self.http_service.get_crm_client(),
             url=f"{settings.newgas_crm_base_url}/products/deposits/equivalent-product",
             method="get",
             params={"deposit_id": deposit_id},
@@ -267,9 +284,9 @@ class NewgasService:
         print(f"EquivalentProduct{response.status_code, response.json()}")
         return response.json()
 
-    def get_refill_cylinder(self, customer_deposit: dict) -> dict:
+    async def get_refill_cylinder(self, customer_deposit: dict) -> dict:
         """Retrieve NewGas branded cylinder user is qualified to refill"""
-        newgas_cylinders, data_fields = self.get_newgas_cylinders()
+        newgas_cylinders, data_fields = await self.get_newgas_cylinders()
         dep_material = customer_deposit.get("material")
         dep_size = customer_deposit.get("size")
         for cylinder in newgas_cylinders:
@@ -289,7 +306,7 @@ class NewgasService:
             sorted_cylinders.extend(sorted(value, key=itemgetter("size")))
         return sorted_cylinders
 
-    def place_order(self, data: dict) -> dict:
+    async def place_order(self, data: dict) -> dict:
         """Place user's order in NewGas system"""
         payload = {
             "customer_id": data.get("customer").get("customer_id"),
@@ -299,7 +316,8 @@ class NewgasService:
             "address_id": data.get("address").get("id"),
         }
         print(f"OrderPayload({payload})")
-        response: Response = self.send_request(
+        response: Response = await self.send_request(
+            http_client=await self.http_service.get_crm_client(),
             url=f"{settings.newgas_crm_base_url}/sales/create",
             method="post",
             headers=self.get_headers(),
@@ -331,8 +349,9 @@ class NewgasService:
         }
 
     # noinspection PyMethodMayBeStatic
-    def send_request(
+    async def send_request(
         self,
+        http_client: httpx.AsyncClient,
         method: str,
         url: str,
         headers: Optional[dict] = None,
@@ -341,7 +360,7 @@ class NewgasService:
         params: Optional[dict] = None,
     ) -> Response:
         try:
-            return requests.request(
+            return await http_client.request(
                 method=method,
                 url=url,
                 headers=headers,
@@ -349,7 +368,7 @@ class NewgasService:
                 params=self.remove_none_fields(params) if params else params,
                 data=self.remove_none_fields(data) if data else data,
             )
-        except exceptions.RequestException as exc:
+        except HTTPError as exc:
             raise AppException.InternalServerException(
                 error_message=f"NewgasError({exc})",
                 error_code="EXT500",
@@ -377,7 +396,7 @@ class NewgasService:
         elif response.status_code != success:
             try:
                 response_data = response.json()
-            except Exception:
+            except Exception:  # noqa
                 response_data = response.text
             raise AppException.InternalServerException(
                 error_message=f"NewGasRequestError{caller, response.status_code, response_data}",  # noqa

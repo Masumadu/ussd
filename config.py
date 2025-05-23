@@ -15,6 +15,7 @@ class BaseConfig(BaseSettings):
     cors_origins: str = "*"
     app_root: str = str(Path(__file__).parent)
     maintainer_mail_address: str = ""
+    http_timeout: int = 10
     # Postgres Database Configuration
     db_host: str = ""
     db_user: str = ""
@@ -61,7 +62,7 @@ class BaseConfig(BaseSettings):
 
     @property
     def SQLALCHEMY_DATABASE_URI(self):  # noqa
-        return "postgresql+psycopg2://{db_user}:{password}@{host}:{port}/{db_name}".format(  # noqa
+        return "postgresql+asyncpg://{db_user}:{password}@{host}:{port}/{db_name}".format(  # noqa
             db_user=self.db_user,
             host=self.db_host,
             password=self.db_password,
@@ -96,7 +97,7 @@ class TestingConfig(BaseConfig):
 
     @property
     def SQLALCHEMY_DATABASE_URI(self):  # noqa
-        return "postgresql+psycopg2://{db_user}:{password}@{host}:{port}/{db_name}".format(  # noqa
+        return "postgresql+asyncpg://{db_user}:{password}@{host}:{port}/{db_name}".format(  # noqa
             db_user=self.test_db_user,
             host=self.test_db_host,
             password=self.test_db_password,

@@ -26,21 +26,21 @@ class NewRefillController(BaseMenuController):
         self.refill_controller = refill_controller
         super().__init__(redis_service)
 
-    def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
+    async def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
         """Serves the appropriate menu for new order flow"""
         self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
         self.init_flow(session=session, handler=session.get("handler"))
         self.newgas_data(session_id, {"order_type": OrderTypeEnum.new.value})
-        return self.execute(session_id=session_id)
+        return await self.execute(session_id=session_id)
 
-    def _home(self, session: dict, **kwargs):
+    async def _home(self, session: dict, **kwargs):
         """Serves the home menu for back operations"""
         session_id, newgas = session.get("id"), session.get("newgas")
         self.stack_prompt(session_id=session_id, prompt="base_menu")
         active_order = newgas.get("active_order")
         if not active_order:
-            return self._refill(session)
+            return await self._refill(session)
         else:
             self.set_handler(session_id=session_id, method="_home_option")
             data = self.registered_user_active_order(active_order.get("reference"))
@@ -51,31 +51,31 @@ class NewRefillController(BaseMenuController):
             )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
-    def _home_option(self, session: dict):
+    async def _home_option(self, session: dict):
         """Handles the input on the home menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         if selected_option == "0":
-            return self.ussd_back(session_id=session_id, session=session)
+            return await self.ussd_back(session_id=session_id, session=session)
         elif selected_option == "#":
             return self.ussd_next(session_id=session_id, prompt="_home")
-        return self.ussd_retry(session_id=session_id, prompt="_home")
+        return await self.ussd_retry(session_id=session_id, prompt="_home")
 
-    def _refill(self, session: dict, **kwargs):
+    async def _refill(self, session: dict, **kwargs):
         """Serves the base menu for refill"""
         session_id, newgas = session.get("id"), session.get("newgas")
         (
             customer_deposits,
             deposit_fields,
-        ) = self.deposit_controller.deposit_cylinders(data=newgas.get("customer"))
+        ) = await self.deposit_controller.deposit_cylinders(data=newgas.get("customer"))
         if len(customer_deposits) == 1:
-            refill_cylinder = self.refill_controller.refill(
+            refill_cylinder = await self.refill_controller.refill(
                 deposit=customer_deposits[0]
             )
             session = self.newgas_data(
                 session.get("id"), {"exchange_cylinder": customer_deposits[0]}
             )
-            menu_text, proceed = self._single_refill(session, refill_cylinder)
+            menu_text, proceed = await self._single_refill(session, refill_cylinder)
         elif len(customer_deposits) > 1:
             menu_text, proceed = self._multiple_deposits_refill(
                 session=session,
@@ -86,7 +86,7 @@ class NewRefillController(BaseMenuController):
             menu_text, proceed = (
                 self.dynamic_menu_option(
                     session_id=session_id,
-                    header="No available cylinder found for your deposit. Please check back later. Thank You",  # noqa
+                    header="Cylinder for your deposit not available now. Check back later. Thank You!",  # noqa
                 ),
                 False,
             )
@@ -106,7 +106,7 @@ class NewRefillController(BaseMenuController):
         menu_text, proceed = (
             self.dynamic_menu_option(
                 session_id=session.get("id"),
-                header="Please select which size to refill",
+                header="Select Refill Size:",
                 options=deposits,
                 back=True,
             ),
@@ -116,14 +116,14 @@ class NewRefillController(BaseMenuController):
         self.update_session(session.get("id"), {"refill_deposit_mapper": mapper})
         return menu_text, proceed
 
-    def _single_refill(self, session: dict, refill: dict):
+    async def _single_refill(self, session: dict, refill: dict):
         """Serves the menu for single refill option"""
         session_id, address = session.get("id"), session.get("newgas").get("address")
         self.set_handler(
             session_id=session.get("id"), method="_refill_confirmation_option"
         )
         if refill:
-            newgas_cylinder = self.refill_controller.refill_cylinder_cost_details(
+            newgas_cylinder = await self.refill_controller.refill_cylinder_cost_details(
                 newgas_cylinder=refill
             )
             header, options = self.refill_controller.summary(products=newgas_cylinder)
@@ -145,7 +145,7 @@ class NewRefillController(BaseMenuController):
             menu_text, proceed = data.get("header"), False
         return menu_text, proceed
 
-    def _refill_deposit_cylinders(self, session: dict):
+    async def _refill_deposit_cylinders(self, session: dict):
         """Handles the input on the multiple deposit menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
@@ -155,26 +155,27 @@ class NewRefillController(BaseMenuController):
             session = self.newgas_data(
                 session_id, {"exchange_cylinder": mapper.get(selected_option)}
             )
-            return self._refill_deposit(session=session)
+            return await self._refill_deposit(session=session)
         elif selected_option == "0":
-            return self.ussd_back(session_id=session_id, session=session)
+            print(session)
+            return await self.ussd_back(session_id=session_id, session=session)
         elif selected_option == "#":
             return self.ussd_next(session_id=session_id, prompt="_refill")
-        return self.ussd_retry(session_id=session_id, prompt="_refill")
+        return await self.ussd_retry(session_id=session_id, prompt="_refill")
 
-    def _refill_deposit(self, session, **kwargs):
+    async def _refill_deposit(self, session, **kwargs):
         """Serves the menu for refill"""
         session_id = session.get("id")
         refill_deposit = session.get("newgas").get("exchange_cylinder")
-        refill_cylinder = self.refill_controller.refill(deposit=refill_deposit)
-        menu_text, proceed = self._single_refill(session, refill_cylinder)
+        refill_cylinder = await self.refill_controller.refill(deposit=refill_deposit)
+        menu_text, proceed = await self._single_refill(session, refill_cylinder)
         return (
             self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
             if proceed
             else self.ussd_end(menu=menu_text, session_id=session_id)
         )
 
-    def _refill_confirmation(self, session, **kwargs):
+    async def _refill_confirmation(self, session, **kwargs):
         """Serves the menu for confirming refill"""
         session_id, newgas = session.get("id"), session.get("newgas")
         address = newgas.get("address")
@@ -193,24 +194,26 @@ class NewRefillController(BaseMenuController):
         )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
-    def _refill_confirmation_option(self, session: dict):
+    async def _refill_confirmation_option(self, session: dict):
         """Handles the input on the refill confirmation menu"""
         selected_option = session.get("current_input")
         session_id, newgas = session.get("id"), session.get("newgas")
         if selected_option == "1":
             self.stack_prompt(session_id=session_id, prompt="_refill_confirmation")
-            return self._place_order(
+            return await self._place_order(
                 session=session, cylinder=newgas.get("newgas_cylinder")
             )
         elif selected_option == "0":
-            return self.ussd_back(session_id=session_id, session=session)
+            return await self.ussd_back(session_id=session_id, session=session)
         elif selected_option == "#":
             return self.ussd_next(session_id=session_id, prompt="_refill_confirmation")
-        return self.ussd_retry(session_id=session_id, prompt="_refill_confirmation")
+        return await self.ussd_retry(
+            session_id=session_id, prompt="_refill_confirmation"
+        )
 
-    def _place_order(self, session: dict, cylinder: list):
+    async def _place_order(self, session: dict, cylinder: list):
         """Handles input on the payment gateway"""
-        newgas_order = self.order_controller.newgas_crm_order(session)
+        newgas_order = await self.order_controller.newgas_crm_order(session)
         data = self.registered_user_order_details(newgas_order, cylinder)
         menu_text = self.dynamic_menu_option(
             session_id=session.get("id"), header=data.get("header")
