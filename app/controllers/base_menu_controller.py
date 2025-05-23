@@ -19,11 +19,11 @@ class BaseMenuController:
         self.redis_service = redis_service
         self.telco_ussd_service = telco_ussd_service
 
-    def start(self, **kwargs):
+    async def start(self, **kwargs):
         """serves the appropriate menu"""
         raise NotImplementedError
 
-    def base_menu(self, session: dict, **kwargs):
+    async def base_menu(self, session: dict, **kwargs):
         """Serves the base menu for back operations"""
         session_id, newgas = session.get("id"), session.get("newgas")
         session["base_option"], session["handler"] = None, "_home_option"
@@ -54,7 +54,7 @@ class BaseMenuController:
     def unregistered_user_menu(self, phone_number) -> dict:
         """serves menu for unregistered users"""
         return {
-            "header": f"Welcome to NewGas\nTo register, please confirm your phone number: {phone_number}.",  # noqa
+            "header": f"Welcome to NewGas!\nTo register, please confirm your phone number: {phone_number}.",  # noqa
             "options": ["Register"],
         }
 
@@ -107,21 +107,21 @@ class BaseMenuController:
     def unverified_user_menu(self) -> dict:
         """serves the menu for registered but unverified users"""
         return {
-            "header": f"Your onboarding is in progress. An agent will contact you shortly. If no response in 24hrs, call {CUSTOMER_CARE}. Thank You!!",  # noqa
+            "header": f"Onboarding in progress. An agent will call you shortly. If no response in 24hrs, call: {CUSTOMER_CARE}. Thank You!",  # noqa
         }
 
     # noinspection PyMethodMayBeStatic
     def registered_user_no_deposit(self) -> tuple:
         """serves the menu for registered but unverified users"""
         return {
-            "header": f"Welcome to Newgas\nKindly contact customer care on {CUSTOMER_CARE} to make a deposit to proceed. Thank You!!",  # noqa
+            "header": f"Welcome to Newgas\nKindly call customer care on {CUSTOMER_CARE} to make a deposit to proceed. Thank You!",  # noqa
         }, False
 
     # noinspection PyMethodMayBeStatic
     def registered_user_active_order(self, ref: str) -> dict:
         """serves the menu for registered but unverified users"""
         return {
-            "header": f"New order is allowed after devliery of your current order #{ref}. Thank You!!",  # noqa
+            "header": f"Please wait for delivery of order #{ref} before placing another. Thank you!",  # noqa
         }
 
     # noinspection PyMethodMayBeStatic
@@ -133,14 +133,14 @@ class BaseMenuController:
                 data[key].append(value)
         sizes = "|".join([f"{item}kg" for item in data.get("size")])
         return {
-            "header": f"Order Successfully Placed\nOrder ID: {order.get('reference')}\nStatus: {order.get('status')}\nNB: {sizes} empty cylinder(s) expected upon delivery. Thank You!",  # noqa
+            "header": f"Order Confirmed\nID: {order.get('reference')}\nStatus: {order.get('status')}\nNB: {sizes} empty cylinder(s) expected upon delivery. Thank You!",  # noqa
         }
 
     # noinspection PyMethodMayBeStatic
     def refill_cylinder_not_found(self, gp_address: str) -> dict:
         """serves the menu for registered but unverified users"""
         return {
-            "header": f"Refill cylinder not found for address {gp_address}. Thank You!!"
+            "header": f"No cylinder available for address: {gp_address}. Thank you!"
         }
 
     # noinspection PyMethodMayBeStatic
@@ -263,30 +263,32 @@ class BaseMenuController:
         )
         return self.ussd_end(menu=menu_text, session_id=session_id)
 
-    def ussd_retry(
+    async def ussd_retry(
         self,
         session_id: str,
         prompt: str,
-        msg: str = "Invalid input, try again\n",
+        msg: str = "Invalid selection. Please try again.\n",
     ):
         """retry current menu upon invalid user input"""
         prompt, session = self.replay_prompt(session_id=session_id, prompt=prompt)
         if session.get("replay").get(prompt) > 2:
             return self.ussd_end(
                 menu=self.dynamic_menu_option(
-                    session_id=session_id, header="Maximum retries exceeded", back=False
+                    session_id=session_id,
+                    header="Maximum retries exceeded.",
+                    back=False,
                 ),
                 session_id=session_id,
             )
-        return getattr(self, prompt)(session=session, retry=True, retry_msg=msg)
+        return await getattr(self, prompt)(session=session, retry=True, retry_msg=msg)
 
-    def ussd_back(self, session_id: str, **kwargs):
+    async def ussd_back(self, session_id: str, **kwargs):
         """returns the previous menu"""
         prompt = self.pop_prompt(session_id=session_id)
         if kwargs:
             kwargs["session"] = self.get_session(session_id)
-            return getattr(self, prompt)(**kwargs)
-        return getattr(self, prompt)()
+            return await getattr(self, prompt)(**kwargs)
+        return await getattr(self, prompt)()
 
     def ussd_next(self, session_id: str, prompt: str):
         """returns the previous menu"""
@@ -300,10 +302,10 @@ class BaseMenuController:
         """returns the previous menu"""
         return self.update_session(session_id, {"next": {}})
 
-    def execute(self, session_id: str, **kwargs):
+    async def execute(self, session_id: str, **kwargs):
         """returns the appropriate menu"""
         session = self.get_session(session_id=session_id)
-        return getattr(self, session.get("handler"))(session=session, **kwargs)
+        return await getattr(self, session.get("handler"))(session=session, **kwargs)
 
     def get_session(self, session_id: str):
         """returns the user session"""

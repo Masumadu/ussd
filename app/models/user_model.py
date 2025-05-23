@@ -17,7 +17,9 @@ class UserModel(Base, BaseModel):
     is_kyc_completed = sa.Column(sa.Boolean, default=False)
     is_verified_by_newgas = sa.Column(sa.Boolean, default=False)
     last_active = sa.Column(sa.DateTime(timezone=True))
-    orders = relationship("UserOrderModel", backref="user", lazy="joined", uselist=True)
+    orders = relationship(
+        "UserOrderModel", backref="user", lazy="selectin", uselist=True
+    )
 
     def __repr__(self):
-        return f"UserAccount({self.name})"
+        return f"UserAccount({self.phone})"

@@ -10,16 +10,18 @@ class RefillController:
     def __init__(self, newgas_service: NewgasService):
         self.newgas_service = newgas_service
 
-    def refill(self, deposit: dict):
+    async def refill(self, deposit: dict):
         """Handles ussd calls to NewGas for refill cylinders"""
         try:
-            return self.newgas_service.get_refill_cylinder(customer_deposit=deposit)
+            return await self.newgas_service.get_refill_cylinder(
+                customer_deposit=deposit
+            )
         except AppException.BadRequestException:
             return {}
 
-    def refill_cylinder_cost_details(self, newgas_cylinder: dict):
+    async def refill_cylinder_cost_details(self, newgas_cylinder: dict):
         """Handles ussd calls to NewGas for refill cylinder pricing"""
-        product_details = self.newgas_service.get_product_details(
+        product_details = await self.newgas_service.get_product_details(
             product_ids=[newgas_cylinder.get("id")]
         )
         return product_details

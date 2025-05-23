@@ -31,11 +31,12 @@ class UssdController:
         self.telecel_ussd_controller = telecel_ussd_controller
         self.africa_talking_controller = africa_talking_controller
 
-    def africa_talking(self, session_id: str, phone: str):
+    async def africa_talking(self, session_id: str, phone: str):
         """Handles ussd calls from africa talking users"""
         try:
-            return self.africa_talking_controller.start(
-                session_id=session_id, user=self.newgas_service.verify_account(phone)
+            return await self.africa_talking_controller.start(
+                session_id=session_id,
+                user=await self.newgas_service.verify_account(phone),
             )
         except AppExceptionCase as exc:
             return self.raise_exc(
@@ -51,13 +52,13 @@ class UssdController:
                 session_id=session_id,
             )
 
-    def mtn(self, session_id: str, phone: str, message_type: str):
+    async def mtn(self, session_id: str, phone: str, message_type: str):
         """Handles ussd calls from mtn users"""
         try:
             if message_type in ["0", "1"]:
-                return self.mtn_ussd_controller.start(
+                return await self.mtn_ussd_controller.start(
                     session_id=session_id,
-                    user=self.newgas_service.verify_account(phone),
+                    user=await self.newgas_service.verify_account(phone),
                 )
             return None
         except AppExceptionCase as exc:
@@ -74,13 +75,13 @@ class UssdController:
                 session_id=session_id,
             )
 
-    def telecel(self, session_id: str, phone: str, message_type: str):
+    async def telecel(self, session_id: str, phone: str, message_type: str):
         """Handles ussd calls from telecel users"""
         try:
             if message_type in ["1", "2"]:
-                return self.telecel_ussd_controller.start(
+                return await self.telecel_ussd_controller.start(
                     session_id=session_id,
-                    user=self.newgas_service.verify_account(phone),
+                    user=await self.newgas_service.verify_account(phone),
                 )
             return None
         except AppExceptionCase as exc:
@@ -97,11 +98,12 @@ class UssdController:
                 session_id=session_id,
             )
 
-    def airtel_tigo(self, session_id: str, phone: str):
+    async def airtel_tigo(self, session_id: str, phone: str):
         """Handles ussd calls from airtel tigo users"""
         try:
-            return self.airtel_tigo_ussd_controller.start(
-                session_id=session_id, user=self.newgas_service.verify_account(phone)
+            return await self.airtel_tigo_ussd_controller.start(
+                session_id=session_id,
+                user=await self.newgas_service.verify_account(phone),
             )
         except AppExceptionCase as exc:
             return self.raise_exc(

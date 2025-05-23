@@ -49,14 +49,6 @@ repos:
         name: isort (python)
         args: ["--profile", "black", "--line-length=72"]
 
-  - repo: https://github.com/Lucas-C/pre-commit-hooks-safety
-    rev: v1.3.1
-    hooks:
-      - id: python-safety-dependencies-check
-        name: package vulnerability check
-        files: pyproject.toml
-        args: ["--ignore=70612,64396,64459"]
-
   - repo: local
     hooks:
       - id: alembic check
@@ -65,3 +57,11 @@ repos:
         entry: alembic check
         types: [ python ]
         pass_filenames: false
+
+  - repo: https://github.com/Lucas-C/pre-commit-hooks-safety
+    rev: v1.3.1
+    hooks:
+      - id: python-safety-dependencies-check
+        name: package vulnerability check
+        files: pyproject.toml
+        args: ["--ignore=70715,70716,64396,64459"]

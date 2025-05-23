@@ -1,8 +1,8 @@
 from typing import Optional
 
-import requests
+import httpx
 from fastapi.logger import logger
-from requests import Response, exceptions
+from httpx import HTTPError, Response
 
 from app.core.exceptions import AppException
 from app.core.service_interfaces import UssdServiceInterface
@@ -12,9 +12,9 @@ SUBSCRIBE_URL = f"{settings.mtn_ussd_base_url}/messages/ussd/subscription"
 
 
 class MtnUssdService(UssdServiceInterface):
-    def subscribe(self, obj_data: dict):
+    async def subscribe(self, obj_data: dict):
         """subscribes to receive ussd messages"""
-        response: Response = self.send_request_to_mtn(
+        response: Response = await self.send_request_to_mtn(
             url=SUBSCRIBE_URL,
             method="post",
             json_={
@@ -26,18 +26,18 @@ class MtnUssdService(UssdServiceInterface):
         )
         return response.json()
 
-    def unsubscribe(self, obj_data: dict):
+    async def unsubscribe(self, obj_data: dict):
         """unsubscribe from receiving ussd messages"""
-        response: Response = self.send_request_to_mtn(
+        response: Response = await self.send_request_to_mtn(
             url=f"{SUBSCRIBE_URL}/{obj_data.get('subscription_id')}",
             method="delete",
             headers=self.request_headers(app_key=obj_data.get("app_key")),
         )
         return response.json()
 
-    def update_subscription(self, obj_data: dict):
+    async def update_subscription(self, obj_data: dict):
         """update subscription details"""
-        response: Response = self.send_request_to_mtn(
+        response: Response = await self.send_request_to_mtn(
             url=f"{SUBSCRIBE_URL}/{obj_data.get('subscription_id')}",
             method="patch",
             json_={
@@ -75,7 +75,7 @@ class MtnUssdService(UssdServiceInterface):
         return {"Content-Type": "application/json", "x-api-key": app_key}
 
     # noinspection PyMethodMayBeStatic
-    def send_request_to_mtn(
+    async def send_request_to_mtn(
         self,
         url: str,
         method: str,
@@ -105,16 +105,19 @@ class MtnUssdService(UssdServiceInterface):
         """
 
         try:
-            response = requests.request(
-                method=method, url=url, headers=headers, json=json_, data=data
-            )
+            async with httpx.AsyncClient(
+                timeout=httpx.Timeout(settings.http_timeout)
+            ) as http_client:
+                response = await http_client.request(
+                    url=url, method=method, headers=headers, json=json_, data=data
+                )
             if response.status_code >= 300:
                 raise AppException.InternalServerException(
                     error_message=f"MtnUssdError({response.json()})"
                 )
             logger.info(f"{response.json()}")
             return response
-        except exceptions.RequestException as exc:
+        except HTTPError as exc:
             raise AppException.InternalServerException(
                 error_message=f"MtnUssdError({exc})"
             )

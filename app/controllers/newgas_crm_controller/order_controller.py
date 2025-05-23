@@ -21,23 +21,23 @@ class OrderController(BaseMenuController):
         self.newgas_service = newgas_service
         super().__init__(redis_service=redis_service)
 
-    def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
+    async def start(self, session_id: str, telco_ussd_service: UssdServiceInterface):
         """Serves the appropriate menu for the ussd flow"""
         self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
         self.init_flow(session=session, handler=session.get("handler"))
-        return self.execute(session_id=session_id)
+        return await self.execute(session_id=session_id)
 
-    def get_active_order(self, phone: str, order: dict):
+    async def get_active_order(self, phone: str, order: dict):
         """Handles ussd callback to NewGas for user's active order"""
         try:
             if not order:
-                return self.newgas_service.active_order(phone=phone)
+                return await self.newgas_service.active_order(phone=phone)
             return order
         except AppException.BadRequestException:
             return False
 
-    def _home(self, session: dict, **kwargs):
+    async def _home(self, session: dict, **kwargs):
         """Serves the home menu"""
         self.stack_prompt(session_id=session.get("id"), prompt="base_menu")
         session_id, newgas = session.get("id"), session.get("newgas")
@@ -46,7 +46,7 @@ class OrderController(BaseMenuController):
         if active_order:
             data = self.registered_user_order_details(
                 active_order,
-                self.newgas_service.get_product_details(
+                await self.newgas_service.get_product_details(
                     product_ids=active_order.get("product")
                 ),
             )
@@ -58,33 +58,33 @@ class OrderController(BaseMenuController):
             return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
         menu_text = self.dynamic_menu_option(
             session_id=session_id,
-            header="You don't have any pending orders at this time. Kindly place a new order. Thank You",  # noqa
+            header="No active order. Kindly place a new order. Thank You!",  # noqa
             back=True,
         )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
-    def _home_option(self, session: dict):
+    async def _home_option(self, session: dict):
         """Handles user's input on the home menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
         if selected_option == "0":
-            return self.ussd_back(session_id=session_id, session=session)
+            return await self.ussd_back(session_id=session_id, session=session)
         elif selected_option == "#":
             return self.ussd_next(session_id=session_id, prompt="_home")
-        return self.ussd_retry(session_id=session_id, prompt="_home")
+        return await self.ussd_retry(session_id=session_id, prompt="_home")
 
-    def get_previous_order(self, phone: str, order: dict):
+    async def get_previous_order(self, phone: str, order: dict):
         """Handles ussd callback to NewGas for user's active order"""
         try:
             if not order:
-                return self.newgas_service.previous_refill_order(phone=phone)
+                return await self.newgas_service.previous_refill_order(phone=phone)
             return order
         except AppException.BadRequestException:
             return False
 
-    def log_order(self, data):
+    async def log_order(self, data):
         """Keeps a history of users orders"""
-        return self.user_order_repository.create(
+        return await self.user_order_repository.create(
             obj_in={
                 "user_id": data.get("user_id"),
                 "newgas_order": data.get("newgas_order"),
@@ -92,14 +92,14 @@ class OrderController(BaseMenuController):
             }
         )
 
-    def newgas_crm_order(self, session: dict):
+    async def newgas_crm_order(self, session: dict):
         """Handle ussd calls to NewGas to create a new order"""
         newgas = session.get("newgas")
-        newgas_order = self.newgas_service.place_order(data=newgas)
-        self.log_order(
+        newgas_order = await self.newgas_service.place_order(data=newgas)
+        await self.log_order(
             data={
-                "user_id": session.get("user_id"),
-                "newgas_order": newgas_order.get("order_id"),
+                "user_id": str(session.get("user_id")),
+                "newgas_order": str(newgas_order.get("order_id")),
             }
         )
         return newgas_order

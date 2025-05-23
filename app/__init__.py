@@ -15,7 +15,11 @@ from app.core.exceptions import (
 )
 from app.core.log import log_config
 from app.repositories import SubscriptionRepository
-from app.services import MtnUssdService, RedisService
+from app.services import (
+    AsyncHttpClientService,
+    MtnUssdService,
+    RedisService,
+)
 from app.utils import BasicAuthMiddleware
 from config import settings
 
@@ -84,5 +88,10 @@ def register_event(app: FastAPI):
     @app.on_event("startup")
     def startup():
         pass
+
+    @app.on_event("shutdown")
+    async def shutdown_event():
+        http_client = AsyncHttpClientService()
+        await http_client.close()
 
     return None

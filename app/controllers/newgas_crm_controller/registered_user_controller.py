@@ -29,7 +29,7 @@ class RegisteredUserController(BaseMenuController):
         self.newgas_service = newgas_service
         super().__init__(redis_service)
 
-    def start(
+    async def start(
         self, session_id: str, telco_ussd_service: UssdServiceInterface, user: UserModel
     ):
         """Serves the appropriate menu"""
@@ -41,19 +41,22 @@ class RegisteredUserController(BaseMenuController):
         self.newgas_data(
             session_id,
             {
-                "customer": self.newgas_service.get_customer_data(user.phone),
-                "previous_order": self.order_controller.get_previous_order(
+                "customer": await self.newgas_service.get_customer_data(user.phone),
+                "previous_order": await self.order_controller.get_previous_order(
                     phone=user.phone,
                     order=session.get("newgas", {}).get("previous_order"),
                 ),
             },
         )
-        return self.execute(session_id=session_id)
+        return await self.execute(session_id=session_id)
 
-    def _home(self, session: dict, **kwargs):
+    async def _home(self, session: dict, **kwargs):
         """Serves the home menu"""
         newgas = session.get("newgas")
-        customer_addresses, data_fields = self.newgas_service.get_customer_address(
+        (
+            customer_addresses,
+            data_fields,
+        ) = await self.newgas_service.get_customer_address(
             customer_addresses=newgas.get("customer").get("addresses")
         )
         if len(customer_addresses) > 1:
@@ -91,14 +94,14 @@ class RegisteredUserController(BaseMenuController):
         self.set_handler(method="_multiple_address_option", session_id=session_id)
         menu_text = self.dynamic_menu_option(
             session_id=session_id,
-            header="Welcome To NewGas\nPlease select your delivery location",
+            header="Welcome To NewGas!\nSelect delivery location:",
             options=addresses,
         )
         mapper = self.option_mapper(data=addresses, data_fields=data_fields)
         self.update_session(session_id, {"delivery_address_mapper": mapper})
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
-    def _multiple_address_option(self, session: dict):
+    async def _multiple_address_option(self, session: dict):
         """Handles the input on the home menu"""
         selected_option = session.get("current_input")
         session_id = session.get("id")
@@ -107,9 +110,9 @@ class RegisteredUserController(BaseMenuController):
             return self._single_address(session, mapper.get(selected_option))
         elif selected_option == "#":
             return self.ussd_next(session_id=session_id, prompt="_home")
-        return self.ussd_retry(session_id=session_id, prompt="_home")
+        return await self.ussd_retry(session_id=session_id, prompt="_home")
 
-    def _home_option(self, session: dict, **kwargs):
+    async def _home_option(self, session: dict, **kwargs):
         """Handles the input on the home menu"""
         selected_option = session.get("current_input")
         session_id, newgas = session.get("id"), session.get("newgas")
@@ -120,17 +123,17 @@ class RegisteredUserController(BaseMenuController):
         self.newgas_data(
             session_id,
             {
-                "active_order": self.order_controller.get_active_order(
+                "active_order": await self.order_controller.get_active_order(
                     phone=newgas.get("customer").get("customer_phone"),
                     order=newgas.get("active_order"),
                 )
             },
         )
-        return self.menu_option(
+        return await self.menu_option(
             session=session, option=session.get("base_option") or selected_option
         )
 
-    def menu_option(self, session: dict, option: str):
+    async def menu_option(self, session: dict, option: str):
         """Serves the base menu for registered users"""
         session_id = session.get("id")
         case = {
@@ -155,14 +158,16 @@ class RegisteredUserController(BaseMenuController):
         selected_menu = menus.get(option)
         if not selected_menu:
             self.update_session(session_id=session_id, obj_in={"base_option": None})
-            return self.ussd_retry(session_id=session_id, prompt="_home")
-        return selected_menu(
+            return await self.ussd_retry(session_id=session_id, prompt="_home")
+        return await selected_menu(
             session_id=session_id, telco_ussd_service=self.telco_ussd_service
         )
 
-    def execute(self, session_id: str, **kwargs):
+    async def execute(self, session_id: str, **kwargs):
         """Returns the appropriate menu"""
         session = self.get_session(session_id=session_id)
         if session.get("base_option"):
-            return self.menu_option(session=session, option=session.get("base_option"))
-        return super().execute(session_id=session_id)
+            return await self.menu_option(
+                session=session, option=session.get("base_option")
+            )
+        return await super().execute(session_id=session_id)
