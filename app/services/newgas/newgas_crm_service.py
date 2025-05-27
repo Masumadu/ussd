@@ -2,7 +2,7 @@ import inspect
 from collections import defaultdict
 from datetime import datetime, timezone
 from operator import itemgetter
-from typing import Dict, Optional
+from typing import Dict, Optional, Union
 
 import httpx
 from fastapi import status
@@ -388,18 +388,23 @@ class NewgasService:
     ) -> Response:
         """Check status code and raise appropriate exception"""
         failure = failure or []
+        response_data = self.response_data(response)
         if response.status_code in failure:
             raise AppException.BadRequestException(
-                error_message=f"NewGasRequestError{caller, response.status_code, response.json()}",  # noqa
+                error_message=f"NewGasRequestError - caller: {caller}, status: {response.status_code}, data: {response_data}",  # noqa
                 error_code=f"EXT{response.status_code}",
             )
         elif response.status_code != success:
-            try:
-                response_data = response.json()
-            except Exception:  # noqa
-                response_data = response.text
             raise AppException.InternalServerException(
-                error_message=f"NewGasRequestError{caller, response.status_code, response_data}",  # noqa
+                error_message=f"NewGasRequestError - caller: {caller}, status: {response.status_code}, data: {response_data}",  # noqa
                 error_code=f"EXT{response.status_code}",
             )
         return response
+
+    # noinspection PyMethodMayBeStatic
+    def response_data(self, response: Response) -> Union[dict, str]:
+        """Check status code and raise appropriate exception"""
+        try:
+            return response.json()
+        except Exception:
+            return response.content.decode("utf-8", errors="ignore")
