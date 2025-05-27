@@ -136,7 +136,8 @@ class RegisteredUserController(BaseMenuController):
     async def menu_option(self, session: dict, option: str):
         """Serves the base menu for registered users"""
         session_id = session.get("id")
-        case = {
+        case = session.get("case")
+        menu_map = {
             "1": {
                 "1": self.new_refill_controller.start,
                 "2": self.previous_refill_controller.start,
@@ -154,9 +155,8 @@ class RegisteredUserController(BaseMenuController):
                 "3": self.customer_care_controller.start,
             },
         }
-        menus = case.get(session.get("case"))
-        selected_menu = menus.get(option)
-        if not selected_menu:
+        selected_menu = menu_map.get(case, {}).get(option)
+        if selected_menu is None:
             self.update_session(session_id=session_id, obj_in={"base_option": None})
             return await self.ussd_retry(session_id=session_id, prompt="_home")
         return await selected_menu(
