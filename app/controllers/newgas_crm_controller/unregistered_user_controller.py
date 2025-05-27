@@ -58,13 +58,11 @@ class UnregisteredUserController(BaseMenuController):
         newgas_lead = await self.newgas_service.create_lead(
             obj_data={"phone": session.get("phone")}
         )
-        user = await self.user_repository.create(
-            obj_in={
-                "phone": session.get("phone"),
-                "newgas_lead_id": str(newgas_lead.get("id")),
-            }
+        return await self.newgas_service.update_or_create_user(
+            phone=session.get("phone"),
+            user_id=str(newgas_lead.get("id")),
+            is_verified=False,
         )
-        return user
 
     async def _review(self, session: dict, **kwargs):
         """Serves the menu for unverified users"""

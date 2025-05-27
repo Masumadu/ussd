@@ -34,6 +34,21 @@ class NewgasService:
         self.user_repository = user_repository
         self.http_service = async_http_client_service
 
+    async def update_or_create_user(self, phone, user_id, is_verified):
+        user_data = {
+            "phone": phone,
+            "newgas_user_id": str(user_id),
+            "is_kyc_completed": is_verified,
+            "is_verified_by_newgas": is_verified,
+            "last_active": datetime.now(tz=timezone.utc),
+        }
+        try:
+            return await self.user_repository.update(
+                filter_params={"phone": phone}, obj_in=user_data
+            )
+        except AppException.NotFoundException:
+            return await self.user_repository.create(obj_in=user_data)
+
     async def create_lead(self, obj_data: dict) -> Dict[str, str]:
         """Create a lead on NewGas system"""
         phone = obj_data.get("phone")
@@ -85,29 +100,15 @@ class NewgasService:
 
     async def verify_account(self, phone: str):
         """Verifies user's availability in NewGas"""
-
-        async def update_or_create_user(user_id, is_verified):
-            user_data = {
-                "phone": phone,
-                "newgas_user_id": str(user_id),
-                "is_kyc_completed": is_verified,
-                "is_verified_by_newgas": is_verified,
-                "last_active": datetime.now(tz=timezone.utc),
-            }
-            try:
-                return await self.user_repository.update(
-                    filter_params={"phone": phone}, obj_in=user_data
-                )
-            except AppException.NotFoundException:
-                return await self.user_repository.create(obj_in=user_data)
-
         try:
             customer = await self.get_customer_data(phone)
-            return await update_or_create_user(customer.get("customer_id"), True)
+            return await self.update_or_create_user(
+                phone, customer.get("customer_id"), True
+            )
         except AppException.BadRequestException:
             try:
                 lead = await self.get_lead_data(phone)
-                return await update_or_create_user(lead.get("id"), False)
+                return await self.update_or_create_user(phone, lead.get("id"), False)
             except AppException.BadRequestException:
                 return None
 
