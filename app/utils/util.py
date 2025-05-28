@@ -85,7 +85,11 @@ class TelecelSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         try:
             request_data = await request.body()
+            query_param = request.query_params
+            path_param = request.path_params
             logger.error(f"telecel raw data: {request_data}")
+            logger.error(f"telecel query param: {query_param}")
+            logger.error(f"telecel path param: {path_param}")
             request_data = TelecelUssdInboundSchema.from_xml(request_data).dict()
             logger.info(f"telecel cleaned data: {request_data}")
             phone_number = request_data.get("msisdn")
@@ -109,7 +113,11 @@ class AirtelTigoSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         try:
             request_data = await request.body()
+            query_param = request.query_params
+            path_param = request.path_params
             logger.error(f"airtel tigo raw data: {request_data}")
+            logger.error(f"airteltigo query param: {query_param}")
+            logger.error(f"airteltigo path param: {path_param}")
             request_data = AirtelTigoUssdInboundSchema.from_xml(request_data).dict()
             logger.info(f"airtel tigo cleaned data: {request_data}")
             phone_number = request_data.get("msisdn")
