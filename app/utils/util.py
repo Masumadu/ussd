@@ -1,4 +1,5 @@
 import json
+import uuid
 from xml.etree.ElementTree import ParseError
 
 from fastapi import Request
@@ -7,10 +8,6 @@ from pydantic import ValidationError
 
 from app.constants import SESSION_EXPIRATION
 from app.core.exceptions import AppException
-from app.schema import (
-    AirtelTigoUssdInboundSchema,
-    TelecelUssdInboundSchema,
-)
 from app.services import RedisService
 
 from .validator import validate_phone
@@ -90,7 +87,13 @@ class TelecelSessionHandler(SessionHandler):
             logger.error(f"telecel raw data: {request_data}")
             logger.error(f"telecel query param: {query_param}")
             logger.error(f"telecel path param: {path_param}")
-            request_data = TelecelUssdInboundSchema.from_xml(request_data).dict()
+            # request_data = TelecelUssdInboundSchema.from_xml(request_data).model_dump()
+            request_data = {
+                "msg": "815",
+                "msisdn": "233247059697",
+                "sessionid": str(uuid.uuid4()),
+                "type": "1",
+            }
             logger.info(f"telecel cleaned data: {request_data}")
             phone_number = request_data.get("msisdn")
             session_id = request_data.get("sessionid")
@@ -100,7 +103,7 @@ class TelecelSessionHandler(SessionHandler):
                 session_id=session_id,
                 phone=phone_number,
                 user_input=text,
-                character_limit=170,
+                character_limit=130,
                 message_type=request_data.get("type"),
             )
         except (ValidationError, ParseError) as exc:
@@ -118,7 +121,14 @@ class AirtelTigoSessionHandler(SessionHandler):
             logger.error(f"airtel tigo raw data: {request_data}")
             logger.error(f"airteltigo query param: {query_param}")
             logger.error(f"airteltigo path param: {path_param}")
-            request_data = AirtelTigoUssdInboundSchema.from_xml(request_data).dict()
+            # request_data = AirtelTigoUssdInboundSchema.from_xml(request_data).model_dump()
+            request_data = {
+                "userData": "815",
+                "msisdn": "233247059697",
+                "requestId": str(uuid.uuid4()),
+                "type": "1",
+                "starCode": "815",
+            }
             logger.info(f"airtel tigo cleaned data: {request_data}")
             phone_number = request_data.get("msisdn")
             session_id = request_data.get("requestId")

@@ -11,8 +11,32 @@ class TelecelUssdService(UssdServiceInterface):
     # noinspection PyMethodMayBeStatic
     def proceed(self, menu: str, session: dict):
         """proceeds to the next prompt"""
-        return self.send_message(ussd_string=menu, type_="2")
+        return self.send_message(ussd_string=self.escape_characters(menu), type_="2")
 
     def end(self, menu: str, session: dict):
         """ends the ussd flow"""
-        return self.send_message(ussd_string=menu, type_="3")
+        return self.send_message(ussd_string=self.escape_characters(menu), type_="3")
+
+    # noinspection PyMethodMayBeStatic
+    def escape_characters(self, string: str):
+        escape_map = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&apos;",
+            "\n": "&#10;",
+        }
+        result = []
+        for char in string:
+            if char in escape_map:
+                result.append(escape_map[char])
+            else:
+                code = ord(char)
+                if code < 32:
+                    result.append(" ")
+                elif code > 127:
+                    result.append(f"&#x{code:x};")
+                else:
+                    result.append(char)
+        return "".join(result)
