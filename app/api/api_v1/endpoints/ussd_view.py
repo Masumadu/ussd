@@ -105,7 +105,7 @@ async def mtn_callback(
     return JSONResponse(content=response)
 
 
-@ussd_router.post(
+@ussd_router.get(
     "/telecel",
     openapi_extra={
         "requestBody": {
