@@ -37,9 +37,6 @@ class BaseConfig(BaseSettings):
     default_mail_sender: str = ""
     default_mail_sender_address: str = ""
     default_mail_sender_password: str = ""
-    # Mtn Integration
-    mtn_ussd_base_url: str = ""
-    mtn_ussd_app_key: str = ""
     # AirtelTigo Integration
     at_callback_url: str = ""
     # NewGas Services Integration
@@ -52,6 +49,17 @@ class BaseConfig(BaseSettings):
     newgas_crm_apikey: str = ""
     # Geographix Integration
     geographix_base_url: str = ""
+    # airteltigo ussd configuration
+    airtel_tigo_ussd_host: str = ""
+    airtel_tigo_ussd_port: int = 2775
+    # telecel ussd configuration
+    telecel_ussd_host: str = ""
+    telecel_ussd_port: int = 2775
+    # mtn ussd configuration
+    mtn_ussd_base_url: str = ""
+    mtn_ussd_app_key: str = ""
+    mtn_ussd_host: str = ""
+    mtn_ussd_port: int = 443
     # Keycloak Server Configuration
     keycloak_client_id: str = ""
     keycloak_client_secret: str = ""
