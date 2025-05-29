@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from app.constants import SESSION_EXPIRATION
 from app.core.exceptions import AppException
+from app.schema import TelecelUssdInboundSchema
 from app.services import RedisService
 
 from .validator import validate_phone
@@ -39,7 +40,6 @@ class SessionHandler:
         request.state.session_id = session_id
         request.state.phone = session.get("phone")
         request.state.message_type = session.get("message_type")
-        # print("this is the session now ", session)
         return request
 
 
@@ -82,18 +82,8 @@ class TelecelSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         try:
             request_data = await request.body()
-            query_param = request.query_params
-            path_param = request.path_params
             logger.error(f"telecel raw data: {request_data}")
-            logger.error(f"telecel query param: {query_param}")
-            logger.error(f"telecel path param: {path_param}")
-            # request_data = TelecelUssdInboundSchema.from_xml(request_data).model_dump()
-            request_data = {
-                "msg": "815",
-                "msisdn": "233247059697",
-                "sessionid": str(uuid.uuid4()),
-                "type": "1",
-            }
+            request_data = TelecelUssdInboundSchema.from_xml(request_data).model_dump()
             logger.info(f"telecel cleaned data: {request_data}")
             phone_number = request_data.get("msisdn")
             session_id = request_data.get("sessionid")
