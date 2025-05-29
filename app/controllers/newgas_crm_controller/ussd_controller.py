@@ -2,7 +2,7 @@ import telnetlib
 
 from fastapi.logger import logger
 
-from app.core.exceptions import AppException, AppExceptionCase
+from app.core.exceptions import AppExceptionCase
 from app.repositories import UserRepository
 from app.services import NewgasService, RedisService
 from config import settings
@@ -130,17 +130,21 @@ class UssdController:
 
     # noinspection PyMethodMayBeStatic
     def health_check(self) -> dict:
-        hosts = [
-            (settings.airtel_tigo_ussd_host, settings.airtel_tigo_ussd_port),
-            (settings.telecel_ussd_host, settings.telecel_ussd_port),
-            (settings.mtn_ussd_host, settings.mtn_ussd_port),
-        ]
-        for host, port in hosts:
+        hosts, result = [
+            (
+                "Airteltigo",
+                settings.airtel_tigo_ussd_host,
+                settings.airtel_tigo_ussd_port,
+            ),
+            ("Telecel", settings.telecel_ussd_host, settings.telecel_ussd_port),
+            ("MTN", settings.mtn_ussd_host, settings.mtn_ussd_port),
+        ], {}
+        for provider, host, port in hosts:
             try:
                 with telnetlib.Telnet(host, port, 10.0):
                     print(f"TelnetConnectionSuccessful({host}:{port})")
+                    result[provider] = {"host": host, "port": port, "status": "success"}
             except Exception as exc:
-                raise AppException.InternalServerException(
-                    error_message=f"TelnetConnectionError({host}:{port}, {exc})"
-                )
-        return {"status": "success"}
+                logger.error(f"TelnetConnectionFailed({host}:{port}, {exc})")
+                result[provider] = {"host": host, "port": port, "status": "failed"}
+        return {"status": "success", "data": result}
