@@ -132,12 +132,12 @@ class UssdController:
     def health_check(self) -> dict:
         hosts, result = [
             (
-                "Airteltigo",
+                "airteltigo",
                 settings.airtel_tigo_ussd_host,
                 settings.airtel_tigo_ussd_port,
             ),
-            ("Telecel", settings.telecel_ussd_host, settings.telecel_ussd_port),
-            ("MTN", settings.mtn_ussd_host, settings.mtn_ussd_port),
+            ("telecel", settings.telecel_ussd_host, settings.telecel_ussd_port),
+            ("mtn", settings.mtn_ussd_host, settings.mtn_ussd_port),
         ], {}
         for provider, host, port in hosts:
             try:
