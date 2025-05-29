@@ -11,11 +11,11 @@ class TelecelUssdService(UssdServiceInterface):
     # noinspection PyMethodMayBeStatic
     def proceed(self, menu: str, session: dict):
         """proceeds to the next prompt"""
-        return self.send_message(ussd_string=self.escape_characters(menu), type_="2")
+        return self.send_message(ussd_string=menu, type_="2")
 
     def end(self, menu: str, session: dict):
         """ends the ussd flow"""
-        return self.send_message(ussd_string=self.escape_characters(menu), type_="3")
+        return self.send_message(ussd_string=menu, type_="3")
 
     # noinspection PyMethodMayBeStatic
     def escape_characters(self, string: str):

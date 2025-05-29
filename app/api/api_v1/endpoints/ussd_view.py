@@ -39,6 +39,8 @@ from app.utils import (
     AirtelTigoSessionHandler,
     MtnSessionHandler,
     TelecelSessionHandler,
+    telecel_inbound,
+    telecel_outbound,
 )
 
 obj_graph = pinject.new_object_graph(
@@ -101,7 +103,39 @@ async def mtn_callback(
     return JSONResponse(content=response)
 
 
-@ussd_router.api_route("/telecel", methods=["GET", "POST"])
+@ussd_router.post(
+    "/telecel",
+    openapi_extra={
+        "requestBody": {
+            "content": {
+                "application/xml": {
+                    "schema": {
+                        "type": "object",
+                        "format": "xml",
+                        "xml": {"name": "ussdRequest"},
+                    },
+                    "example": telecel_inbound,
+                }
+            }
+        }
+    },
+    responses={
+        200: {
+            "description": "Example description",
+            "content": {
+                "application/xml": {
+                    "schema": {
+                        "type": "object",
+                        "format": "xml",
+                        "xml": {"name": "ussdResponse"},
+                    },
+                    "example": telecel_outbound,
+                },
+                "application/json": None,
+            },
+        }
+    },
+)
 async def telecel_callback(request=Depends(TelecelSessionHandler())):  # noqa
     """Handles post call from Telecel"""
     response = await ussd_controller.telecel(
