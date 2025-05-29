@@ -1,8 +1,11 @@
+import telnetlib
+
 from fastapi.logger import logger
 
-from app.core.exceptions import AppExceptionCase
+from app.core.exceptions import AppException, AppExceptionCase
 from app.repositories import UserRepository
 from app.services import NewgasService, RedisService
+from config import settings
 
 from .africa_talking_controller import AfricaTalkingController
 from .airtel_tigo_ussd_controller import AirtelTigoUssdController
@@ -124,3 +127,20 @@ class UssdController:
         """Handles any exception raised by the application"""
         logger.critical(f"{exception}")
         return controller.ussd_error(session_id, error_code)
+
+    # noinspection PyMethodMayBeStatic
+    def health_check(self) -> dict:
+        hosts = [
+            (settings.airtel_tigo_ussd_host, settings.airtel_tigo_ussd_port),
+            (settings.telecel_ussd_host, settings.telecel_ussd_port),
+            (settings.mtn_ussd_base_url, settings.mtn_ussd_port),
+        ]
+        for host, port in hosts:
+            try:
+                with telnetlib.Telnet(host, port, 10.0):
+                    print(f"TelnetConnectionSuccessful({host}:{port})")
+            except Exception as exc:
+                raise AppException.InternalServerException(
+                    error_message=f"TelnetConnectionError({host}:{port}, {exc})"
+                )
+        return {"status": "success"}
