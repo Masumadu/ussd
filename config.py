@@ -58,6 +58,7 @@ class BaseConfig(BaseSettings):
     # mtn ussd configuration
     mtn_ussd_base_url: str = ""
     mtn_ussd_app_key: str = ""
+    mtn_ussd_host: str = ""
     mtn_ussd_port: int = 443
     # Keycloak Server Configuration
     keycloak_client_id: str = ""

@@ -133,7 +133,7 @@ class UssdController:
         hosts = [
             (settings.airtel_tigo_ussd_host, settings.airtel_tigo_ussd_port),
             (settings.telecel_ussd_host, settings.telecel_ussd_port),
-            (settings.mtn_ussd_base_url, settings.mtn_ussd_port),
+            (settings.mtn_ussd_host, settings.mtn_ussd_port),
         ]
         for host, port in hosts:
             try:
