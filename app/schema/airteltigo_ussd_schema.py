@@ -5,7 +5,7 @@ from pydantic_xml import BaseXmlModel, element
 
 class InboundParam(BaseXmlModel):
     id: str = element()
-    value: str = element()
+    value: Optional[str] = element(default=None)
 
 
 class InboundDataSet(BaseXmlModel):
@@ -15,13 +15,13 @@ class InboundDataSet(BaseXmlModel):
 class AirtelTigoUssdInboundSchema(BaseXmlModel, tag="USSDDynMenuRequest"):
     requestId: str = element()
     msisdn: str = element()
-    sessionId: str = element()
+    timeStamp: str = element()
     starCode: str = element()
     keyWord: str = element()
     featureId: Optional[str] = element(default=None)
     dataSet: InboundDataSet = element()
     userData: str = element()
-    timeStamp: str = element()
+    sessionId: str = element()
 
 
 class OutboundTagSet(BaseXmlModel):

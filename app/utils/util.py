@@ -5,7 +5,7 @@ import time
 from xml.etree.ElementTree import ParseError
 
 from fastapi import Request
-from fastapi.logger import logger
+from loguru import logger
 from pydantic import ValidationError
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -28,7 +28,6 @@ class SessionHandler:
         self, request: Request, session_id: str, phone: str, user_input: str, **kwargs
     ):
         session = redis_instance.get(session_id)
-        # logger.error(f"users session {session}")
         local, international = validate_phone(phone)
         if not session:
             session = {
@@ -70,7 +69,7 @@ class AfricaTalkingSessionHandler(SessionHandler):
 class MtnSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         request_data = await request.json()
-        logger.error(f"mtn users request {request_data}")
+        logger.success(f"mtn users request {request_data}")
         phone_number = request_data.get("msisdn")
         session_id = request_data.get("sessionId")
         text = request_data.get("ussdString")
@@ -88,9 +87,9 @@ class TelecelSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         try:
             request_data = await request.body()
-            logger.error(f"telecel raw data: {request_data}")
+            logger.success(f"telecel raw data: {request_data}")
             request_data = TelecelUssdInboundSchema.from_xml(request_data).model_dump()
-            logger.info(f"telecel cleaned data: {request_data}")
+            logger.success(f"telecel cleaned data: {request_data}")
             phone_number = request_data.get("msisdn")
             session_id = request_data.get("sessionid")
             text = request_data.get("msg")
@@ -112,9 +111,10 @@ class AirtelTigoSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         try:
             request_data = await request.body()
+            request_data = request_data.strip()
             query_param = request.query_params
             path_param = request.path_params
-            logger.error(f"airtel tigo raw data: {request_data}")
+            logger.success(f"airtel tigo raw data: {request_data}")
             logger.error(f"airteltigo query param: {query_param}")
             logger.error(f"airteltigo path param: {path_param}")
             request_data = AirtelTigoUssdInboundSchema.from_xml(
