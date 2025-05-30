@@ -1,5 +1,4 @@
 import json
-import uuid
 from xml.etree.ElementTree import ParseError
 
 from fastapi import Request
@@ -8,7 +7,10 @@ from pydantic import ValidationError
 
 from app.constants import SESSION_EXPIRATION
 from app.core.exceptions import AppException
-from app.schema import TelecelUssdInboundSchema
+from app.schema import (
+    AirtelTigoUssdInboundSchema,
+    TelecelUssdInboundSchema,
+)
 from app.services import RedisService
 
 from .validator import validate_phone
@@ -111,14 +113,9 @@ class AirtelTigoSessionHandler(SessionHandler):
             logger.error(f"airtel tigo raw data: {request_data}")
             logger.error(f"airteltigo query param: {query_param}")
             logger.error(f"airteltigo path param: {path_param}")
-            # request_data = AirtelTigoUssdInboundSchema.from_xml(request_data).model_dump()
-            request_data = {
-                "userData": "815",
-                "msisdn": "233247059697",
-                "requestId": str(uuid.uuid4()),
-                "type": "1",
-                "starCode": "815",
-            }
+            request_data = AirtelTigoUssdInboundSchema.from_xml(
+                request_data
+            ).model_dump()
             logger.info(f"airtel tigo cleaned data: {request_data}")
             phone_number = request_data.get("msisdn")
             session_id = request_data.get("requestId")

@@ -371,7 +371,7 @@ class NewgasService:
             )
         except HTTPError as exc:
             raise AppException.InternalServerException(
-                error_message=f"NewgasError({exc})",
+                error_message=f"NewgasError({url}:{exc})",
                 error_code="EXT500",
                 context=get_error_context(
                     exc_class=get_full_class_name(exc),
@@ -379,7 +379,7 @@ class NewgasService:
                     method=inspect.currentframe().f_code.co_name,
                     calling_module=str(inspect.stack()[1]),
                     calling_method=inspect.currentframe().f_back.f_code.co_name,
-                    error=str(exc),
+                    error=f"{url}:{exc}",
                 ),
             )
 
