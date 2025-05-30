@@ -37,8 +37,6 @@ class BaseConfig(BaseSettings):
     default_mail_sender: str = ""
     default_mail_sender_address: str = ""
     default_mail_sender_password: str = ""
-    # AirtelTigo Integration
-    at_callback_url: str = ""
     # NewGas Services Integration
     auth_service_base_url: str = ""
     location_service_base_url: str = ""
@@ -52,6 +50,7 @@ class BaseConfig(BaseSettings):
     # airteltigo ussd configuration
     airtel_tigo_ussd_host: str = ""
     airtel_tigo_ussd_port: int = 2775
+    airtel_tigo_callback_url: str = ""
     # telecel ussd configuration
     telecel_ussd_host: str = ""
     telecel_ussd_port: int = 2775

@@ -27,7 +27,7 @@ class AirtelTigoUssdService(UssdServiceInterface):
                         id="1",
                         value=menu,
                         rspFlag=response,
-                        rspURL=settings.at_callback_url,
+                        rspURL=settings.airtel_tigo_callback_url,
                         default="1",
                         appendIndex="0",
                     )

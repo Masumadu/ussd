@@ -51,7 +51,7 @@ class SessionHandler:
 class AfricaTalkingSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         form = await request.form()
-        logger.error(f"africa-talking users request {form}")
+        logger.info(f"africa-talking users request {form}")
         session_id = form.get("sessionId")
         phone_number = form.get("phoneNumber")
         text = form.get("text")
@@ -69,7 +69,7 @@ class AfricaTalkingSessionHandler(SessionHandler):
 class MtnSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         request_data = await request.json()
-        logger.success(f"mtn users request {request_data}")
+        logger.info(f"mtn users request {request_data}")
         phone_number = request_data.get("msisdn")
         session_id = request_data.get("sessionId")
         text = request_data.get("ussdString")
@@ -87,9 +87,9 @@ class TelecelSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         try:
             request_data = await request.body()
-            logger.success(f"telecel raw data: {request_data}")
+            logger.info(f"telecel raw data: {request_data}")
             request_data = TelecelUssdInboundSchema.from_xml(request_data).model_dump()
-            logger.success(f"telecel cleaned data: {request_data}")
+            logger.info(f"telecel cleaned data: {request_data}")
             phone_number = request_data.get("msisdn")
             session_id = request_data.get("sessionid")
             text = request_data.get("msg")
@@ -111,12 +111,7 @@ class AirtelTigoSessionHandler(SessionHandler):
     async def __call__(self, request: Request):
         try:
             request_data = await request.body()
-            request_data = request_data.strip()
-            query_param = request.query_params
-            path_param = request.path_params
-            logger.success(f"airtel tigo raw data: {request_data}")
-            logger.error(f"airteltigo query param: {query_param}")
-            logger.error(f"airteltigo path param: {path_param}")
+            logger.info(f"airtel tigo raw data: {request_data}")
             request_data = AirtelTigoUssdInboundSchema.from_xml(
                 request_data
             ).model_dump()
@@ -144,7 +139,7 @@ class ProcessTimeMiddleware(BaseHTTPMiddleware):
         start = time.perf_counter()
         response = await call_next(request)
         duration = time.perf_counter() - start
-        print(f"RequestProcessTime({duration:.4f} seconds)")
+        logger.info(f"RequestProcessTime({duration:.4f} seconds)")
         return response
 
 
