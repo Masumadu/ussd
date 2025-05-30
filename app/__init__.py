@@ -20,7 +20,7 @@ from app.services import (
     MtnUssdService,
     RedisService,
 )
-from app.utils import BasicAuthMiddleware
+from app.utils import BasicAuthMiddleware, ProcessTimeMiddleware
 from config import settings
 
 dictConfig(log_config())
@@ -58,6 +58,7 @@ def register_middlewares(app: FastAPI):
         allow_headers=["*"],
     )
     app.add_middleware(BasicAuthMiddleware)
+    app.add_middleware(ProcessTimeMiddleware)
     return None
 
 

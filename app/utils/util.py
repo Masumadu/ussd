@@ -1,9 +1,13 @@
+import cProfile
 import json
+import pstats
+import time
 from xml.etree.ElementTree import ParseError
 
 from fastapi import Request
 from fastapi.logger import logger
 from pydantic import ValidationError
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.constants import SESSION_EXPIRATION
 from app.core.exceptions import AppException
@@ -118,7 +122,7 @@ class AirtelTigoSessionHandler(SessionHandler):
             ).model_dump()
             logger.info(f"airtel tigo cleaned data: {request_data}")
             phone_number = request_data.get("msisdn")
-            session_id = request_data.get("requestId")
+            session_id = request_data.get("sessionId")
             text = request_data.get("userData")
             return self.user_session(
                 request=request,
@@ -133,3 +137,31 @@ class AirtelTigoSessionHandler(SessionHandler):
             raise AppException.ValidationException(
                 error_message=f"ValidationError({exc})"
             )
+
+
+class ProcessTimeMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        start = time.perf_counter()
+        response = await call_next(request)
+        duration = time.perf_counter() - start
+        print(f"RequestProcessTime({duration:.4f} seconds)")
+        return response
+
+
+def profiler(report_name="profiler_report.prof", limit=10):
+    def report(func):
+        async def wrapper(self, *args, **kwargs):
+            with cProfile.Profile() as profile:
+                result = await func(self, *args, **kwargs)
+            # reminder: save profiling results to a file
+            profile.dump_stats(report_name)
+            # reminder: print profiling statistics to console
+            stats = pstats.Stats(report_name)
+            stats.strip_dirs()
+            stats.sort_stats("cumulative")
+            stats.print_stats(limit)
+            return result
+
+        return wrapper
+
+    return report

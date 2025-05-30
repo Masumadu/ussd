@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Optional
 
 from pydantic_xml import BaseXmlModel, element
 
@@ -18,7 +18,7 @@ class AirtelTigoUssdInboundSchema(BaseXmlModel, tag="USSDDynMenuRequest"):
     sessionId: str = element()
     starCode: str = element()
     keyWord: str = element()
-    featureId: str = element()
+    featureId: Optional[str] = element(default=None)
     dataSet: InboundDataSet = element()
     userData: str = element()
     timeStamp: str = element()
