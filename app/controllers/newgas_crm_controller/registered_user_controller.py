@@ -115,20 +115,11 @@ class RegisteredUserController(BaseMenuController):
     async def _home_option(self, session: dict, **kwargs):
         """Handles the input on the home menu"""
         selected_option = session.get("current_input")
-        session_id, newgas = session.get("id"), session.get("newgas")
+        session_id = session.get("id")
         session["handler"] = None
         if not session.get("base_option"):
             session["base_option"] = selected_option
         self.update_session(session_id=session_id, obj_in=session)
-        self.newgas_data(
-            session_id,
-            {
-                "active_order": await self.order_controller.get_active_order(
-                    phone=newgas.get("customer").get("customer_phone"),
-                    order=newgas.get("active_order"),
-                )
-            },
-        )
         return await self.menu_option(
             session=session, option=session.get("base_option") or selected_option
         )

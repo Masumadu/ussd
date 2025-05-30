@@ -39,6 +39,7 @@ from app.utils import (
     AirtelTigoSessionHandler,
     MtnSessionHandler,
     TelecelSessionHandler,
+    profiler,
     telecel_inbound,
     telecel_outbound,
 )
@@ -90,6 +91,7 @@ async def africa_talking_callback(
     return Response(content=response, media_type="text/plain", status_code=200)
 
 
+@profiler(limit=10)
 @ussd_router.post("/mtn")
 async def mtn_callback(
     payload: MtnUssdInboundSchema, request=Depends(MtnSessionHandler())  # noqa
@@ -155,6 +157,6 @@ async def airtel_tigo_callback(request=Depends(AirtelTigoSessionHandler())):  # 
     return Response(content=response, media_type="application/xml")
 
 
-@ussd_router.get("/health")
-def health_check():  # noqa
-    return ussd_controller.health_check()
+# @ussd_router.get("/health")
+# def health_check():  # noqa
+#     return ussd_controller.health_check()

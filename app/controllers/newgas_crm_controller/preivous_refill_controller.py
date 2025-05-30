@@ -27,13 +27,18 @@ class PreviousRefillController(BaseMenuController):
         self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
         self.init_flow(session=session, handler=session.get("handler"))
-        previous_order = session.get("newgas").get("previous_order")
+        newgas = session.get("newgas")
+        previous_order = newgas.get("previous_order")
         self.newgas_data(
             session_id=session_id,
             obj_in={
+                "active_order": await self.order_controller.get_active_order(
+                    phone=newgas.get("customer").get("customer_phone"),
+                    order=newgas.get("active_order"),
+                ),
                 "newgas_cylinder": await self.newgas_service.get_product_details(
                     product_ids=previous_order.get("product")
-                )
+                ),
             },
         )
         return await self.execute(session_id=session_id)

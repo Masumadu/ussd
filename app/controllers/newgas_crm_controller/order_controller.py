@@ -26,6 +26,16 @@ class OrderController(BaseMenuController):
         self.telco_ussd_service = telco_ussd_service
         session = self.get_session(session_id=session_id)
         self.init_flow(session=session, handler=session.get("handler"))
+        newgas = session.get("newgas")
+        self.newgas_data(
+            session_id,
+            {
+                "active_order": await self.get_active_order(
+                    phone=newgas.get("customer").get("customer_phone"),
+                    order=newgas.get("active_order"),
+                )
+            },
+        )
         return await self.execute(session_id=session_id)
 
     async def get_active_order(self, phone: str, order: dict):
