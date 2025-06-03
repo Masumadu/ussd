@@ -33,7 +33,7 @@ class AsyncHttpClientService:
             async with self._crm_lock:
                 if self._crm_client is None or self._crm_client.is_closed:
                     self._crm_client = await self._build_client(
-                        base_url=settings.newgas_crm_base_url,
+                        base_url=f"{settings.newgas_crm_base_url}/",
                         timeout=httpx.Timeout(
                             connect=5.0, read=30.0, write=15.0, pool=2.0
                         ),
@@ -51,7 +51,7 @@ class AsyncHttpClientService:
             async with self._map_lock:
                 if self._map_client is None or self._map_client.is_closed:
                     self._map_client = await self._build_client(
-                        base_url=settings.geographix_base_url,
+                        base_url=f"{settings.geographix_base_url}/",
                         timeout=httpx.Timeout(
                             connect=5.0, read=30.0, write=15.0, pool=2.0
                         ),

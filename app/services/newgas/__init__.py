@@ -1,1 +1,1 @@
-from .newgas_crm_service import NewgasService
+from .newgas_crm_service_pool import NewgasService
