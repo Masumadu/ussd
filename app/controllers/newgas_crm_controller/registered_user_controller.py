@@ -76,11 +76,11 @@ class RegisteredUserController(BaseMenuController):
             session_id,
             {"address": address, "deposits": newgas.get("customer").get("deposits")},
         )
-        data, proceed = self.registered_user_menu(session_id, session.get("newgas"))
+        msg, proceed = self.registered_user_menu(session_id, session.get("newgas"))
         menu_text = self.dynamic_menu_option(
             session_id=session.get("id"),
-            header=data.get("header"),
-            options=data.get("options"),
+            header=msg.get("header"),
+            options=msg.get("options"),
         )
         return (
             self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)

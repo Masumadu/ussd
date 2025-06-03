@@ -48,18 +48,15 @@ class NewRefillController(BaseMenuController):
         """Serves the home menu for back operations"""
         session_id, newgas = session.get("id"), session.get("newgas")
         self.stack_prompt(session_id=session_id, prompt="base_menu")
-        active_order = newgas.get("active_order")
-        if not active_order:
-            return await self._refill(session)
-        else:
+        active_order, address = newgas.get("active_order", {}), newgas.get("address")
+        if active_order.get("address_id") == address.get("id"):
             self.set_handler(session_id=session_id, method="_home_option")
-            data = self.registered_user_active_order(active_order.get("reference"))
+            msg = self.registered_user_active_order(active_order.get("reference"))
             menu_text = self.dynamic_menu_option(
-                session_id=session_id,
-                header=data.get("header"),
-                back=True,
+                session_id=session_id, header=msg.get("header"), back=True
             )
-        return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
+            return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
+        return await self._refill(session)
 
     async def _home_option(self, session: dict):
         """Handles the input on the home menu"""
@@ -137,13 +134,11 @@ class NewRefillController(BaseMenuController):
                 newgas_cylinder=refill
             )
             header, options = self.refill_controller.summary(products=newgas_cylinder)
+            msg = self.refill_cylinder_not_found(address.get("address_code"))
             menu_text, proceed = (
                 self.dynamic_menu_option(
                     session_id=session_id,
-                    header=header
-                    or self.refill_cylinder_not_found(address.get("address_code")).get(
-                        "header"
-                    ),
+                    header=header or msg.get("header"),
                     options=options,
                     back=True,
                 ),
@@ -151,8 +146,8 @@ class NewRefillController(BaseMenuController):
             )
             self.newgas_data(session.get("id"), {"newgas_cylinder": newgas_cylinder})
         else:
-            data = self.refill_cylinder_not_found(address.get("address_code"))
-            menu_text, proceed = data.get("header"), False
+            msg = self.refill_cylinder_not_found(address.get("address_code"))
+            menu_text, proceed = msg.get("header"), False
         return menu_text, proceed
 
     async def _refill_deposit_cylinders(self, session: dict):
@@ -167,7 +162,6 @@ class NewRefillController(BaseMenuController):
             )
             return await self._refill_deposit(session=session)
         elif selected_option == "0":
-            print(session)
             return await self.ussd_back(session_id=session_id, session=session)
         elif selected_option == "#":
             return self.ussd_next(session_id=session_id, prompt="_refill")
@@ -193,12 +187,10 @@ class NewRefillController(BaseMenuController):
         header, options = self.refill_controller.summary(
             products=newgas.get("newgas_cylinder"),
         )
+        msg = self.refill_cylinder_not_found(address.get("address_code"))
         menu_text = self.dynamic_menu_option(
             session_id=session_id,
-            header=header
-            or self.refill_cylinder_not_found(address.get("address_code")).get(
-                "header"
-            ),
+            header=header or msg.get("header"),
             options=options,
             back=True,
         )
@@ -224,8 +216,8 @@ class NewRefillController(BaseMenuController):
     async def _place_order(self, session: dict, cylinder: list):
         """Handles input on the payment gateway"""
         newgas_order = await self.order_controller.newgas_crm_order(session)
-        data = self.registered_user_order_details(newgas_order, cylinder)
+        msg = self.registered_user_order_details(newgas_order, cylinder)
         menu_text = self.dynamic_menu_option(
-            session_id=session.get("id"), header=data.get("header")
+            session_id=session.get("id"), header=msg.get("header")
         )
         return self.ussd_end(session_id=session.get("id"), menu=menu_text)

@@ -52,25 +52,21 @@ class OrderController(BaseMenuController):
         self.stack_prompt(session_id=session.get("id"), prompt="base_menu")
         session_id, newgas = session.get("id"), session.get("newgas")
         self.set_handler(session_id=session.get("id"), method="_home_option")
-        active_order = newgas.get("active_order")
-        if active_order:
-            data = self.registered_user_order_details(
-                active_order,
-                await self.newgas_service.get_product_details(
-                    product_ids=active_order.get("product")
-                ),
+        active_order, address = newgas.get("active_order", {}), newgas.get("address")
+        if active_order.get("address_id") == address.get("id"):
+            products = await self.newgas_service.get_product_details(
+                product_ids=active_order.get("product")
             )
+            msg = self.registered_user_order_details(active_order, products)
+            menu_text = self.dynamic_menu_option(
+                session_id=session_id, header=msg.get("header"), back=True
+            )
+        else:
             menu_text = self.dynamic_menu_option(
                 session_id=session_id,
-                header=data.get("header"),
+                header="No active order. Kindly place a new order. Thank You!",  # noqa
                 back=True,
             )
-            return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
-        menu_text = self.dynamic_menu_option(
-            session_id=session_id,
-            header="No active order. Kindly place a new order. Thank You!",  # noqa
-            back=True,
-        )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 
     async def _home_option(self, session: dict):
