@@ -1,5 +1,4 @@
 from app.core.service_interfaces import UssdServiceInterface
-from app.models import UserModel
 from app.services import NewgasService, RedisService
 
 from ..base_menu_controller import BaseMenuController
@@ -30,20 +29,17 @@ class RegisteredUserController(BaseMenuController):
         super().__init__(redis_service)
 
     async def start(
-        self, session_id: str, telco_ussd_service: UssdServiceInterface, user: UserModel
+        self, session_id: str, telco_ussd_service: UssdServiceInterface, user: dict
     ):
         """Serves the appropriate menu"""
-        session = self.update_session(
-            session_id=session_id, obj_in={"user_id": str(user.id), "phone": user.phone}
-        )
+        session = self.get_session(session_id)
         self.telco_ussd_service = telco_ussd_service
         self.init_flow(session=session, handler=session.get("handler"))
         self.newgas_data(
             session_id,
             {
-                "customer": await self.newgas_service.get_customer_data(user.phone),
                 "previous_order": await self.order_controller.get_previous_order(
-                    phone=user.phone,
+                    phone=user.get("customer_phone"),
                     order=session.get("newgas", {}).get("previous_order"),
                 ),
             },

@@ -80,7 +80,7 @@ class NewgasService:
             failure=[status.HTTP_404_NOT_FOUND],
         )
         loguru_logger.info(f"Lead{response.status_code, response.json()}")
-        return {**response.json(), "phone": phone}
+        return {**response.json(), "phone": phone, "is_verified": False}
 
     async def get_customer_data(self, phone: str) -> dict:
         """Verify users account in NewGas"""
@@ -97,19 +97,23 @@ class NewgasService:
             failure=[status.HTTP_404_NOT_FOUND],
         )
         loguru_logger.info(f"Customer{response.status_code, response.json()}")
-        return {**response.json(), "customer_phone": phone}
+        return {"customer_phone": phone, **response.json(), "is_verified": True}
 
     async def verify_account(self, phone: str):
         """Verifies user's availability in NewGas"""
         try:
             customer = await self.get_customer_data(phone)
-            return await self.update_or_create_user(
-                phone, customer.get("customer_id"), True
+            await self.update_or_create_user(
+                phone=phone, user_id=customer.get("customer_id"), is_verified=True
             )
+            return customer
         except AppException.BadRequestException:
             try:
                 lead = await self.get_lead_data(phone)
-                return await self.update_or_create_user(phone, lead.get("id"), False)
+                await self.update_or_create_user(
+                    phone=phone, user_id=lead.get("id"), is_verified=False
+                )
+                return lead
             except AppException.BadRequestException:
                 return None
 
@@ -160,6 +164,7 @@ class NewgasService:
             "reference": response_data.get("number"),
             "status": response_data.get("status"),
             "product": response_data.get("product_ids"),
+            "address_id": response_data.get("delivery_address").get("id"),
         }
 
     async def previous_refill_order(self, phone: str) -> dict:

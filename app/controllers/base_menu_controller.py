@@ -326,7 +326,7 @@ class BaseMenuController:
     def newgas_data(self, session_id: str, obj_in: dict):
         """update the user session newgas data"""
         session = self.get_session(session_id)
-        new_data = {"newgas": {**session.get("newgas"), **obj_in}}
+        new_data = {"newgas": {**session.get("newgas", {}), **obj_in}}
         return self.update_session(session_id, new_data)
 
     def stack_prompt(self, session_id: str, prompt: str):

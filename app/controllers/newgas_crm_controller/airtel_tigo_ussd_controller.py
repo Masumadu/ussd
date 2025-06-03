@@ -1,6 +1,5 @@
 from typing import Union
 
-from app.models import UserModel
 from app.services import AirtelTigoUssdService, RedisService
 
 from ..base_menu_controller import BaseMenuController
@@ -25,13 +24,14 @@ class AirtelTigoUssdController(BaseMenuController):
             redis_service=redis_service, telco_ussd_service=airtel_tigo_ussd_service
         )
 
-    async def start(self, session_id: str, user: Union[UserModel, None]):
+    async def start(self, session_id: str, user: Union[dict, None]):
         """Serves the appropriate menu for the ussd flow"""
         if not user:
             return await self.unregistered_user(session_id=session_id)
-        elif not user.is_kyc_completed:
-            return await self.unverified_user(session_id=session_id)
-        return await self.registered_user(session_id=session_id, user=user)
+        if user.get("is_verified"):
+            self.newgas_data(session_id, {"customer": user})
+            return await self.registered_user(session_id=session_id, user=user)
+        return await self.unverified_user(session_id=session_id)
 
     async def unregistered_user(self, session_id: str):
         """serves the menu for unregistered users"""
@@ -46,7 +46,7 @@ class AirtelTigoUssdController(BaseMenuController):
             session_id=session_id, telco_ussd_service=self.telco_ussd_service
         )
 
-    async def registered_user(self, session_id: str, user: UserModel):
+    async def registered_user(self, session_id: str, user: dict):
         """serves the menu for registered users"""
         return await self.registered_user_controller.start(
             session_id=session_id, telco_ussd_service=self.telco_ussd_service, user=user
