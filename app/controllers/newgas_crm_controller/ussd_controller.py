@@ -1,6 +1,7 @@
 import telnetlib
 
 from fastapi.logger import logger
+from loguru import logger as loguru_logger
 
 from app.core.exceptions import AppExceptionCase
 from app.repositories import UserRepository
@@ -125,7 +126,7 @@ class UssdController:
     # noinspection PyMethodMayBeStatic
     def raise_exc(self, exception, controller, session_id, error_code="SYS500"):
         """Handles any exception raised by the application"""
-        logger.critical(f"{exception}")
+        logger.critical(f"[!ALERT] {exception}")
         return controller.ussd_error(session_id, error_code)
 
     # noinspection PyMethodMayBeStatic
@@ -142,7 +143,7 @@ class UssdController:
         for provider, host, port in hosts:
             try:
                 with telnetlib.Telnet(host, port, 10.0):
-                    print(f"TelnetConnectionSuccessful({host}:{port})")
+                    loguru_logger.info(f"TelnetConnectionSuccessful({host}:{port})")
                     result[provider] = {"host": host, "port": port, "status": "success"}
             except Exception as exc:
                 logger.error(f"TelnetConnectionFailed({host}:{port}, {exc})")
