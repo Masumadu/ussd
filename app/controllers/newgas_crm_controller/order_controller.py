@@ -45,7 +45,7 @@ class OrderController(BaseMenuController):
                 return await self.newgas_service.active_order(phone=phone)
             return order
         except AppException.BadRequestException:
-            return False
+            return {}
 
     async def _home(self, session: dict, **kwargs):
         """Serves the home menu"""
