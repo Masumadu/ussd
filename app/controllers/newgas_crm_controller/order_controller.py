@@ -104,7 +104,7 @@ class OrderController(BaseMenuController):
         newgas_order = await self.newgas_service.place_order(data=newgas)
         await self.log_order(
             data={
-                "user_id": str(session.get("user_id")),
+                "user_id": newgas.get("customer").get("user_id"),
                 "newgas_order": str(newgas_order.get("order_id")),
             }
         )
