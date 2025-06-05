@@ -2,7 +2,7 @@ import inspect
 from collections import defaultdict
 from datetime import datetime, timezone
 from operator import itemgetter
-from typing import Dict, Optional, Union
+from typing import Dict, List, Optional, Union
 
 import httpx
 from fastapi import status
@@ -96,23 +96,29 @@ class NewgasService:
             success=status.HTTP_200_OK,
             failure=[status.HTTP_404_NOT_FOUND],
         )
-        loguru_logger.info(f"Customer{response.status_code, response.json()}")
-        return {"customer_phone": phone, **response.json(), "is_verified": True}
+        response_data = response.json()
+        loguru_logger.info(f"Customer{response.status_code, response_data}")
+        response_data["deposits"] = self.unique_deposits(
+            deposits=response_data.get("deposits")
+        )
+        return {"customer_phone": phone, **response_data, "is_verified": True}
 
     async def verify_account(self, phone: str):
         """Verifies user's availability in NewGas"""
         try:
             customer = await self.get_customer_data(phone)
-            await self.update_or_create_user(
+            result = await self.update_or_create_user(
                 phone=phone, user_id=customer.get("customer_id"), is_verified=True
             )
+            customer["user_id"] = str(result.id)
             return customer
         except AppException.BadRequestException:
             try:
                 lead = await self.get_lead_data(phone)
-                await self.update_or_create_user(
+                result = await self.update_or_create_user(
                     phone=phone, user_id=lead.get("id"), is_verified=False
                 )
+                lead["user_id"] = str(result.id)
                 return lead
             except AppException.BadRequestException:
                 return None
@@ -129,7 +135,7 @@ class NewgasService:
                     method="get",
                 )
                 response_data = response.json()
-            except Exception:
+            except Exception:  # noqa
                 response_data = {}
             area = response_data.get("data", {}).get("area")
             label = f"{area} ({digital_address})" if area else digital_address
@@ -142,6 +148,16 @@ class NewgasService:
             addresses.append(data)
         loguru_logger.info(f"Address({addresses})")
         return addresses, data_fields
+
+    # noinspection PyMethodMayBeStatic
+    def unique_deposits(self, deposits: List[dict]):
+        processed, unique_deposits = set(), []
+        for deposit in deposits:
+            key = (deposit.get("product_type"), deposit.get("product_size"))
+            if key not in processed:
+                processed.add(key)
+                unique_deposits.append(deposit)
+        return unique_deposits
 
     async def active_order(self, phone: str) -> dict:
         """Retrieve user's active order in NewGas system"""
@@ -414,5 +430,5 @@ class NewgasService:
         """Check status code and raise appropriate exception"""
         try:
             return response.json()
-        except Exception:
+        except Exception:  # noqa
             return response.content.decode("utf-8", errors="ignore")
