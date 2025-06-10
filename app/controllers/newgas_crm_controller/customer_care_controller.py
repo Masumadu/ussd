@@ -23,6 +23,6 @@ class CustomerCareController(BaseMenuController):
         """Serves the home menu"""
         menu_text = self.dynamic_menu_option(
             session_id=session.get("id"),
-            header=f"Thank you for contacting us! For support, please call {CUSTOMER_CARE}",
+            header=f"Thank you for contacting customer care\nKindly reach us on {CUSTOMER_CARE} (Monday to Friday 8:00 AM to 5:00 PM; Saturday 8:00 AM to 3:00 PM)",  # noqa
         )
         return self.ussd_end(session_id=session.get("id"), menu=menu_text)
