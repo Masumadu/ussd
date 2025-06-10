@@ -228,6 +228,7 @@ class BaseMenuController:
         )
         return paginated_menu
 
+    # noinspection PyMethodMayBeStatic
     def option_mapper(self, data: List[dict], data_fields: list):
         """maps the ussd options to their respective data"""
         mapper = {}
