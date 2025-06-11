@@ -127,7 +127,7 @@ class NewgasService:
         """Retrieve users account address in NewGas"""
         addresses, data_fields = [], []
         for address in customer_addresses:
-            digital_address = address.get("digital_address").upper()
+            digital_address = f"{address.get('digital_address')}".upper()
             try:
                 response: Response = await self.send_request(
                     http_client=await self.http_service.get_map_client(),
