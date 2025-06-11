@@ -127,18 +127,19 @@ class NewgasService:
         """Retrieve users account address in NewGas"""
         addresses, data_fields = [], []
         for address in customer_addresses:
-            digital_address = address.get("digital_address")
+            digital_address = address.get("digital_address").upper()
             try:
                 response: Response = await self.send_request(
                     http_client=await self.http_service.get_map_client(),
-                    url=f"searchbuildingbygpscode?ghanapost_code={digital_address}",  # noqa
+                    url=f"searchbuildingbygpscode/?ghanapost_code={digital_address}",  # noqa
                     method="get",
                 )
                 response_data = response.json()
-            except Exception:  # noqa
+            except Exception as exc:  # noqa
+                loguru_logger.error(f"GeographixError({exc})")
                 response_data = {}
             area = response_data.get("data", {}).get("area")
-            label = f"{area} ({digital_address})" if area else digital_address
+            label = f"{digital_address}({area})" if area else digital_address
             data = {
                 "id": address.get("id"),
                 "address_code": digital_address,

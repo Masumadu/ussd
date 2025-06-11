@@ -150,17 +150,14 @@ class BaseMenuController:
         header: str,
         options: List[Union[dict, str]] = None,
         back: bool = False,
+        transform: bool = True,
     ):
         """generate the menu for dynamic options"""
-        menu = []
-        if options:
-            for index, option in enumerate(options):
-                if isinstance(option, dict):
-                    menu.append(f"{index + 1}) {option.get('label').title()}")
-                else:
-                    menu.append(f"{index + 1}) {option.title()}")
-        if back:
-            menu.append("0) Back")
+        menu, options = [], options or []
+        for index, option in enumerate(options):
+            label = option.get("label") if isinstance(option, dict) else option
+            menu.append(f"{index + 1}) {label.title() if transform else label}")
+        menu.append("0) Back") if back else menu
         return self.paginated_menu(
             session_id=session_id, menu={"header": header, "options": menu}
         )

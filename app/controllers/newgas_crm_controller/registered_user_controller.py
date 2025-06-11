@@ -92,6 +92,7 @@ class RegisteredUserController(BaseMenuController):
             session_id=session_id,
             header="Welcome To NewGas!\nSelect delivery location:",
             options=addresses,
+            transform=False,
         )
         mapper = self.option_mapper(data=addresses, data_fields=data_fields)
         self.update_session(session_id, {"delivery_address_mapper": mapper})
