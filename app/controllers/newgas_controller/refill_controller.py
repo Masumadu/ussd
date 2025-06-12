@@ -28,7 +28,7 @@ class RefillController:
         for cylinder in cylinders:
             for key, value in cylinder.items():
                 data[key].append(value)
-        gas_cost = "|".join([f"GHS {item}" for item in data.get("gas_cost")])
-        label = "|".join(data.get("label"))
-        header = f"Cylinder: {label}\nGas Cost: {gas_cost}\nDelivery: GHS {delivery_cost}\nTotal: GHS {payable}\nDelivered in 24hrs"  # noqa
-        return header, ["Confirm Refill"]
+        gas_cost = ",".join([f"GHS {item}" for item in data.get("gas_cost")])
+        label = ",".join(data.get("label"))
+        header = f"Cylinder: {label}\nGas Cost: {gas_cost}\nDelivery: GHS {delivery_cost}\nTotal: GHS {payable}\nDelivered within 24hrs"  # noqa
+        return header, ["Confirm"]

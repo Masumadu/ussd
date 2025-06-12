@@ -49,19 +49,16 @@ class OrderController(BaseMenuController):
             order_items = self.newgas_service.order_item_products(
                 order_items=active_order.get("order_items")
             )
-            data = self.registered_user_order_details(
-                order=active_order, cylinders=order_items
-            )
+            msg = self.order_status(order=active_order, cylinders=order_items)
             menu_text = self.dynamic_menu_option(
                 session_id=session_id,
-                header=data.get("header"),
+                header=msg.get("header"),
                 back=True,
             )
             return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
+        msg = self.no_active_order()
         menu_text = self.dynamic_menu_option(
-            session_id=session_id,
-            header="You have no pending order.\n Thank You",
-            back=True,
+            session_id=session_id, header=msg.get("header"), back=True
         )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
 

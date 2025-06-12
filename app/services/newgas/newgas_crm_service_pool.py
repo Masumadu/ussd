@@ -127,23 +127,12 @@ class NewgasService:
         """Retrieve users account address in NewGas"""
         addresses, data_fields = [], []
         for address in customer_addresses:
-            digital_address = f"{address.get('digital_address')}".upper()
-            try:
-                response: Response = await self.send_request(
-                    http_client=await self.http_service.get_map_client(),
-                    url=f"searchbuildingbygpscode/?ghanapost_code={digital_address}",  # noqa
-                    method="get",
-                )
-                response_data = response.json()
-            except Exception as exc:  # noqa
-                loguru_logger.error(f"GeographixError({exc})")
-                response_data = {}
-            area = response_data.get("data", {}).get("area")
-            label = f"{digital_address}({area})" if area else digital_address
+            digital_address = self._is_set(address.get("digital_address")).upper()
+            area = self._is_set(address.get("area")).title()
             data = {
                 "id": address.get("id"),
                 "address_code": digital_address,
-                "label": f"{label}",
+                "label": f"{digital_address}({area})" if area else digital_address,
             }
             data_fields = list(data.keys())
             addresses.append(data)
@@ -433,3 +422,9 @@ class NewgasService:
             return response.json()
         except Exception:  # noqa
             return response.content.decode("utf-8", errors="ignore")
+
+    # noinspection PyMethodMayBeStatic
+    def _is_set(self, value):
+        if value is False:
+            return ""
+        return f"{value}"

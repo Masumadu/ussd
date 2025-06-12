@@ -1,4 +1,3 @@
-from app import constants
 from app.core.service_interfaces import UssdServiceInterface
 from app.repositories import UserRepository
 from app.services import RedisService
@@ -23,8 +22,8 @@ class CustomerCareController(BaseMenuController):
 
     def _home(self, session: dict):
         """Serves the home menu"""
+        msg = self.customer_support()
         menu_text = self.dynamic_menu_option(
-            session_id=session.get("id"),
-            header=f"Thank you for contacting customer care\nKindly reach us on {constants.CUSTOMER_CARE} (Mon-Fri 8AM to 5PM; Sat 8AM to 3PM)",  # noqa
+            session_id=session.get("id"), header=msg.get("header")
         )
         return self.ussd_end(session_id=session.get("id"), menu=menu_text)

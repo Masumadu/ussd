@@ -40,7 +40,6 @@ class UssdController:
         except AppExceptionCase as exc:
             return self.raise_exc(
                 exception=exc,
-                error_code=exc.error_code,
                 controller=self.africa_talking_controller,
                 session_id=session_id,
             )
@@ -63,7 +62,6 @@ class UssdController:
         except AppExceptionCase as exc:
             return self.raise_exc(
                 exception=exc,
-                error_code=exc.error_code,
                 controller=self.mtn_ussd_controller,
                 session_id=session_id,
             )
@@ -86,7 +84,6 @@ class UssdController:
         except AppExceptionCase as exc:
             return self.raise_exc(
                 exception=exc,
-                error_code=exc.error_code,
                 controller=self.telecel_ussd_controller,
                 session_id=session_id,
             )
@@ -106,7 +103,6 @@ class UssdController:
         except AppExceptionCase as exc:
             return self.raise_exc(
                 exception=exc,
-                error_code=exc.error_code,
                 controller=self.airtel_tigo_ussd_controller,
                 session_id=session_id,
             )
@@ -118,7 +114,7 @@ class UssdController:
             )
 
     # noinspection PyMethodMayBeStatic
-    def raise_exc(self, exception, controller, session_id, error_code="SYS500"):
+    def raise_exc(self, exception, controller, session_id):
         """Handles any exception raised by the application"""
         logger.critical(f"{exception}")
-        return controller.ussd_error(session_id, error_code)
+        return controller.ussd_error(session_id)

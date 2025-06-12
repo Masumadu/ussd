@@ -47,9 +47,9 @@ class UnregisteredUserController(BaseMenuController):
 
     def _register_user(self, session: dict):
         self._create_lead(session)
-        data = self.registered_lead_menu()
+        msg = self.unverified()
         menu_text = self.dynamic_menu_option(
-            session_id=session.get("id"), header=data.get("header")
+            session_id=session.get("id"), header=msg.get("header")
         )
         return self.ussd_end(session_id=session.get("id"), menu=menu_text)
 
@@ -68,8 +68,8 @@ class UnregisteredUserController(BaseMenuController):
 
     def _review(self, session: dict, **kwargs):
         """Serves the menu for unverified users"""
-        data = self.unverified_user_menu()
+        msg = self.unverified()
         menu_text = self.dynamic_menu_option(
-            session_id=session.get("id"), header=data.get("header")
+            session_id=session.get("id"), header=msg.get("header")
         )
         return self.ussd_end(session_id=session.get("id"), menu=menu_text)

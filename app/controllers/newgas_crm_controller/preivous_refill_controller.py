@@ -50,7 +50,7 @@ class PreviousRefillController(BaseMenuController):
         self.set_handler(session_id=session_id, method="_home_option")
         active_order, address = newgas.get("active_order", {}), newgas.get("address")
         if active_order.get("address_id") == address.get("id"):
-            msg = self.registered_user_active_order(active_order.get("reference"))
+            msg = self.active_order(active_order.get("reference"))
             menu_text = self.dynamic_menu_option(
                 session_id=session_id,
                 header=msg.get("header"),
@@ -60,7 +60,7 @@ class PreviousRefillController(BaseMenuController):
             header, options = self.refill_controller.summary(
                 products=newgas.get("newgas_cylinder")
             )
-            msg = self.refill_cylinder_not_found(address.get("address_code"))
+            msg = self.cylinder_not_found(address.get("address_code"))
             menu_text = self.dynamic_menu_option(
                 session_id=session_id,
                 header=header or msg.get("header"),
@@ -85,7 +85,7 @@ class PreviousRefillController(BaseMenuController):
     async def _place_order(self, session: dict, cylinder: list):
         """Handles input on the payment gateway"""
         newgas_order = await self.order_controller.newgas_crm_order(session)
-        msg = self.registered_user_order_details(newgas_order, cylinder)
+        msg = self.order_status(newgas_order, cylinder)
         menu_text = self.dynamic_menu_option(
             session_id=session.get("id"), header=msg.get("header")
         )

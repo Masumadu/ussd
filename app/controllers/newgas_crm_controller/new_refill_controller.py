@@ -51,7 +51,7 @@ class NewRefillController(BaseMenuController):
         active_order, address = newgas.get("active_order", {}), newgas.get("address")
         if active_order.get("address_id") == address.get("id"):
             self.set_handler(session_id=session_id, method="_home_option")
-            msg = self.registered_user_active_order(active_order.get("reference"))
+            msg = self.active_order(active_order.get("reference"))
             menu_text = self.dynamic_menu_option(
                 session_id=session_id, header=msg.get("header"), back=True
             )
@@ -90,10 +90,10 @@ class NewRefillController(BaseMenuController):
                 deposit_fields=deposit_fields,
             )
         else:
+            msg = self.deposit_cylinder_not_found()
             menu_text, proceed = (
                 self.dynamic_menu_option(
-                    session_id=session_id,
-                    header="Cylinder for your deposit not available now. Check back later. Thank You!",  # noqa
+                    session_id=session_id, header=msg.get("header")
                 ),
                 False,
             )
@@ -110,10 +110,11 @@ class NewRefillController(BaseMenuController):
         self.set_handler(
             session_id=session.get("id"), method="_refill_deposit_cylinders"
         )
+        msg = self.multiple_cylinder()
         menu_text, proceed = (
             self.dynamic_menu_option(
                 session_id=session.get("id"),
-                header="Select Refill Size:",
+                header=msg.get("header"),
                 options=deposits,
                 back=True,
             ),
@@ -134,7 +135,7 @@ class NewRefillController(BaseMenuController):
                 newgas_cylinder=refill
             )
             header, options = self.refill_controller.summary(products=newgas_cylinder)
-            msg = self.refill_cylinder_not_found(address.get("address_code"))
+            msg = self.cylinder_not_found(address.get("address_code"))
             menu_text, proceed = (
                 self.dynamic_menu_option(
                     session_id=session_id,
@@ -146,7 +147,7 @@ class NewRefillController(BaseMenuController):
             )
             self.newgas_data(session.get("id"), {"newgas_cylinder": newgas_cylinder})
         else:
-            msg = self.refill_cylinder_not_found(address.get("address_code"))
+            msg = self.cylinder_not_found(address.get("address_code"))
             menu_text, proceed = msg.get("header"), False
         return menu_text, proceed
 
@@ -187,7 +188,7 @@ class NewRefillController(BaseMenuController):
         header, options = self.refill_controller.summary(
             products=newgas.get("newgas_cylinder"),
         )
-        msg = self.refill_cylinder_not_found(address.get("address_code"))
+        msg = self.cylinder_not_found(address.get("address_code"))
         menu_text = self.dynamic_menu_option(
             session_id=session_id,
             header=header or msg.get("header"),
@@ -216,7 +217,7 @@ class NewRefillController(BaseMenuController):
     async def _place_order(self, session: dict, cylinder: list):
         """Handles input on the payment gateway"""
         newgas_order = await self.order_controller.newgas_crm_order(session)
-        msg = self.registered_user_order_details(newgas_order, cylinder)
+        msg = self.order_status(newgas_order, cylinder)
         menu_text = self.dynamic_menu_option(
             session_id=session.get("id"), header=msg.get("header")
         )
