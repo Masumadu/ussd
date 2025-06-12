@@ -52,10 +52,10 @@ class NewRefillController(BaseMenuController):
             return self._refill(session)
         else:
             self.set_handler(session_id=session_id, method="_home_option")
-            data = self.registered_user_active_order(active_order.get("reference"))
+            msg = self.active_order(active_order.get("reference"))
             menu_text = self.dynamic_menu_option(
                 session_id=session_id,
-                header=data.get("header"),
+                header=msg.get("header"),
                 back=True,
             )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
@@ -86,17 +86,16 @@ class NewRefillController(BaseMenuController):
                     deposit_fields=data_fields,
                 )
             return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)
-        data = self.refill_cylinder_not_found(
-            gp_address=newgas.get("address").get("label")
-        )
-        return self.ussd_end(menu=data.get("header"), session_id=session_id)
+        msg = self.cylinder_not_found(gp_address=newgas.get("address").get("label"))
+        return self.ussd_end(menu=msg.get("header"), session_id=session_id)
 
     def _multiple_refill(self, session: dict, deposits: list, deposit_fields: list):
         """Serves the menu for multiple deposit refill"""
         self.set_handler(session_id=session.get("id"), method="_refill_cylinders")
+        msg = self.multiple_cylinder()
         menu_text = self.dynamic_menu_option(
             session_id=session.get("id"),
-            header="Please select which size to refill",
+            header=msg.get("header"),
             options=deposits,
             back=True,
         )
@@ -142,9 +141,7 @@ class NewRefillController(BaseMenuController):
         session_id, newgas = session.get("id"), session.get("newgas")
         if selected_option == "1":
             order = self.order_controller.confirm_order(newgas_data=newgas)
-            data = self.registered_user_order_details(
-                order=order, cylinders=[newgas.get("cylinder")]
-            )
+            data = self.order_status(order=order, cylinders=[newgas.get("cylinder")])
             menu_text = self.dynamic_menu_option(
                 session_id=session.get("id"), header=data.get("header")
             )

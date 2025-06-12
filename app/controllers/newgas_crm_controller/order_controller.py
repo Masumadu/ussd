@@ -57,14 +57,15 @@ class OrderController(BaseMenuController):
             products = await self.newgas_service.get_product_details(
                 product_ids=active_order.get("product")
             )
-            msg = self.registered_user_order_details(active_order, products)
+            msg = self.order_status(active_order, products)
             menu_text = self.dynamic_menu_option(
                 session_id=session_id, header=msg.get("header"), back=True
             )
         else:
+            msg = self.no_active_order()
             menu_text = self.dynamic_menu_option(
                 session_id=session_id,
-                header="No active order. Kindly place a new order. Thank You!",  # noqa
+                header=msg.get("header"),
                 back=True,
             )
         return self.ussd_proceed(menu=menu_text, session_id=session_id, **kwargs)

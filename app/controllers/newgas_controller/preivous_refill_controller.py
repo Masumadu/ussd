@@ -47,7 +47,7 @@ class PreviousRefillController(BaseMenuController):
                 back=True,
             )
         else:
-            data = self.registered_user_active_order(active_order.get("reference"))
+            data = self.active_order(active_order.get("reference"))
             menu_text = self.dynamic_menu_option(
                 session_id=session_id,
                 header=data.get("header"),
@@ -61,7 +61,7 @@ class PreviousRefillController(BaseMenuController):
         session_id, newgas = session.get("id"), session.get("newgas")
         if selected_option == "1":
             order = self.order_controller.confirm_order(newgas_data=newgas)
-            data = self.registered_user_order_details(
+            data = self.order_status(
                 order=order, cylinders=[newgas.get("order").get("order_items")]
             )
             menu_text = self.dynamic_menu_option(

@@ -88,9 +88,10 @@ class RegisteredUserController(BaseMenuController):
         """Serves the home menu"""
         session_id, addresses, data_fields = session.get("id"), addresses, fields
         self.set_handler(method="_multiple_address_option", session_id=session_id)
+        msg = self.multiple_address()
         menu_text = self.dynamic_menu_option(
             session_id=session_id,
-            header="Welcome To NewGas!\nSelect delivery location:",
+            header=msg.get("header"),
             options=addresses,
             transform=False,
         )

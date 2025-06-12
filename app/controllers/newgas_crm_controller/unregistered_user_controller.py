@@ -47,7 +47,7 @@ class UnregisteredUserController(BaseMenuController):
 
     async def _register_user(self, session: dict):
         await self._create_lead(session)
-        msg = self.unverified_user_menu()
+        msg = self.unverified()
         menu_text = self.dynamic_menu_option(
             session_id=session.get("id"), header=msg.get("header")
         )
@@ -66,7 +66,7 @@ class UnregisteredUserController(BaseMenuController):
 
     async def _review(self, session: dict, **kwargs):
         """Serves the menu for unverified users"""
-        msg = self.unverified_user_menu()
+        msg = self.unverified()
         menu_text = self.dynamic_menu_option(
             session_id=session.get("id"), header=msg.get("header")
         )
