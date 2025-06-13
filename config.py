@@ -16,6 +16,7 @@ class BaseConfig(BaseSettings):
     app_root: str = str(Path(__file__).parent)
     maintainer_mail_address: str = ""
     http_timeout: int = 10
+    health_check: str = ""
     # Postgres Database Configuration
     db_host: str = ""
     db_user: str = ""
@@ -48,17 +49,10 @@ class BaseConfig(BaseSettings):
     # Geographix Integration
     geographix_base_url: str = ""
     # airteltigo ussd configuration
-    airtel_tigo_ussd_host: str = ""
-    airtel_tigo_ussd_port: int = 2775
     airtel_tigo_callback_url: str = ""
-    # telecel ussd configuration
-    telecel_ussd_host: str = ""
-    telecel_ussd_port: int = 2775
     # mtn ussd configuration
     mtn_ussd_base_url: str = ""
     mtn_ussd_app_key: str = ""
-    mtn_ussd_host: str = ""
-    mtn_ussd_port: int = 443
     # Keycloak Server Configuration
     keycloak_client_id: str = ""
     keycloak_client_secret: str = ""

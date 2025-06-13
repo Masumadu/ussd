@@ -18,6 +18,6 @@ def validate_phone(phone_number: str):
     international_format = re.fullmatch("|".join(split_regex[2:]), phone_number)
     if not local_format and not international_format:
         raise AppException.ValidationException("invalid phone number format")
-    international = re.sub(r"(^0)|(^233)", "+233", phone_number)
+    international = re.sub(r"(^0)|(^\+233)", "233", phone_number)
     local = re.sub(r"^\+?233", "0", phone_number)
     return local, international

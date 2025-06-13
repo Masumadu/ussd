@@ -157,6 +157,6 @@ async def airtel_tigo_callback(request=Depends(AirtelTigoSessionHandler())):  # 
     return Response(content=response, media_type="application/xml")
 
 
-# @ussd_router.get("/health")
-# def health_check():  # noqa
-#     return ussd_controller.health_check()
+@ussd_router.get("/health")
+def health_check():  # noqa
+    return ussd_controller.health_check()
