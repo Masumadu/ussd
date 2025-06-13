@@ -54,7 +54,7 @@ class BaseMenuController:
     def unregistered_user_menu(self, phone_number) -> dict:
         """serves menu for unregistered users"""
         return {
-            "header": f"Welcome to Newgas!\nPlease confirm your phone number to get started: {phone_number}.",  # noqa
+            "header": f"Welcome to Newgas!\nPlease confirm your phone number to get started: +{phone_number}.",  # noqa
             "options": ["Confirm"],
         }
 

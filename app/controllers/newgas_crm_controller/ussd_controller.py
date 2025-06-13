@@ -34,6 +34,7 @@ class UssdController:
         self.airtel_tigo_ussd_controller = airtel_tigo_ussd_controller
         self.telecel_ussd_controller = telecel_ussd_controller
         self.africa_talking_controller = africa_talking_controller
+        self.hosts = settings.health_check
 
     async def africa_talking(self, session_id: str, phone: str):
         """Handles ussd calls from africa talking users"""
@@ -128,20 +129,14 @@ class UssdController:
     # noinspection PyMethodMayBeStatic
     def health_check(self) -> dict:
         hosts, result = [
-            (
-                "airteltigo",
-                settings.airtel_tigo_ussd_host,
-                settings.airtel_tigo_ussd_port,
-            ),
-            ("telecel", settings.telecel_ussd_host, settings.telecel_ussd_port),
-            ("mtn", settings.mtn_ussd_host, settings.mtn_ussd_port),
+            tuple(item.strip("()").split(",")) for item in self.hosts.split("|")
         ], {}
-        for provider, host, port in hosts:
+        for provider, ip, port in hosts:
             try:
-                with telnetlib.Telnet(host, port, 10.0):
-                    loguru_logger.info(f"TelnetConnectionSuccessful({host}:{port})")
-                    result[provider] = {"host": host, "port": port, "status": "success"}
+                with telnetlib.Telnet(ip, int(port), 10.0):
+                    loguru_logger.info(f"TelnetConnectionSuccessful({ip}:{port})")
+                    result[provider] = {"host": ip, "port": port, "status": "success"}
             except Exception as exc:
-                logger.error(f"TelnetConnectionFailed({host}:{port}, {exc})")
-                result[provider] = {"host": host, "port": port, "status": "failed"}
-        return {"status": "success", "data": result}
+                logger.error(f"TelnetConnectionFailed({ip}:{port}, {exc})")
+                result[provider] = {"host": ip, "port": port, "status": "failed"}
+        return result
