@@ -165,7 +165,7 @@ class BaseMenuController:
     # noinspection PyMethodMayBeStatic
     def multiple_address(self) -> dict:
         """serves the menu for registered but unverified users"""
-        return {"header": "Welcome to Newgas!\nChoose delivery address:"}
+        return {"header": "Welcome to Newgas!\nPlease choose delivery address:"}
 
     # noinspection PyMethodMayBeStatic
     def dynamic_menu_option(
