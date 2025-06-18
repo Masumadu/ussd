@@ -3,7 +3,11 @@ import re
 from collections import defaultdict
 from typing import List, Union
 
-from app.constants import CUSTOMER_CARE, SESSION_EXPIRATION
+from app.constants import (
+    CUSTOMER_CARE,
+    CUSTOMER_CARE_HOURS,
+    SESSION_EXPIRATION,
+)
 from app.core.service_interfaces import UssdServiceInterface
 from app.services import RedisService
 
@@ -102,7 +106,7 @@ class BaseMenuController:
     def unverified(self) -> dict:
         """serves the menu for registered but unverified users"""
         return {
-            "header": f"Onboarding in progress. One of our agent will call you shortly. If you don't hear from us within 24hrs, please call {CUSTOMER_CARE}.",  # noqa
+            "header": f"Onboarding in progress. An agent will call you shortly. If you don't hear from us within 24hrs, please call {CUSTOMER_CARE} {CUSTOMER_CARE_HOURS}.",  # noqa
         }
 
     # noinspection PyMethodMayBeStatic
@@ -142,7 +146,7 @@ class BaseMenuController:
     def customer_support(self) -> dict:
         """serves the menu for registered but unverified users"""
         return {
-            "header": f"Thank you for contacting customer care. For assistance, please call {CUSTOMER_CARE} (Mon-Fri: 8AM - 5PM, Sat: 8AM - 3PM)",  # noqa
+            "header": f"Thank you for contacting customer care. For assistance, please call {CUSTOMER_CARE} {CUSTOMER_CARE_HOURS}",  # noqa
         }
 
     # noinspection PyMethodMayBeStatic
