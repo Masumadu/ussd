@@ -106,7 +106,7 @@ class BaseMenuController:
     def unverified(self) -> dict:
         """serves the menu for registered but unverified users"""
         return {
-            "header": f"Onboarding in progress. An agent will call you shortly. If you don't hear from us within 24hrs, please call {CUSTOMER_CARE} {CUSTOMER_CARE_HOURS}.",  # noqa
+            "header": f"Onboarding in progress. An agent will call shortly. If no call within 24hrs, please call {CUSTOMER_CARE} {CUSTOMER_CARE_HOURS}.",  # noqa
         }
 
     # noinspection PyMethodMayBeStatic
