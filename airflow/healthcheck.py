@@ -15,7 +15,7 @@ recipients = notification_recipients.split("|")
 def healthcheck(task, **kwargs):
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     failure = []
-    with httpx.Client() as client:
+    with httpx.Client(verify=False) as client:
         try:
             response = client.get(ussd_healthcheck_endpoint, headers=headers)
             if response.status_code == 200:
@@ -71,8 +71,9 @@ with DAG(
     notify = EmailOperator(
         task_id="healthcheck_notification",
         to=recipients,
-        subject="USSD Connection Down Alert",
+        subject="Ussd Connection Healthcheck",
         html_content=template_message,
+        trigger_rule="all_failed",
     )
 
     check >> notify
