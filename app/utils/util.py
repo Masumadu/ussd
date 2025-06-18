@@ -78,7 +78,7 @@ class MtnSessionHandler(SessionHandler):
             session_id=session_id,
             phone=phone_number,
             user_input=text,
-            character_limit=170,
+            character_limit=135,
             message_type=request_data.get("messageType"),
         )
 
