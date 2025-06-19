@@ -68,7 +68,7 @@ class BaseMenuController:
         previous_order = newgas.get("previous_order")
         customer_deposits = newgas.get("deposits")
         if customer_deposits:
-            if previous_order:
+            if previous_order and previous_order.get("product") < 4:
                 if len(customer_deposits) > 1:
                     return self.multiple_deposit(session_id)
                 return self.single_deposit(session_id)
