@@ -113,7 +113,7 @@ class BaseMenuController:
     def no_deposit(self) -> tuple:
         """serves the menu for registered but unverified users"""
         return {
-            "header": f"No deposit found. Please call {CUSTOMER_CARE} to make a deposit and complete your order. Thank you.",  # noqa
+            "header": f"No deposit found. Please call {CUSTOMER_CARE} {CUSTOMER_CARE_HOURS} to make a deposit and complete your order. Thank you.",  # noqa
         }, False
 
     # noinspection PyMethodMayBeStatic
@@ -139,7 +139,7 @@ class BaseMenuController:
     def cylinder_not_found(self, gp_address: str) -> dict:
         """serves the menu for registered but unverified users"""
         return {
-            "header": f"Cylinder not found for address: {gp_address}. Please call {CUSTOMER_CARE} to place your order. Thank you."  # noqa
+            "header": f"No cylinder found. Please call {CUSTOMER_CARE} {CUSTOMER_CARE_HOURS} to place your order. Thank you."  # noqa
         }
 
     # noinspection PyMethodMayBeStatic
@@ -231,7 +231,7 @@ class BaseMenuController:
                 menu_characters += "\n#) Next"
             self.update_session(
                 session_id=session_id,
-                obj_in={"next": {**next_, **session.get("next", {})}},
+                obj_in={"next": {**session.get("next", {}), **next_}},
             )
         else:
             self.update_session(session_id, obj_in={"next": None})

@@ -78,7 +78,7 @@ class PreviousRefillController(BaseMenuController):
             return await self._place_order(session, newgas.get("newgas_cylinder"))
         elif selected_option == "0":
             return await self.ussd_back(session_id=session_id, session=session)
-        elif selected_option == "#":
+        elif selected_option == "#" and session.get("next"):
             return self.ussd_next(session_id=session_id, prompt="_home")
         return await self.ussd_retry(session_id=session_id, prompt="_home")
 

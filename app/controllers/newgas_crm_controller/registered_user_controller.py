@@ -106,7 +106,7 @@ class RegisteredUserController(BaseMenuController):
         mapper = session.get("delivery_address_mapper")
         if selected_option in mapper:
             return self._single_address(session, mapper.get(selected_option))
-        elif selected_option == "#":
+        elif selected_option == "#" and session.get("next"):
             return self.ussd_next(session_id=session_id, prompt="_home")
         return await self.ussd_retry(session_id=session_id, prompt="_home")
 
