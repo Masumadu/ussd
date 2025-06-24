@@ -146,14 +146,14 @@ class BaseMenuController:
     def customer_support(self) -> dict:
         """serves the menu for registered but unverified users"""
         return {
-            "header": f"Thank you for contacting customer care. For assistance, please call {CUSTOMER_CARE} {CUSTOMER_CARE_HOURS}",  # noqa
+            "header": f"Thank you for contacting customer care. For assistance, please call {CUSTOMER_CARE} {CUSTOMER_CARE_HOURS}.",  # noqa
         }
 
     # noinspection PyMethodMayBeStatic
     def deposit_cylinder_not_found(self) -> dict:
         """serves the menu for registered but unverified users"""
         return {
-            "header": f"Cylinder for your deposit not available at the moment. Please call {CUSTOMER_CARE} to place your order or check back later. Thank You",  # noqa
+            "header": f"Cylinder for your deposit not available at the moment. Please call {CUSTOMER_CARE} to place your order or check back later. Thank You.",  # noqa
         }
 
     # noinspection PyMethodMayBeStatic
@@ -286,7 +286,7 @@ class BaseMenuController:
         self.update_session(session_id, {"next": {}})
         menu_text = self.dynamic_menu_option(
             session_id=session_id,
-            header=f"Sorry, we're unable to process your request right now, please try again later or call {CUSTOMER_CARE} for assistance.",  # noqa
+            header=f"Sorry, we're unable to process your request right now, please try again later or call {CUSTOMER_CARE} {CUSTOMER_CARE_HOURS} for support",  # noqa
         )
         return self.ussd_end(menu=menu_text, session_id=session_id)
 
