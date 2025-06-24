@@ -12,7 +12,7 @@ MENU_PER_PROMPT = 5
 SESSION_EXPIRATION = 60 * 10
 PRODUCT_TYPES = ["steel", "composite"]
 CUSTOMER_CARE = "0302428877"
-CUSTOMER_CARE_HOURS = "(Mon-Fri: 8AM - 5PM, Sat: 8AM - 3PM)"
+CUSTOMER_CARE_HOURS = "(Mon-Fri: 8AM-5PM, Sat: 8AM-3PM)"
 
 
 class SortResultEnum(enum.Enum):
