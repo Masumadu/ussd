@@ -195,9 +195,9 @@ class BaseMenuController:
         msg_characters, header = "", header or ""
         word_split = header.split(" ")
         for index, word in enumerate(word_split):
-            new_message = msg_characters + word + " "
+            new_message = msg_characters + word
             if len(new_message) <= limit:
-                msg_characters = new_message
+                msg_characters = f"{new_message} "
             else:
                 next_characters = " ".join(word_split[index:])
                 msg_characters = self.next_menu(
@@ -286,7 +286,7 @@ class BaseMenuController:
         self.update_session(session_id, {"next": {}})
         menu_text = self.dynamic_menu_option(
             session_id=session_id,
-            header=f"Sorry, we're unable to process your request right now, please try again later or call {CUSTOMER_CARE} {CUSTOMER_CARE_HOURS} for support",  # noqa
+            header=f"Sorry, we can't process your request right now, please try again later or call {CUSTOMER_CARE} {CUSTOMER_CARE_HOURS} for support.",  # noqa
         )
         return self.ussd_end(menu=menu_text, session_id=session_id)
 
