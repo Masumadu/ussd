@@ -196,8 +196,9 @@ class BaseMenuController:
         msg_characters, header = "", header or ""
         word_split = header.split(" ")
         for index, word in enumerate(word_split):
-            if len(msg_characters) < limit:
-                msg_characters = msg_characters + word + " "
+            new_message = msg_characters + word + " "
+            if len(new_message) <= limit:
+                msg_characters = new_message
             else:
                 next_characters = " ".join(word_split[index:])
                 msg_characters = self.next_menu(
