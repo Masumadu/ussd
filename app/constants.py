@@ -16,10 +16,6 @@ CUSTOMER_CARE_HOURS = "(Mon-Fri: 8AM - 5PM, Sat: 8AM - 3PM)"
 
 
 class SortResultEnum(enum.Enum):
-    """
-    Enum values for performing sort on results
-    """
-
     asc = "asc"
     desc = "desc"
 
