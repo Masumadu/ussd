@@ -11,6 +11,8 @@ class CacheServiceInterface(metaclass=abc.ABCMeta):
             and callable(subclass.get)
             and hasattr(subclass, "delete")
             and callable(subclass.delete)
+            and hasattr(subclass, "get_client")
+            and callable(subclass.get_client)
         )
 
     @abc.abstractmethod
@@ -35,5 +37,12 @@ class CacheServiceInterface(metaclass=abc.ABCMeta):
         """
         :param key: key of object that should be deleted
         :return:
+        """
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def get_client(self):
+        """
+        :return: returns the redis client
         """
         raise NotImplementedError

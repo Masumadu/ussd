@@ -10,7 +10,7 @@ class RedisGenericProvider(CacheServiceInterface):
         self.redis_conn = redis.Redis(
             host=settings.redis_server,
             port=settings.redis_port,
-            db=0,
+            db=settings.redis_db,
             password=f"{settings.redis_password}",
             decode_responses=True,
         )
@@ -23,6 +23,9 @@ class RedisGenericProvider(CacheServiceInterface):
 
     def delete(self, name: str):
         self.redis_conn.delete(name)
+
+    def get_client(self):
+        return self.redis_conn
 
 
 class RedisSentinelProvider(CacheServiceInterface):
@@ -39,18 +42,35 @@ class RedisSentinelProvider(CacheServiceInterface):
 
     def set(self, name: str, value: str, ex: int = None):
         master = self.redis_conn.master_for(
-            self.master_name, password=self.password, socket_timeout=self.timeout
+            self.master_name,
+            password=self.password,
+            socket_timeout=self.timeout,
+            db=settings.redis_db,
         )
         master.set(name=name, value=value, ex=ex)
 
     def get(self, name: str):
         slave = self.redis_conn.slave_for(
-            self.master_name, password=self.password, socket_timeout=self.timeout
+            self.master_name,
+            password=self.password,
+            socket_timeout=self.timeout,
+            db=settings.redis_db,
         )
         return slave.get(name)
 
     def delete(self, name: str):
         master = self.redis_conn.master_for(
-            self.master_name, password=self.password, socket_timeout=self.timeout
+            self.master_name,
+            password=self.password,
+            socket_timeout=self.timeout,
+            db=settings.redis_db,
         )
         master.delete(name)
+
+    def get_client(self):
+        return self.redis_conn.master_for(
+            self.master_name,
+            password=self.password,
+            socket_timeout=self.timeout,
+            db=settings.redis_db,
+        )

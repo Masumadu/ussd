@@ -29,6 +29,7 @@ class BaseConfig(BaseSettings):
     redis_server: str = ""
     redis_port: str = ""
     redis_password: str = ""
+    redis_db: int = 0
     redis_sentinel: str = ""
     redis_sentinel_master: str = ""
     redis_sentinel_timeout: float = 0.1
@@ -95,6 +96,8 @@ class TestingConfig(BaseConfig):
     test_db_name: str = ""
     test_db_port: str = ""
     db_ssl: bool = False
+    redis_db: int = 1
+    db_connection_pool: bool = False
 
     @property
     def SQLALCHEMY_DATABASE_URI(self):  # noqa
