@@ -20,11 +20,8 @@ jobs:
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v2
 
-    - name: Docker Login to Registries
-      if: github.ref_name == 'develop' || github.ref_name == 'master' || github.ref_name == 'release'
+    - name: Docker Login to Private Registry
       run: |
-        echo "Logging in Github Container Registry..."
-        echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u ${{ secrets.DOCKER_USERNAME }} --password-stdin
         echo "Logging in Private Registry..."
         echo "${{ secrets.CI_REGISTRY_PASSWORD }}" | docker login privatedr.quantumgroupgh.com -u ${{ secrets.CI_REGISTRY_USER }} --password-stdin
 
@@ -32,8 +29,6 @@ jobs:
       run: |
         export SEMVER_VERSION=$(printf "0.3.%s" ${{ github.run_id }})
         export BRANCH_NAME=$(echo ${{ github.ref_name }} | tr / -)
-        export COMMIT_HASH=$(echo ${{ github.sha }} | cut -c1-8)
-        export DOCKER_TAG=${BRANCH_NAME}-${COMMIT_HASH}
         export CI_TAG=${BRANCH_NAME}-${SEMVER_VERSION}
 
         docker buildx build \
@@ -41,6 +36,5 @@ jobs:
           --output "type=registry,push=true" \
           --cache-to=type=registry,ref=privatedr.quantumgroupgh.com/newgas-be-ussd-service:cache,mode=max \
           --cache-from=type=registry,ref=privatedr.quantumgroupgh.com/newgas-be-ussd-service:cache \
-          -t ghcr.io/blueray-automation/newgas-be-ussd-service:$CI_TAG \
           -t privatedr.quantumgroupgh.com/newgas-be-ussd-service:$CI_TAG \
           .
