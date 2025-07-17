@@ -20,7 +20,7 @@ class AirtelTigoUssdService(UssdServiceInterface):
             starCode=session.get("starCode"),
             langId="1",
             encodingScheme="0",
-            dataset=[
+            dataSet=[
                 OutboundDataSet(
                     param=OutboundParam(
                         id="1",

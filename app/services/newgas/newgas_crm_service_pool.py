@@ -141,7 +141,7 @@ class NewgasService:
 
     # noinspection PyMethodMayBeStatic
     def unique_deposits(self, deposits: List[dict]):
-        processed, unique_deposits = set(), []
+        processed, unique_deposits, deposits = set(), [], deposits or []
         for deposit in deposits:
             key = (deposit.get("product_type"), deposit.get("product_size"))
             if key not in processed:

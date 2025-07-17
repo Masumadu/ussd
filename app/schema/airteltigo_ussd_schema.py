@@ -46,6 +46,6 @@ class AirtelTigoUssdOutboundSchema(BaseXmlModel, tag="USSDDynMenuResponse"):
     starCode: str = element()
     langId: str = element()
     encodingScheme: str = element()
-    dataset: List[OutboundDataSet] = element()
+    dataSet: List[OutboundDataSet] = element()
     ErrCode: str = element()
     timeStamp: str = element()

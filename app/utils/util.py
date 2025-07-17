@@ -9,7 +9,12 @@ from loguru import logger
 from pydantic import ValidationError
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from app.constants import SESSION_EXPIRATION
+from app.constants import (
+    AIRTELTIGO_CHARACTER_LIMIT,
+    MTN_CHARACTER_LIMIT,
+    SESSION_EXPIRATION,
+    TELECEL_CHARACTER_LIMIT,
+)
 from app.core.exceptions import AppException
 from app.schema import (
     AirtelTigoUssdInboundSchema,
@@ -62,7 +67,7 @@ class AfricaTalkingSessionHandler(SessionHandler):
             session_id=session_id,
             phone=phone_number,
             user_input=user_input,
-            character_limit=135,
+            character_limit=MTN_CHARACTER_LIMIT,
         )
 
 
@@ -78,7 +83,7 @@ class MtnSessionHandler(SessionHandler):
             session_id=session_id,
             phone=phone_number,
             user_input=text,
-            character_limit=135,
+            character_limit=MTN_CHARACTER_LIMIT,
             message_type=request_data.get("messageType"),
         )
 
@@ -98,7 +103,7 @@ class TelecelSessionHandler(SessionHandler):
                 session_id=session_id,
                 phone=phone_number,
                 user_input=text,
-                character_limit=135,
+                character_limit=TELECEL_CHARACTER_LIMIT,
                 message_type=request_data.get("type"),
             )
         except (ValidationError, ParseError) as exc:
@@ -126,7 +131,7 @@ class AirtelTigoSessionHandler(SessionHandler):
                 user_input=text,
                 sessionId=request_data.get("sessionId"),
                 starCode=request_data.get("starCode"),
-                character_limit=135,
+                character_limit=AIRTELTIGO_CHARACTER_LIMIT,
             )
         except (ValidationError, ParseError) as exc:
             raise AppException.ValidationException(

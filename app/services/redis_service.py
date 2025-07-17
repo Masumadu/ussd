@@ -38,6 +38,9 @@ class RedisService(CacheServiceInterface):
             logger.critical(msg=exception_message(error="RedisError", message=str(exc)))
             return False
 
+    def get_client(self):
+        return self.redis.get_client()
+
     # noinspection PyMethodMayBeStatic
     def stringify(self, key: str):
         return str(key) if not isinstance(key, str) else key

@@ -136,7 +136,7 @@ class BaseMenuController:
         }
 
     # noinspection PyMethodMayBeStatic
-    def cylinder_not_found(self, gp_address: str) -> dict:
+    def cylinder_not_found(self) -> dict:
         """serves the menu for registered but unverified users"""
         return {
             "header": f"No cylinder found. Please call {CUSTOMER_CARE} {CUSTOMER_CARE_HOURS} to place your order. Thank you."  # noqa
