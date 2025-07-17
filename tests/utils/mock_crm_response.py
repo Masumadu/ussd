@@ -144,7 +144,15 @@ class MockCrmService:
                 "status": "delivered",
                 "id": 36843,
                 "product_ids": [3, 6],
-                "delivery_address": None,
+                "delivery_address": {
+                    "id": 80472,
+                    "name": "",
+                    "area": None,
+                    "street": None,
+                    "district": None,
+                    "region": None,
+                    "digital_address": "GPS 8906",
+                },
             },
         )
 
