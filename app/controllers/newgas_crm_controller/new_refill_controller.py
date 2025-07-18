@@ -126,7 +126,7 @@ class NewRefillController(BaseMenuController):
 
     async def _single_refill(self, session: dict, refill: dict):
         """Serves the menu for single refill option"""
-        session_id, address = session.get("id"), session.get("newgas").get("address")
+        session_id = session.get("id")
         self.set_handler(
             session_id=session.get("id"), method="_refill_confirmation_option"
         )
@@ -135,7 +135,7 @@ class NewRefillController(BaseMenuController):
                 newgas_cylinder=refill
             )
             header, options = self.refill_controller.summary(products=newgas_cylinder)
-            msg = self.cylinder_not_found(address.get("address_code"))
+            msg = self.cylinder_not_found()
             menu_text, proceed = (
                 self.dynamic_menu_option(
                     session_id=session_id,
@@ -147,7 +147,7 @@ class NewRefillController(BaseMenuController):
             )
             self.newgas_data(session.get("id"), {"newgas_cylinder": newgas_cylinder})
         else:
-            msg = self.cylinder_not_found(address.get("address_code"))
+            msg = self.cylinder_not_found()
             menu_text, proceed = msg.get("header"), False
         return menu_text, proceed
 
@@ -183,12 +183,12 @@ class NewRefillController(BaseMenuController):
     async def _refill_confirmation(self, session, **kwargs):
         """Serves the menu for confirming refill"""
         session_id, newgas = session.get("id"), session.get("newgas")
-        address = newgas.get("address")
+        newgas.get("address")
         self.set_handler(session_id=session_id, method="_refill_confirmation_option")
         header, options = self.refill_controller.summary(
             products=newgas.get("newgas_cylinder"),
         )
-        msg = self.cylinder_not_found(address.get("address_code"))
+        msg = self.cylinder_not_found()
         menu_text = self.dynamic_menu_option(
             session_id=session_id,
             header=header or msg.get("header"),
