@@ -183,7 +183,6 @@ class NewRefillController(BaseMenuController):
     async def _refill_confirmation(self, session, **kwargs):
         """Serves the menu for confirming refill"""
         session_id, newgas = session.get("id"), session.get("newgas")
-        newgas.get("address")
         self.set_handler(session_id=session_id, method="_refill_confirmation_option")
         header, options = self.refill_controller.summary(
             products=newgas.get("newgas_cylinder"),
