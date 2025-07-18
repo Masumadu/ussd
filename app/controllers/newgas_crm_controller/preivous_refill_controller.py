@@ -60,7 +60,7 @@ class PreviousRefillController(BaseMenuController):
             header, options = self.refill_controller.summary(
                 products=newgas.get("newgas_cylinder")
             )
-            msg = self.cylinder_not_found(address.get("address_code"))
+            msg = self.cylinder_not_found()
             menu_text = self.dynamic_menu_option(
                 session_id=session_id,
                 header=header or msg.get("header"),
