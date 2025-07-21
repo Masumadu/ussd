@@ -148,7 +148,7 @@ async def telecel_callback(request=Depends(TelecelSessionHandler())):  # noqa
     return Response(content=response, media_type="application/xml")
 
 
-@ussd_router.api_route("/at", methods=["GET", "POST"])
+@ussd_router.post("/at")
 async def airtel_tigo_callback(request=Depends(AirtelTigoSessionHandler())):  # noqa
     """Handles post call from AirtelTigo"""
     response = await ussd_controller.airtel_tigo(
