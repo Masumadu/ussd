@@ -6,10 +6,16 @@ import httpx
 from fastapi.testclient import TestClient
 
 from app import constants, create_app
-from app.controllers import BaseMenuController
+from app.controllers import BaseMenuController, SubscriptionController
 from app.core.database import Base, engine, get_db_session
-from app.services import RedisService
-from tests.data import UssdInputTestCasesData, UssdTestData
+from app.models import SubscriptionModel
+from app.repositories import SubscriptionRepository
+from app.services import MtnUssdService, RedisService
+from tests.data import (
+    UssdInputTestCasesData,
+    UssdSubscriptionTestData,
+    UssdTestData,
+)
 from tests.utils import MockCrmService, MockSideEffects
 
 
@@ -24,8 +30,15 @@ class BaseTestCase(IsolatedAsyncioTestCase, MockSideEffects):
         self.redis_service = RedisService()
         self.mock_crm_service = MockCrmService()
         self.base_menu = BaseMenuController(self.redis_service)
+        self.subscription_repository = SubscriptionRepository()
+        self.mtn_ussd_service = MtnUssdService()
+        self.subscription_controller = SubscriptionController(
+            subscription_repository=self.subscription_repository,
+            mtn_ussd_service=self.mtn_ussd_service,
+        )
 
     def setup_test_data(self):
+        self.headers = {"token": "R2VMIFy8J5KiMszA8b"}
         self.ussd_test_data = UssdTestData()
         self.ussd_input_test_cases = UssdInputTestCasesData()
 
@@ -60,6 +73,11 @@ class BaseTestCase(IsolatedAsyncioTestCase, MockSideEffects):
 
     async def setup_async_test_data(self):
         await self._create_tables()
+        self.subscription_data = UssdSubscriptionTestData()
+        self.subscription_model = SubscriptionModel(
+            **self.subscription_data.existing_subscription
+        )
+        await self.commit_data_model(self.subscription_model)
 
     async def setup_async_patches(self):
         self.mock_client = AsyncMock(spec=httpx.AsyncClient)
@@ -69,6 +87,12 @@ class BaseTestCase(IsolatedAsyncioTestCase, MockSideEffects):
         )
         self.addCleanup(patch_client.stop)
         patch_client.start()
+        patch_subscribe_client = patch(
+            "app.services.mtn_ussd_service.httpx.AsyncClient",
+            return_value=self.mock_client,
+        )
+        self.addCleanup(patch_subscribe_client.stop)
+        patch_subscribe_client.start()
 
     async def asyncSetUp(self):
         await self._drop_tables()

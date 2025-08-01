@@ -1,22 +1,15 @@
-from app.core.exceptions import AppException
+import uuid
+
+from httpx import Response
 
 
 class MockResponse:
-    def __init__(self, status_code=200, json=None, text="", content=b""):
-        self.status_code = status_code
-        self._json = json
-        self._text = text
-        self._content = content
-
-    def json(self):
-        return self._json
+    pass
 
 
 class MockSideEffects:
-    # noinspection PyMethodMayBeStatic
-    def mock_fastmail_exception(self, *args, **kwargs):
-        raise AppException.InternalServerException(error_message="rabbit error")
-
-    # noinspection PyMethodMayBeStatic
-    def mock_kafka_exception(self, *args, **kwargs):
-        raise AppException.BadRequestException(error_message="kafka error")
+    def subscribe(self, *args, **kwargs):
+        return Response(
+            status_code=200,
+            json={"data": {"id": str(uuid.uuid4())}, "statusMessage": "success"},
+        )

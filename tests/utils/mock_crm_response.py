@@ -238,3 +238,9 @@ class MockCrmService:
 
     def create_lead(self, *args, **kwargs):
         return Response(status_code=200, json={"status": "success", "id": 52705})
+
+    def server_error(self, *arg, **kwargs):
+        return Response(status_code=500, json={"detail": "opperation failed"})
+
+    def generic_failure(self, *arg, **kwargs):
+        raise Exception("generic failure")

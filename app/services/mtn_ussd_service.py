@@ -112,14 +112,10 @@ class MtnUssdService(UssdServiceInterface):
                     url=url, method=method, headers=headers, json=json_, data=data
                 )
             if response.status_code >= 300:
-                if hasattr(response, "json"):
-                    error = response.json()
-                else:
-                    error = response.text
                 raise AppException.InternalServerException(
-                    error_message=f"MtnUssdError({error})"
+                    error_message=f"MtnUssdError{response.status_code, response.text}"
                 )
-            logger.info(f"{response.json()}")
+            logger.info(f"MtnUssdService({response.json()})")
             return response
         except HTTPError as exc:
             raise AppException.InternalServerException(
