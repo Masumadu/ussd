@@ -41,5 +41,5 @@ class UssdInputTestCasesData:
     def customer_support(self):
         return [("*815#", "Contact Us"), ("3", "contacting customer care")]
 
-    def customer_no_order_status(self):
-        return [("*815#", "Order Status"), ("2", "contacting customer care")]
+    def error_response(self):
+        return [("*815#", "we can't process your request")]

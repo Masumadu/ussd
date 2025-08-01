@@ -38,13 +38,15 @@ class SubscriptionController:
 
     async def update_subscription(self, obj_id: str, obj_data: dict):
         subscription = await self.subscription_repository.find_by_id(obj_id=obj_id)
+        data = {
+            "service_code": obj_data.get("service_code") or subscription.service_code,
+            "callback_url": obj_data.get("callback_url") or subscription.callback_url,
+        }
         response = await self.mtn_ussd_service.update_subscription(
             obj_data={
                 "subscription_id": subscription.provider_subscription_id,
-                "service_code": obj_data.get("service_code")
-                or subscription.service_code,
-                "callback_url": obj_data.get("callback_url")
-                or subscription.callback_url,
+                "service_code": data.get("service_code"),
+                "callback_url": data.get("callback_url"),
                 "system_name": subscription.system_name,
                 "app_key": subscription.provider_app_id,
             }
@@ -52,8 +54,8 @@ class SubscriptionController:
         return await self.subscription_repository.update_by_id(
             obj_id=subscription.id,
             obj_in={
-                "callback_url": obj_data.get("callback_url"),
-                "service_code": obj_data.get("service_code"),
+                "callback_url": data.get("callback_url"),
+                "service_code": data.get("service_code"),
                 "comment": response.get("statusMessage"),
             },
         )

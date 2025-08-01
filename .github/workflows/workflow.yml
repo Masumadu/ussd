@@ -10,9 +10,133 @@ on:
      - release
 
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
+    env: # Set env vars once here for all steps
+      APP_ENV: testing
+      TEST_DB_NAME: testdb
+      TEST_DB_HOST: localhost
+      TEST_DB_PORT: 5432
+      TEST_DB_USER: postgres
+      TEST_DB_PASSWORD: postgres
+      REDIS_SERVER: localhost
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: redispassword
+    services:
+      postgres:
+        image: postgres:latest
+        env:
+          POSTGRES_DB: testdb
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: bitnami/redis:latest
+        env:
+          REDIS_PASSWORD: ${{ env.REDIS_PASSWORD }}
+          ALLOW_EMPTY_PASSWORD: "no"
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli -a $REDIS_PASSWORD ping | grep PONG"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10.13'
+
+      - name: Install Poetry
+        run: |
+          pip install poetry
+          poetry --version
+
+      - name: Install Dependencies
+        run: poetry install --no-root
+
+      - name: Run DB migrations
+        run: poetry run python3 -m alembic upgrade head
+
+      - name: Run Tests with Coverage
+        continue-on-error: true
+        run: |
+          poetry run coverage run -m pytest -vx tests
+
+      - name: Generate Coverage Reports
+        if: always()
+        run: |
+          poetry run coverage xml
+          poetry run coverage report -m > coverage-report.txt
+          poetry run coverage html
+
+      - name: Copy Coverage Files to Artifact Dir
+        if: always()
+        run: |
+          mkdir -p artifacts
+          cp coverage.xml artifacts/
+          cp coverage-report.txt artifacts/
+          cp -r htmlcov/ artifacts/
+
+      - name: Upload Coverage Files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-data
+          path: artifacts
+
+  sonarqube-check:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download test coverage
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage-data
+
+      - uses: SonarSource/sonarqube-scan-action@v4
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+
+      - name: Install curl
+        run: sudo apt-get update && sudo apt-get install -y curl
+
+      - name: Download SonarQube Vulnerability Report
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        run: |
+          # pull the projectKey out of sonar-project.properties
+          PROJECT_KEY=$(grep '^sonar.projectKey=' sonar-project.properties | cut -d= -f2)
+          echo "Using SonarQube project key: $PROJECT_KEY on branch $GITHUB_BRANCH"
+
+          curl -u "${SONAR_TOKEN}:" \
+            "${SONAR_HOST_URL}/api/issues/search?projectKey=${PROJECT_KEY}&branch=${GITHUB_BRANCH}" \
+            -o gl-sast-sonar-report.json
+
+      - name: Upload SonarQube SAST Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonar-sast-report
+          path: gl-sast-sonar-report.json
+
+  build-push-image:
+    runs-on: ubuntu-latest
     steps:
     - name: Checkout code
       uses: actions/checkout@v2

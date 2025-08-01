@@ -1,2 +1,3 @@
+from .test_subscription_data import UssdSubscriptionTestData
 from .test_ussd_data import UssdTestData
 from .test_ussd_input_cases_data import UssdInputTestCasesData
