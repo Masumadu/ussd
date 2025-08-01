@@ -99,6 +99,7 @@ class TestingConfig(BaseConfig):
     redis_db: int = 1
     db_connection_pool: bool = False
     mtn_ussd_app_key: str = "R2VMIFy8J5KiMszA8b"
+    health_check: str = "(test,test.com, 1234)"
 
     @property
     def SQLALCHEMY_DATABASE_URI(self):  # noqa
