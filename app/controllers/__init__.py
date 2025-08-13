@@ -7,6 +7,7 @@ from .newgas_crm_controller import (
     MtnUssdController,
     NewRefillController,
     OrderController,
+    PaymentController,
     PreviousRefillController,
     RefillController,
     RegisteredUserController,

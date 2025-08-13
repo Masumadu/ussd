@@ -17,6 +17,7 @@ class BaseConfig(BaseSettings):
     maintainer_mail_address: str = ""
     http_timeout: int = 10
     health_check: str = ""
+    test_numbers: str = ""
     # Postgres Database Configuration
     db_host: str = ""
     db_user: str = ""

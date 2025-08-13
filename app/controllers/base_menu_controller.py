@@ -10,6 +10,7 @@ from app.constants import (
 )
 from app.core.service_interfaces import UssdServiceInterface
 from app.services import RedisService
+from config import settings
 
 
 class BaseMenuController:
@@ -22,6 +23,7 @@ class BaseMenuController:
     ):
         self.redis_service = redis_service
         self.telco_ussd_service = telco_ussd_service
+        self.test_numbers = settings.test_numbers.split("|")
 
     async def start(self, **kwargs):
         """serves the appropriate menu"""
@@ -32,11 +34,11 @@ class BaseMenuController:
         session_id, newgas = session.get("id"), session.get("newgas")
         session["base_option"], session["handler"] = None, "_home_option"
         self.update_session(session_id=session.get("id"), obj_in=session)
-        data, _ = self.registered_user_menu(session_id, newgas)
+        msg, _ = self.registered_user_menu(session_id, newgas)
         menu_text = self.dynamic_menu_option(
             session_id=session_id,
-            header=data.get("header"),
-            options=data.get("options"),
+            header=msg.get("header"),
+            options=msg.get("options"),
         )
         return self.ussd_proceed(menu=menu_text, session_id=session_id)
 
@@ -53,6 +55,12 @@ class BaseMenuController:
                 },
             )
         return None
+
+    def add_dev_features(self, session: dict, options: list):
+        features = ["Make Payment"]
+        if session.get("phone") in self.test_numbers:
+            options.extend(features)
+        return options
 
     # noinspection PyMethodMayBeStatic
     def unregistered_user_menu(self, phone_number) -> dict:
@@ -78,29 +86,30 @@ class BaseMenuController:
     # noinspection PyMethodMayBeStatic
     def multiple_deposit(self, session_id: str) -> tuple:
         """serves the menu for registered users"""
-        self.update_session(session_id, {"case": "1"})
-        return {
-            "header": "Menu",
-            "options": ["New Order", "Repeat Order", "Order Status", "Contact Us"],
-        }, True
+        session: dict = self.update_session(session_id, {"case": "1"})
+        options: list = self.add_dev_features(
+            session=session,
+            options=["New Order", "Repeat Order", "Order Status", "Contact Us"],
+        )
+        return {"header": "Menu", "options": options}, True
 
     # noinspection PyMethodMayBeStatic
     def single_deposit(self, session_id: str) -> tuple:
         """serves the menu for registered users"""
-        self.update_session(session_id, {"case": "2"})
-        return {
-            "header": "Menu",
-            "options": ["Repeat Order", "Order Status", "Contact Us"],
-        }, True
+        session: dict = self.update_session(session_id, {"case": "2"})
+        options: list = self.add_dev_features(
+            session=session, options=["Repeat Order", "Order Status", "Contact Us"]
+        )
+        return {"header": "Menu", "options": options}, True
 
     # noinspection PyMethodMayBeStatic
     def no_previous_order(self, session_id: str) -> tuple:
         """serves the menu for registered users"""
-        self.update_session(session_id, {"case": "3"})
-        return {
-            "header": "Menu",
-            "options": ["New Order", "Order Status", "Contact Us"],
-        }, True
+        session: dict = self.update_session(session_id, {"case": "3"})
+        options: list = self.add_dev_features(
+            session=session, options=["New Order", "Order Status", "Contact Us"]
+        )
+        return {"header": "Menu", "options": options}, True
 
     # noinspection PyMethodMayBeStatic
     def unverified(self) -> dict:
@@ -170,6 +179,51 @@ class BaseMenuController:
     def multiple_address(self) -> dict:
         """serves the menu for registered but unverified users"""
         return {"header": "Welcome to Newgas!\nPlease choose delivery address:"}
+
+    # noinspection PyMethodMayBeStatic
+    def multiple_payment_numbers(self) -> dict:
+        """serves the menu for registered but unverified users"""
+        return {"header": "Choose your payment number:"}
+
+    # noinspection PyMethodMayBeStatic
+    def outstanding_confirmation(self, order: dict) -> dict:
+        data = defaultdict(list)
+        products = order.get("products")
+        for product in products:
+            for key, value in product.items():
+                data[key].append(value)
+        sizes = ",".join([f"{item}kg" for item in data.get("size")])
+        return {
+            "header": f"Confirm Payment\nOrder: {order.get('reference')}\nAmount: GHS {order.get('amount')}\nNB: Please provide {sizes} empty cylinder(s) upon delivery.",  # noqa
+            "options": ["Yes", "No"],
+        }
+
+    # noinspection PyMethodMayBeStatic
+    def multiple_outstanding(self) -> dict:
+        """serves the menu for registered but unverified users"""
+        return {"header": "Choose order to pay for"}
+
+    # noinspection PyMethodMayBeStatic
+    def no_outstanding_order(self) -> dict:
+        """serves the menu for registered but unverified users"""
+        return {"header": "You dont have any outstanding payment."}
+
+    # noinspection PyMethodMayBeStatic
+    def payment_option(self) -> dict:
+        """serves the menu for registered but unverified users"""
+        return {"header": "Select payment option", "options": ["Self", "Other"]}
+
+    # noinspection PyMethodMayBeStatic
+    def payment_number(self) -> dict:
+        """serves the menu for registered but unverified users"""
+        return {"header": "Input number"}
+
+    # noinspection PyMethodMayBeStatic
+    def payment_initiation(self, order: dict) -> dict:
+        """serves the menu for registered but unverified users"""
+        return {
+            "header": f"A payment of GHS {order.get('amount')} has been initiated. Kindly wait for the prompt."  # noqa
+        }
 
     # noinspection PyMethodMayBeStatic
     def dynamic_menu_option(
