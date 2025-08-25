@@ -1,6 +1,5 @@
 import json
 import re
-from collections import defaultdict
 from typing import List, Union
 
 from app.constants import (
@@ -10,6 +9,7 @@ from app.constants import (
 )
 from app.core.service_interfaces import UssdServiceInterface
 from app.services import RedisService
+from config import settings
 
 
 class BaseMenuController:
@@ -22,25 +22,25 @@ class BaseMenuController:
     ):
         self.redis_service = redis_service
         self.telco_ussd_service = telco_ussd_service
+        self.test_numbers = settings.test_numbers.split("|")
 
     async def start(self, **kwargs):
-        """serves the appropriate menu"""
+        """serves the appropriate menu for the operation"""
         raise NotImplementedError
 
     async def base_menu(self, session: dict, **kwargs):
-        """Serves the base menu for back operations"""
-        session_id, newgas = session.get("id"), session.get("newgas")
-        session["base_option"], session["handler"] = None, "_home_option"
-        self.update_session(session_id=session.get("id"), obj_in=session)
-        data, _ = self.registered_user_menu(session_id, newgas)
+        """Serves the base menu"""
+        session_id = session.get("id")
+        newgas = session.get("newgas")
+        session.update({"base_option": None, "handler": "_home_option"})
+        self.update_session(session_id=session_id, obj_in=session)
+        msg, _ = self.registered_user_menu(session_id, newgas)
         menu_text = self.dynamic_menu_option(
-            session_id=session_id,
-            header=data.get("header"),
-            options=data.get("options"),
+            session_id=session_id, header=msg.get("header"), options=msg.get("options")
         )
         return self.ussd_proceed(menu=menu_text, session_id=session_id)
 
-    def init_flow(self, session: dict, handler) -> None:
+    def init_flow(self, session: dict, handler: str) -> None:
         """initialize the flow for all ussd process"""
         if not session.get("handler"):
             return self.update_session(
@@ -54,11 +54,21 @@ class BaseMenuController:
             )
         return None
 
+    def add_dev_features(self, session: dict, options: list) -> list:
+        """Add development features to test numbers menu."""
+        dev_features = ["Make Payment"]
+        if session.get("phone") in self.test_numbers:
+            options.extend(dev_features)
+        return options
+
     # noinspection PyMethodMayBeStatic
-    def unregistered_user_menu(self, phone_number) -> dict:
+    def unregistered_user_menu(self, phone_number: str) -> dict:
         """serves menu for unregistered users"""
         return {
-            "header": f"Welcome to Newgas!\nPlease confirm your phone number to get started: +{phone_number}.",  # noqa
+            "header": f"""
+            Welcome to Newgas!\n
+            Please confirm your phone number to get started: +{phone_number}.
+            """,
             "options": ["Confirm"],
         }
 
@@ -76,100 +86,179 @@ class BaseMenuController:
         return self.no_deposit()
 
     # noinspection PyMethodMayBeStatic
-    def multiple_deposit(self, session_id: str) -> tuple:
-        """serves the menu for registered users"""
-        self.update_session(session_id, {"case": "1"})
-        return {
-            "header": "Menu",
-            "options": ["New Order", "Repeat Order", "Order Status", "Contact Us"],
-        }, True
+    def multiple_deposit(self, session_id: str) -> tuple[dict, bool]:
+        """serves the menu for registered users with multiple deposit"""
+        session = self.update_session(session_id, {"case": "1"})
+        options = self.add_dev_features(
+            session=session,
+            options=["New Order", "Repeat Order", "Order Status", "Contact Us"],
+        )
+        return {"header": "Menu", "options": options}, True
 
     # noinspection PyMethodMayBeStatic
-    def single_deposit(self, session_id: str) -> tuple:
-        """serves the menu for registered users"""
-        self.update_session(session_id, {"case": "2"})
-        return {
-            "header": "Menu",
-            "options": ["Repeat Order", "Order Status", "Contact Us"],
-        }, True
+    def single_deposit(self, session_id: str) -> tuple[dict, bool]:
+        """serves the menu for registered users with single deposit"""
+        session: dict = self.update_session(session_id, {"case": "2"})
+        options: list = self.add_dev_features(
+            session=session, options=["Repeat Order", "Order Status", "Contact Us"]
+        )
+        return {"header": "Menu", "options": options}, True
 
     # noinspection PyMethodMayBeStatic
-    def no_previous_order(self, session_id: str) -> tuple:
-        """serves the menu for registered users"""
-        self.update_session(session_id, {"case": "3"})
-        return {
-            "header": "Menu",
-            "options": ["New Order", "Order Status", "Contact Us"],
-        }, True
+    def no_previous_order(self, session_id: str) -> tuple[dict, bool]:
+        """serves the menu for registered users with no previous order"""
+        session: dict = self.update_session(session_id, {"case": "3"})
+        options: list = self.add_dev_features(
+            session=session, options=["New Order", "Order Status", "Contact Us"]
+        )
+        return {"header": "Menu", "options": options}, True
 
     # noinspection PyMethodMayBeStatic
     def unverified(self) -> dict:
         """serves the menu for registered but unverified users"""
         return {
-            "header": f"Onboarding in progress. An agent will call shortly. If no call within 24hrs, please call {CUSTOMER_CARE} {CUSTOMER_CARE_HOURS}.",  # noqa
+            "header": f"""
+            Onboarding in progress. An agent will call shortly.
+            If no call within 24hrs, please call {CUSTOMER_CARE}
+            {CUSTOMER_CARE_HOURS}.
+            """
         }
 
     # noinspection PyMethodMayBeStatic
-    def no_deposit(self) -> tuple:
-        """serves the menu for registered but unverified users"""
-        return {
-            "header": f"No deposit found. Please call {CUSTOMER_CARE} {CUSTOMER_CARE_HOURS} to make a deposit and complete your order. Thank you.",  # noqa
-        }, False
+    def no_deposit(self) -> tuple[dict, bool]:
+        """serves the menu for registered users with no deposit"""
+        return (
+            {
+                "header": f"""
+            No deposit found. Please call {CUSTOMER_CARE}
+            {CUSTOMER_CARE_HOURS} to make a deposit and complete
+            your order. Thank you."""
+            },
+            False,
+        )
 
     # noinspection PyMethodMayBeStatic
     def active_order(self, ref: str) -> dict:
-        """serves the menu for registered but unverified users"""
+        """serves the menu for registered users with pending order"""
         return {
-            "header": f"Please wait for the delivery of order #{ref} before placing a new one. Thank you.",  # noqa
+            "header": f"""
+            Please wait for the delivery of order #{ref} before
+            placing a new one. Thank you."""
         }
 
     # noinspection PyMethodMayBeStatic
-    def order_status(self, order: dict, cylinders: list) -> dict:
-        """serves the menu for registered but unverified users"""
-        data = defaultdict(list)
-        for cylinder in cylinders:
-            for key, value in cylinder.items():
-                data[key].append(value)
-        sizes = ",".join([f"{item}kg" for item in data.get("size")])
+    def order_status(self, order: dict, cylinders: list[dict]) -> dict:
+        """serves the menu for order status"""
+        sizes = ",".join(f"{c.get('size')}kg" for c in cylinders if c.get("size"))
         return {
-            "header": f"Confirmed Order\nID: {order.get('reference')}\nStatus: {order.get('status')}\nNB: Please provide {sizes} empty cylinder(s) upon delivery.",  # noqa
+            "header": f"""
+            Confirmed Order\n
+            ID: {order.get('reference')}\n
+            Status: {order.get('status')}\n
+            NB: Please provide {sizes} empty cylinder(s) upon delivery.
+            """
         }
 
     # noinspection PyMethodMayBeStatic
     def cylinder_not_found(self) -> dict:
-        """serves the menu for registered but unverified users"""
+        """serves the menu for registered users with no cylinders"""
         return {
-            "header": f"No cylinder found. Please call {CUSTOMER_CARE} {CUSTOMER_CARE_HOURS} to place your order. Thank you."  # noqa
+            "header": f"""
+            No cylinder found. Please call {CUSTOMER_CARE}
+            {CUSTOMER_CARE_HOURS} to place your order. Thank you.
+            """
         }
 
     # noinspection PyMethodMayBeStatic
     def customer_support(self) -> dict:
-        """serves the menu for registered but unverified users"""
+        """serves the menu for customer support"""
         return {
-            "header": f"Thank you for contacting customer care. For assistance, please call {CUSTOMER_CARE} {CUSTOMER_CARE_HOURS}.",  # noqa
+            "header": f"""
+            Thank you for contacting customer care. For assistance,
+            please call {CUSTOMER_CARE} {CUSTOMER_CARE_HOURS}.
+            """
         }
 
     # noinspection PyMethodMayBeStatic
     def deposit_cylinder_not_found(self) -> dict:
-        """serves the menu for registered but unverified users"""
+        """serves the menu for registered users with cylinders not in business model"""
         return {
-            "header": f"Cylinder for your deposit not available at the moment. Please call {CUSTOMER_CARE} to place your order or check back later. Thank You.",  # noqa
+            "header": f"""
+            Cylinder for your deposit not available at the moment.
+            Please call {CUSTOMER_CARE} to place your order or check
+            back later. Thank You.
+            """
         }
 
     # noinspection PyMethodMayBeStatic
     def multiple_cylinder(self) -> dict:
-        """serves the menu for registered but unverified users"""
+        """serves the menu for registered users with multiple cylinders"""
         return {"header": "Choose Cylinder:"}
 
     # noinspection PyMethodMayBeStatic
     def no_active_order(self) -> dict:
-        """serves the menu for registered but unverified users"""
+        """serves the menu for registered users with no active order"""
         return {"header": "No active order found. Please place a new order. Thank You."}
 
     # noinspection PyMethodMayBeStatic
     def multiple_address(self) -> dict:
-        """serves the menu for registered but unverified users"""
+        """serves the menu for registered users with multiple address"""
         return {"header": "Welcome to Newgas!\nPlease choose delivery address:"}
+
+    # noinspection PyMethodMayBeStatic
+    def multiple_payment_numbers(self) -> dict:
+        """serves the menu for registered users with multiple payment numbers"""
+        return {"header": "Choose your payment number:"}
+
+    # noinspection PyMethodMayBeStatic
+    def outstanding_confirmation(self, order: dict) -> dict:
+        """Generate confirmation menu for outstanding payment orders."""
+        products = order.get("products")
+        sizes = ",".join(f"{p.get('size')}kg" for p in products if p.get("size"))
+        return {
+            "header": f"""
+            Confirm Payment\n
+            Order: {order.get('reference')}\n
+            Amount: GHS {order.get('amount')}\n
+            NB: Please provide {sizes} empty cylinder(s) upon delivery.
+            """,
+            "options": ["Yes", "No"],
+        }
+
+    # noinspection PyMethodMayBeStatic
+    def multiple_outstanding(self) -> dict:
+        """serves the menu for registered users with multiple outstanding orders"""
+        return {"header": "Choose order to pay for"}
+
+    # noinspection PyMethodMayBeStatic
+    def no_outstanding_order(self) -> dict:
+        """serves the menu for registered user with no outstanding orders"""
+        return {"header": "You dont have any outstanding payment."}
+
+    # noinspection PyMethodMayBeStatic
+    def payment_option(self) -> dict:
+        """serves the menu for registered but unverified users"""
+        return {"header": "Select payment option", "options": ["Self", "Other"]}
+
+    # noinspection PyMethodMayBeStatic
+    def payment_number(self) -> dict:
+        """serves the menu for registered but unverified users"""
+        return {"header": "Input number"}
+
+    # noinspection PyMethodMayBeStatic
+    def payment_initiation(self, order: dict) -> dict:
+        """serves the menu for registered but unverified users"""
+        return {
+            "header": f"""
+            Payment of GHS {order.get('amount')} has been initiated.
+            Kindly wait for the prompt to authorize the transaction.
+            """
+        }
+
+    # noinspection PyMethodMayBeStatic
+    def format_option(self, option: Union[dict, str], transform: bool) -> str:
+        label = option.get("label") if isinstance(option, dict) else option
+        return label.title() if transform else label
 
     # noinspection PyMethodMayBeStatic
     def dynamic_menu_option(
@@ -179,21 +268,24 @@ class BaseMenuController:
         options: List[Union[dict, str]] = None,
         back: bool = False,
         transform: bool = True,
-    ):
-        """generate the menu for dynamic options"""
-        menu, options = [], options or []
-        for index, option in enumerate(options):
-            label = option.get("label") if isinstance(option, dict) else option
-            menu.append(f"{index + 1}) {label.title() if transform else label}")
-        menu.append("0) Back") if back else menu
+    ) -> str:
+        """generate a dynamic menu with optional back menu"""
+        options = options or []
+        menu_items = [
+            f"{i}) {self.format_option(option, transform)}"
+            for i, option in enumerate(options, start=1)
+        ]
+        if back:
+            menu_items.append("0) Back")
         return self.paginated_menu(
-            session_id=session_id, menu={"header": header, "options": menu}
+            session_id=session_id, menu={"header": header, "options": menu_items}
         )
 
-    def message_limit(self, session_id: str, header: str, limit: int):
-        """generate the menu for dynamic options"""
-        msg_characters, header = "", header or ""
-        word_split = header.split(" ")
+    def message_limit(self, session_id: str, header: str, limit: int) -> str:
+        """generate the header truncated to the character limit"""
+        msg_characters = ""
+        header = header or ""
+        word_split = header.split()
         for index, word in enumerate(word_split):
             new_message = msg_characters + word
             if len(new_message) <= limit:
@@ -208,8 +300,10 @@ class BaseMenuController:
                 break
         return msg_characters.strip()
 
-    def options_limit(self, session_id: str, header: str, options: list, limit: int):
-        """generate the menu for dynamic options"""
+    def options_limit(
+        self, session_id: str, header: str, options: list, limit: int
+    ) -> str:
+        """generate the options truncated to the character limit"""
         menu_characters = f"{header}\n" if header else ""
         for index, option in enumerate(options):
             menu = menu_characters + f"\n{option}"
@@ -225,10 +319,11 @@ class BaseMenuController:
                 break
         return menu_characters
 
-    def next_menu(self, session_id: str, menu_characters: str, next_: dict):
+    def next_menu(self, session_id: str, menu_characters: str, next_: dict) -> str:
+        """add next menu to allow access to truncated menus"""
         session = self.get_session(session_id)
         if next_:
-            if not bool(re.search(r"#\) Next\b", menu_characters)):
+            if not re.search(r"#\) Next\b", menu_characters):
                 menu_characters += "\n#) Next"
             self.update_session(
                 session_id=session_id,
@@ -286,7 +381,11 @@ class BaseMenuController:
         self.update_session(session_id, {"next": {}})
         menu_text = self.dynamic_menu_option(
             session_id=session_id,
-            header=f"Sorry, we can't process your request right now, please try again later or call {CUSTOMER_CARE} {CUSTOMER_CARE_HOURS} for support.",  # noqa
+            header=f"""
+            Sorry, we can't process your request right now,
+            please try again later or call {CUSTOMER_CARE}
+            {CUSTOMER_CARE_HOURS} for support.
+            """,
         )
         return self.ussd_end(menu=menu_text, session_id=session_id)
 

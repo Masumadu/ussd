@@ -47,6 +47,15 @@ class OrderController(BaseMenuController):
         except AppException.BadRequestException:
             return {}
 
+    async def outstanding_orders(self, phone: str, order: dict):
+        """Handles ussd callback to NewGas for user's active order"""
+        try:
+            if not order:
+                return await self.newgas_service.outstanding_orders(phone=phone)
+            return order
+        except AppException.BadRequestException:
+            return []
+
     async def _home(self, session: dict, **kwargs):
         """Serves the home menu"""
         self.stack_prompt(session_id=session.get("id"), prompt="base_menu")

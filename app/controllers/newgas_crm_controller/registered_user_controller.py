@@ -5,6 +5,7 @@ from ..base_menu_controller import BaseMenuController
 from .customer_care_controller import CustomerCareController
 from .new_refill_controller import NewRefillController
 from .order_controller import OrderController
+from .payment_controller import PaymentController
 from .preivous_refill_controller import PreviousRefillController
 
 
@@ -17,6 +18,7 @@ class RegisteredUserController(BaseMenuController):
         previous_refill_controller: PreviousRefillController,
         customer_care_controller: CustomerCareController,
         order_controller: OrderController,
+        payment_controller: PaymentController,
         redis_service: RedisService,
         newgas_service: NewgasService,
     ):
@@ -25,6 +27,7 @@ class RegisteredUserController(BaseMenuController):
         self.order_controller = order_controller
         self.redis_service = redis_service
         self.customer_care_controller = customer_care_controller
+        self.payment_controller = payment_controller
         self.newgas_service = newgas_service
         super().__init__(redis_service)
 
@@ -122,33 +125,42 @@ class RegisteredUserController(BaseMenuController):
             session=session, option=session.get("base_option") or selected_option
         )
 
+    def features_in_prod(self, case: str):
+        menu = {
+            "1": [
+                self.new_refill_controller,
+                self.previous_refill_controller,
+                self.order_controller,
+                self.customer_care_controller,
+            ],
+            "2": [
+                self.previous_refill_controller,
+                self.order_controller,
+                self.customer_care_controller,
+            ],
+            "3": [
+                self.new_refill_controller,
+                self.order_controller,
+                self.customer_care_controller,
+            ],
+        }
+        return menu.get(case, [])
+
+    def features_in_dev(self):
+        return [self.payment_controller]
+
     async def menu_option(self, session: dict, option: str):
         """Serves the base menu for registered users"""
-        session_id = session.get("id")
-        case = session.get("case")
-        menu_map = {
-            "1": {
-                "1": self.new_refill_controller.start,
-                "2": self.previous_refill_controller.start,
-                "3": self.order_controller.start,
-                "4": self.customer_care_controller.start,
-            },
-            "2": {
-                "1": self.previous_refill_controller.start,
-                "2": self.order_controller.start,
-                "3": self.customer_care_controller.start,
-            },
-            "3": {
-                "1": self.new_refill_controller.start,
-                "2": self.order_controller.start,
-                "3": self.customer_care_controller.start,
-            },
-        }
-        selected_menu = menu_map.get(case, {}).get(option)
+        session_id, case = session.get("id"), session.get("case")
+        menu: list = self.features_in_prod(case)
+        if session.get("phone") in self.test_numbers:
+            menu.extend(self.features_in_dev())
+        menu_map = {str(index + 1): value for index, value in enumerate(menu)}
+        selected_menu = menu_map.get(option)
         if selected_menu is None:
             self.update_session(session_id=session_id, obj_in={"base_option": None})
             return await self.ussd_retry(session_id=session_id, prompt="_home")
-        return await selected_menu(
+        return await selected_menu.start(
             session_id=session_id, telco_ussd_service=self.telco_ussd_service
         )
 
