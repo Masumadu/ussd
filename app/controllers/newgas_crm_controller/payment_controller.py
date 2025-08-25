@@ -198,6 +198,8 @@ class PaymentController(BaseMenuController):
             session_id=session_id, header=msg.get("header")
         )
         await self.newgas_service.make_payment(
-            order_number=order.get("reference"), phone=number
+            customer_id=newgas.get("customer_id"),
+            order_id=order.get("id"),
+            phone=number,
         )
         return self.ussd_end(menu=menu_text, session_id=session_id)

@@ -1,5 +1,3 @@
-from collections import defaultdict
-
 from app.core.exceptions import AppException
 from app.services import NewgasService
 
@@ -30,12 +28,17 @@ class RefillController:
     def summary(self, products: list):
         """Serves the menu for refill summary"""
         if products:
-            data = defaultdict(list)
-            for product in products:
-                for key, value in product.items():
-                    data[key].append(value)
-            gas_cost = ",".join([f"GHS {item}" for item in data.get("gas_cost")])
-            label = ",".join(data.get("label"))
-            header = f"Cylinder: {label}\nGas Cost: {gas_cost}\nDelivery: GHS 0.00\nTotal: GHS {round(sum(data.get('gas_cost')), 2)}\nDelivered within 24hrs"  # noqa
+            gas_cost = ",".join(
+                f"{p.get('gas_cost')}" for p in products if p.get("gas_cost")
+            )
+            label = ",".join(f"{p.get('label')}" for p in products if p.get("label"))
+            total_cost = round(sum(map(float, gas_cost.split(","))), 2)
+            header = f"""
+            Cylinder: {label}\n
+            Gas Cost: {gas_cost}\n
+            Delivery: GHS 0.00\n
+            Total: GHS {total_cost}\n
+            Delivered within 24hrs
+            """
             return header, ["Confirm"]
         return None, []

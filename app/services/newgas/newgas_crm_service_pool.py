@@ -352,66 +352,25 @@ class NewgasService:
 
     async def outstanding_orders(self, phone: str) -> list:
         """Place user's order in NewGas system"""
-        # response: Response = await self.send_request(
-        #     http_client=await self.http_service.get_crm_client(),
-        #     url=f"sales/quotations/{phone}",
-        #     method="get",
-        #     headers=self.get_headers(),
-        # )
-        # self.handle_response(
-        #     caller=f"outstanding_order({phone})",
-        #     response=response,
-        #     success=status.HTTP_200_OK,
-        # )
-        # response_data = response.json()
-        response_data = [
-            {
-                "number": "S57466",
-                "status": "draft",
-                "id": 57466,
-                "amount": 700,
-                "products": [
-                    {
-                        "id": 4,
-                        "name": "Bottled LPG 50kg [Steel]",
-                        "type": "Steel",
-                        "size": 50,
-                    }
-                ],
-            }
-        ]
-        # loguru_logger.info(f"OutstandingOrder{response.status_code, response_data}")
+        response: Response = await self.send_request(
+            http_client=await self.http_service.get_crm_client(),
+            url=f"sales/quotations/{phone}",
+            method="get",
+            headers=self.get_headers(),
+        )
+        self.handle_response(
+            caller=f"outstanding_order({phone})",
+            response=response,
+            success=status.HTTP_200_OK,
+        )
+        response_data = response.json()
+        loguru_logger.info(f"OutstandingOrder{response.status_code, response_data}")
         return response_data
 
+    # noinspection PyMethodMayBeStatic
     def get_outstanding_orders(self, data: list) -> tuple:
         """Verify users account in NewGas"""
         result, data_fields = [], []
-        # data.append({
-        #     "number": "S57466",
-        #     "status": "draft",
-        #     "id": 57466,
-        #     "amount": 700,
-        #     "products": [
-        #         {
-        #             "id": 4,
-        #             "name": "Bottled LPG 50kg [Steel]",
-        #             "type": "Steel",
-        #             "size": 50
-        #         },
-        #         {
-        #             "id": 6,
-        #             "name": "Bottled LPG 50kg [Steel]",
-        #             "type": "Steel",
-        #             "size": 20
-        #         },
-        #         {
-        #             "id": 8,
-        #             "name": "Bottled LPG 50kg [Steel]",
-        #             "type": "Steel",
-        #             "size": "qwerqeqrqrqrlqjldjfljdsflakjdflakf"
-        #         }
-        #     ]
-        # })
         for order in data:
             products = order.get("products")
             desc = ",".join(f"{p.get('size')}kg {p.get('type')}" for p in products)
@@ -426,30 +385,29 @@ class NewgasService:
             result.append(data)
         return result, data_fields
 
-    async def make_payment(self, order_number: str, phone: str) -> dict:
+    async def make_payment(self, customer_id: str, order_id: str, phone: str) -> dict:
         """Place user's order in NewGas system"""
-        payload = {"order_id": order_number, "number": phone}
+        payload = {
+            "customer_id": customer_id,
+            "sale_order_id": order_id,
+            "number": phone,
+        }
         loguru_logger.info(f"MakePaymentPayload({payload})")
-        # response: Response = await self.send_request(
-        #     http_client=await self.http_service.get_crm_client(),
-        #     url="sales/create",
-        #     method="post",
-        #     headers=self.get_headers(),
-        #     json=payload,
-        # )
-        # self.handle_response(
-        #     caller=f"make_payment({payload})",
-        #     response=response,
-        #     success=status.HTTP_200_OK,
-        # )
-        # response_data = response.json()
-        # loguru_logger.info(f"Order{response.status_code, response_data}")
-        # return {
-        #     "order_id": response_data.get("id"),
-        #     "reference": response_data.get("number"),
-        #     "status": response_data.get("status"),
-        # }
-        return {}
+        response: Response = await self.send_request(
+            http_client=await self.http_service.get_crm_client(),
+            url="payments/create",
+            method="post",
+            headers=self.get_headers(),
+            json=payload,
+        )
+        self.handle_response(
+            caller=f"make_payment({payload})",
+            response=response,
+            success=status.HTTP_200_OK,
+        )
+        response_data = response.json()
+        loguru_logger.info(f"MakePayment{response.status_code, response_data}")
+        return payload
 
     # noinspection PyMethodMayBeStatic
     def remove_none_fields(self, data: dict):

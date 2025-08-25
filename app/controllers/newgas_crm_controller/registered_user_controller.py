@@ -128,26 +128,26 @@ class RegisteredUserController(BaseMenuController):
     def features_in_prod(self, case: str):
         menu = {
             "1": [
-                self.new_refill_controller.start,
-                self.previous_refill_controller.start,
-                self.order_controller.start,
-                self.customer_care_controller.start,
+                self.new_refill_controller,
+                self.previous_refill_controller,
+                self.order_controller,
+                self.customer_care_controller,
             ],
             "2": [
-                self.previous_refill_controller.start,
-                self.order_controller.start,
-                self.customer_care_controller.start,
+                self.previous_refill_controller,
+                self.order_controller,
+                self.customer_care_controller,
             ],
             "3": [
-                self.new_refill_controller.start,
-                self.order_controller.start,
-                self.customer_care_controller.start,
+                self.new_refill_controller,
+                self.order_controller,
+                self.customer_care_controller,
             ],
         }
         return menu.get(case, [])
 
     def features_in_dev(self):
-        return [self.payment_controller.start]
+        return [self.payment_controller]
 
     async def menu_option(self, session: dict, option: str):
         """Serves the base menu for registered users"""
@@ -160,7 +160,7 @@ class RegisteredUserController(BaseMenuController):
         if selected_menu is None:
             self.update_session(session_id=session_id, obj_in={"base_option": None})
             return await self.ussd_retry(session_id=session_id, prompt="_home")
-        return await selected_menu(
+        return await selected_menu.start(
             session_id=session_id, telco_ussd_service=self.telco_ussd_service
         )
 
